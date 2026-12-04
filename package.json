@@ -1,0 +1,16 @@
+{
+  "name": "worts2-goa-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WORTS 2 furniture coordination prototype using Government of Alberta design-system components",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node scripts/serve.cjs",
+    "check": "node scripts/check-source.cjs",
+    "test": "node scripts/test.cjs",
+    "test:unit": "node scripts/test.cjs --unit",
+    "test:browser": "node scripts/test.cjs --browser",
+    "browser:install": "playwright install chromium"
+  },
+  "devDependencies": { "playwright": "1.62.1" }
+}

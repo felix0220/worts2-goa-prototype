@@ -1,0 +1,37 @@
+/* F-02 only. The existing Checklist and native component styles stay untouched. */
+.f02-people { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 20px; margin:12px 0 0; font-size:var(--goa-font-size-2,14px); line-height:1.5; }
+.f02-people div,.f02-last-update { min-width:0; }
+.f02-people dt,.f02-last-update>span { color:var(--goa-color-text-secondary); font-size:14px; }
+.f02-people dd { margin:2px 0 0; overflow-wrap:anywhere; }
+.f02-next { margin:10px 0 0; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+.f02-next>span { font-weight:var(--goa-font-weight-bold,700); }
+.f02-updated { font-size:14px; line-height:1.5; }
+.request-card__header .f02-updated { flex-shrink:0; color:var(--goa-color-text-secondary); }
+.f02-status-badges { display:flex; flex-wrap:wrap; gap:6px; }
+.f02-detail { margin-top:24px; }
+.f02-detail-facts { display:grid; grid-template-columns:1fr minmax(0,1fr); gap:24px; border-top:1px solid var(--goa-color-greyscale-200,#dcdcdc); padding-top:20px; }
+.f02-detail .f02-people { margin:0; }
+.f02-last-update time { display:block; }
+.f02-last-update p { margin:4px 0 0; color:var(--goa-color-text-secondary); font-size:14px; line-height:1.5; }
+.f02-detail goa-callout { display:block; margin-top:20px; }
+.f02-detail goa-callout p { margin:0 0 8px; }
+.f02-detail goa-callout p:last-child { margin-bottom:0; }
+.f02-list-context { margin-top:8px; }
+.f02-list-context .f02-people { grid-template-columns:1fr; gap:6px; margin-top:8px; }
+.f02-list-context .f02-people div { display:flex; flex-wrap:wrap; gap:0 6px; }
+.f02-list-context .f02-people dd { margin:0; }
+.requests-table-region .f02-status-badges { flex-direction:column; align-items:flex-start; }
+.requests-table-region .f02-next { max-width:48ch; }
+.requests-table-region .f02-updated { display:block; min-width:110px; }
+@media(max-width:767px) {
+ .f02-detail-facts { grid-template-columns:1fr; gap:16px; }
+ .request-card__header .f02-updated { white-space:normal; text-align:right; max-width:125px; }
+}
+@media(max-width:400px) { .request-card .f02-people { grid-template-columns:1fr; gap:8px; } }
+.f02-action-flag { margin-bottom:12px; }
+
+/* Cards provide scan-level context; next-action details belong to the opened record. */
+.request-card--order .f02-people { grid-template-columns:minmax(0,1fr); margin-top:10px; }
+.request-card--order .f02-people div { display:flex; flex-wrap:wrap; gap:0 6px; }
+.request-card--order .f02-people dd { margin:0; }
+.request-card--order .f02-people dt,.request-card--order .f02-people dd { font-size:14px; color:var(--goa-color-text-secondary); }

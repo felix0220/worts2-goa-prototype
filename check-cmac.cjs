@@ -1,0 +1,194 @@
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const out = path.resolve(__dirname, process.env.CMAC_TEST_OUT || 'test-results/workflows');
+fs.mkdirSync(out, { recursive: true });
+const checks = [], errors = [];
+const origin = process.env.DEMO_URL || 'http://127.0.0.1:8911/';
+const check = (name, value) => { assert.ok(value, name); checks.push(name); console.log('PASS', name); };
+const listen = p => p.on('pageerror', e => errors.push(e.message));
+async function signIn(p, staff = false) { await p.goto(origin + (staff ? 'frc.html' : '')); await p.getByRole('button', { name: staff ? 'Continue as Jordan Bennett' : 'Continue as Kevin', exact: true }).click(); await p.locator('#main h1,#main goa-text[as="h1"]').first().waitFor(); }
+async function open(p, id) { await p.evaluate(id => location.hash = '/request/' + id + '/activity', id); await p.locator('#furniture-coordination[data-ref="' + id + '"]').waitFor(); }
+async function input(form, name, value) { const host = form.locator('goa-input[name="' + name + '"],goa-textarea[name="' + name + '"]'); await host.locator('input,textarea').fill(String(value)); }
+async function select(form, name, value) { const host=form.locator('goa-dropdown[name="'+name+'"]'); const label=await host.locator('goa-dropdown-item[value="'+value+'"]').getAttribute('label'); await host.getByRole('combobox').click(); await host.getByText(label,{exact:true}).click(); }
+
+async function shot(p, name) { await p.screenshot({ path: path.join(out, name + '.png') }); }
+async function expand(p, heading) { const host = p.locator('goa-details[heading="' + heading + '"]'); await host.locator('summary').click(); return host.locator('form'); }
+async function receipt(p, accepted, damaged, file = false) {
+  await p.locator('.cmac-next').getByRole('button', { name: 'Confirm receipt', exact: true }).click();
+  const form = p.locator('.cmac-delivery form').first();
+  await input(form, 'receipt-date', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
+  await input(form, 'accepted-ST-CHR-122', accepted);
+  await input(form, 'damaged-ST-CHR-122', damaged);
+  await input(form, 'receipt-note', damaged ? 'One chair has a broken caster; replacement required.' : 'All reported chairs checked at the receiving site.');
+  await input(form, 'proof-person', 'Taylor Singh');
+  await input(form, 'proof-source', 'Site confirmation email, 23 November');
+  if (file) await form.locator('input[type="file"]').setInputFiles({ name: 'receipt-proof.txt', mimeType: 'text/plain', buffer: Buffer.from('Receiving site accepted the chairs. Work-order-specific proof.') });
+  await form.getByRole('button', { name: 'Confirm receipt', exact: true }).click();
+  await p.locator('.cmac-delivery goa-callout[heading="Receiving-site confirmation"]').last().waitFor();
+}
+async function share(p, kind, name, email) {
+  const form = await expand(p, 'Create an external response link');
+  await select(form, 'handoff-kind', kind);
+  await input(form, 'handoff-recipient', name);
+  await input(form, 'handoff-email', email);
+  await input(form, 'handoff-note', 'Please provide the requested decision or update.');
+  await form.getByRole('button', { name: 'Create response link' }).click();
+  await p.locator('#cmac-external a[target="_blank"]').first().waitFor();
+  return p.locator('#cmac-external a[target="_blank"]').last().getAttribute('href');
+}
+async function flow(b) {
+  const c = await b.newContext({ viewport: { width: 1440, height: 1000 } }), p = await c.newPage(); listen(p);
+  await signIn(p);
+  check('CMAC opens directly without a role switch controller, Client inbox or iframe', await p.locator('#demo-options,iframe').count() === 0);
+  const original = await p.evaluate(() => ({ furniture: localStorage.getItem(FurnitureDemo.key), native: localStorage.getItem(WORTS_PRODUCT.key) }));
+  await p.evaluate(() => FurnitureFulfilment.installSamples()); await p.reload();
+  const preserve = await p.evaluate(original => {
+    const old = JSON.parse(original.furniture), current = FurnitureDemo.get();
+    const native = JSON.parse(original.native), next = JSON.parse(localStorage.getItem(WORTS_PRODUCT.key));
+    return old.requests.every(r => JSON.stringify(r) === JSON.stringify(current.requests.find(x => x.id === r.id))) && Object.entries(native.records).every(([id, r]) => JSON.stringify(r) === JSON.stringify(next.records[id]));
+  }, original);
+  check('Loading optional examples preserves all existing native and furniture records', preserve);
+  const once = await p.evaluate(() => JSON.stringify(FurnitureDemo.get())); await p.evaluate(() => FurnitureFulfilment.installSamples());
+  check('Loading examples twice does not overwrite or duplicate any furniture record', once === await p.evaluate(() => JSON.stringify(FurnitureDemo.get())));
+  check('Dashboard counts a dated closure from the coordination record',await p.getByRole('button',{name:/Closed: 1\. This month/}).count()===1);
+  await shot(p, 'after-dashboard-1440');
+  await open(p, 'CMAC-2026-2102'); await shot(p, 'after-detail-1440');
+  check('Current stage leads the page: status panel with next action, eight milestones and eight records', await p.locator('.process-status .process-now-next .cmac-next').count() === 1 && (await p.locator('.process-tile-name').allTextContents()).join() === 'Reported,Costed,Tender,Cleared to start,Work done,Verified,Claimed,Closed' && await p.locator('[data-process-record]').count() === 8);
+  for (const h of ['Request Summary', 'Messages', 'Activity', 'Documents and evidence', 'Delivery and receipt']) check('Detail preserves ' + h, await p.getByRole('heading', { name: h, exact: true }).count() === 1);
+  await receipt(p, 3, 1, true);
+  check('Damage creates an open issue and does not close the request', await p.evaluate(() => FurnitureFulfilment.summary(FurnitureFulfilment.record('CMAC-2026-2102'))[0].outstanding === 1 && !FurnitureFulfilment.data(FurnitureFulfilment.record('CMAC-2026-2102')).closure));
+  await p.reload(); await p.locator('[data-evidence-status]').filter({ hasText: 'Available' }).first().waitFor();
+  check('Actual proof bytes restore and remain downloadable after reload', await p.locator('[data-evidence-controls] a[download="receipt-proof.txt"]').count() >= 1);
+  const fileURL = await p.locator('[data-evidence-controls] a[download="receipt-proof.txt"]').first().getAttribute('href');
+  check('Restored file has its original bytes', await p.evaluate(async url => (await (await fetch(url)).text()).includes('Work-order-specific proof'), fileURL));
+  await shot(p, 'after-receipt-with-issue');
+  const vendorURL = await share(p, 'delivery', 'Warehouse contact', 'warehouse@example.test');
+  const vendor = await c.newPage(); listen(vendor); await vendor.goto(vendorURL);
+  check('Vendor opens only a single-purpose external form', await vendor.getByRole('heading', { name: 'Report a delivery' }).count() === 1 && await vendor.locator('goa-work-side-menu,#demo-signin').count() === 0);
+  let form = vendor.locator('form');
+  await input(form, 'external-person', 'Warehouse contact');
+  await input(form, 'external-date', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
+  await input(form, 'external-quantity-ST-CHR-122', '2');
+  await input(form, 'external-source', 'REPLACEMENT-DELIVERY-1');
+  await input(form, 'external-note', 'Replacement chair delivered.');
+  await vendor.getByRole('button', { name: 'Submit response' }).click();
+  await form.locator('.cmac-form-feedback').filter({ hasText: 'exceed' }).waitFor();
+  check('External vendor cannot over-report the outstanding replacement quantity', true);
+  await input(form, 'external-quantity-ST-CHR-122', '1');
+  await vendor.getByRole('button', { name: 'Submit response' }).click();
+  await vendor.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
+  await p.reload(); await p.locator('.cmac-next').getByRole('button', { name: 'Confirm receipt' }).waitFor();
+  check('External delivery response returns to the same CMAC work order', await p.getByText('REPLACEMENT-DELIVERY-1', { exact: false }).count() > 0);
+  await receipt(p, 1, 0);
+  check('Replacement delivery brings accepted quantity to four without double counting', await p.evaluate(() => FurnitureFulfilment.summary(FurnitureFulfilment.record('CMAC-2026-2102'))[0].accepted === 4));
+  form = await expand(p, 'Confirm this issue is resolved'); await input(form, 'proof-person', 'Taylor Singh'); await input(form, 'proof-source', 'Replacement checked by receiving site'); await input(form, 'resolve-note', 'Replacement is acceptable.');
+  await form.getByRole('button', { name: 'Confirm resolution' }).click();
+  await p.locator('goa-badge[content="Resolved"]').waitFor();
+  check('CMAC records resolution but does not invent coordinator closure or payment', await p.evaluate(() => !FurnitureFulfilment.data(FurnitureFulfilment.record('CMAC-2026-2102')).closure && FurnitureFulfilment.state(FurnitureFulfilment.record('CMAC-2026-2102')).label.includes('Closure pending')));
+  await open(p, 'CMAC-2026-2103');
+  check('Mixed request clearly waits for purchasing authorisation and has no payment confirmation', (await p.locator('#main').innerText()).includes('purchasing authorisation') && (await p.locator('#main').innerText()).includes('No payment confirmation recorded'));
+  const guard = await p.evaluate(() => { try { FurnitureFulfilment.share('CMAC-2026-2103', { revision: 0, kind: 'delivery', recipient: 'Vendor', email: 'vendor@example.test' }); return false; } catch(e) { return /arrangements/.test(e.message); } });
+  check('Purchasing authorisation pending cannot be bypassed by an external delivery link', guard);
+  await open(p, 'CMAC-2026-2106');
+  check('Invoice receipt remains distinct from payment and shows a dated source', (await p.locator('#main').innerText()).includes('SAMPLE-INV-2106') && (await p.locator('#main').innerText()).includes('No payment confirmation recorded'));
+  await open(p, 'CMAC-2026-2104');
+  check('Closed example is read-only and retains closure source', await p.locator('.cmac-form').count() === 0 && (await p.locator('#main').innerText()).includes('Sample coordinator closure record'));
+  await shot(p, 'after-closed');
+  await open(p, 'PR-2026-1027');await shot(p,'after-original-detail-1440');
+  const clientURL = await share(p, 'proposal', 'Morgan Lee', 'morgan.lee@example.test');
+  const client = await c.newPage(); listen(client); await client.goto(clientURL);
+  const clientText = await client.locator('#external-content').innerText();
+  check('External client gets photos and dimensions without internal notes or site contacts', clientText.includes('650 × 650 mm') && !clientText.includes('Taylor Singh') && !clientText.includes('Messages') && await client.locator('.furniture-photo img').count() === 2);
+  form = client.locator('form'); await input(form, 'external-person', 'Morgan Lee'); await select(form, 'external-choice', 'changes');
+  await client.getByRole('button', { name: 'Submit response' }).click(); await form.locator('.cmac-form-feedback').filter({ hasText: 'Describe' }).waitFor();
+  check('External changes request requires meaningful feedback', true);
+  await form.locator('input[type="file"]').setInputFiles({name:'proposal-notes.txt',mimeType:'text/plain',buffer:Buffer.from('Please check fabric instead of mesh.')});
+  await shot(client,'after-external-proposal');
+  await input(form, 'external-note', 'Please use fabric chairs.'); await client.getByRole('button', { name: 'Submit response' }).click(); await client.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
+  await client.reload(); check('External response receipt persists across reload', await client.getByRole('heading', { name: 'Response received', exact: true }).count() === 1);
+  await p.reload(); await p.locator('[data-evidence-controls] a[download="proposal-notes.txt"]').first().waitFor(); check('External client files return with real downloadable bytes',true); check('Client response is attached to the correct proposal and visible in CMAC', (await p.locator('#main').innerText()).includes('Please use fabric chairs.'));
+  check('Completed external link cannot submit a second response', await client.getByRole('button', { name: 'Submit response' }).count() === 0);
+  // Preserve the original internal preparation path through the independent FRC link.
+  const beforeStaffRevision=await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').revision||0);
+  const staff = await c.newPage(); listen(staff); await signIn(staff, true); await staff.evaluate(() => location.hash='/request/PR-2026-1027/activity');
+  await staff.getByRole('heading', { name: 'Prepare proposal', exact: true }).waitFor();
+  await staff.getByLabel('Black mesh task chair quantity').fill('0'); await staff.getByLabel('Upholstered task chair quantity').fill('4'); await staff.getByRole('button', { name: 'Prepare proposal', exact: true }).click();
+  check('An existing FRC action invalidates a stale CMAC form revision',await p.evaluate(revision=>{try{FurnitureFulfilment.act('PR-2026-1027','message',{revision,note:'stale form'});return false;}catch(e){return /changed/.test(e.message);}},beforeStaffRevision));
+  await p.reload(); check('FRC and CMAC use independent links and sessions with shared work-order updates', await p.locator('html[data-demo-auth="in"]').count() === 1 && await staff.locator('html[data-demo-auth="in"]').count() === 1);
+  await client.goto(clientURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Old proposal link cannot act on a newer version', true);
+  const v2URL = await share(p, 'proposal', 'Morgan Lee', 'morgan.lee@example.test'); await client.goto(v2URL); form = client.locator('form'); await input(form, 'external-person', 'Morgan Lee'); await select(form, 'external-choice', 'accepted'); await client.getByRole('button', { name: 'Submit response' }).click(); await client.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
+  await p.reload(); check('Selection confirmation does not automatically deliver, pay or close', await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').stage==='accepted'&&!FurnitureFulfilment.data(FurnitureFulfilment.record('PR-2026-1027')).closure));
+  await open(p, 'CMAC-2026-2101');
+  const revokeURL = await share(p, 'information', 'Supplier', 'supplier@example.test'); await p.locator('[data-cmac-action="revoke"]').last().click(); await client.goto(revokeURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Revoked links cannot submit', true);
+  // Meaningful guard checks against the same persisted model, without bypassing browser flows above.
+  const guards = await p.evaluate(()=>{
+    const F=FurnitureFulfilment,r=F.record('CMAC-2026-2101'),result={};
+    try{F.act(r.id,'issue',{revision:-1,note:'stale'});result.stale=false;}catch{result.stale=true;}
+    const closed=F.record('CMAC-2026-2104');try{F.act(closed.id,'message',{revision:closed.revision||0,note:'edit closed'});result.closed=false;}catch{result.closed=true;}
+    return result;
+  });check('Stale saves and edits to closed work orders are rejected',guards.stale&&guards.closed);
+  await c.close();
+}
+async function creation(b) {
+  const c=await b.newContext({viewport:{width:1440,height:1000}}),p=await c.newPage();listen(p);await signIn(p);
+  await p.evaluate(()=>location.hash='/draft/LOCAL-CHAIR14/2'); await p.locator('#furniture-demo-inventory').waitFor();
+  check('Original creation Checklist is present',await p.locator('.product-legacy-checklist').count()===1);
+  await p.locator('#furniture-demo-inventory [data-catalogue-group="seating"]').click();await p.locator('.furniture-inventory-card').first().getByRole('button',{name:/^Add .+ to your list$/}).click();
+  for(let i=0;i<3;i++){await p.locator('goa-button[data-action="continue"]').filter({visible:true}).first().click();await p.waitForTimeout(250);}
+  await p.getByRole('heading',{name:'Request submitted',exact:true,level:1}).waitFor();
+  check('Creation still submits a demo request and produces a read-only receipt',await p.getByText('Read-only snapshot',{exact:true}).count()===1);
+  await p.getByRole('link',{name:'Open furniture coordination',exact:true}).click();await p.locator('#furniture-coordination').waitFor();
+  await p.evaluate(()=>{FurnitureDemo.act('LOCAL-CHAIR14','claim');FurnitureDemo.act('LOCAL-CHAIR14','ask',{message:'Please confirm desk clearance.'});});await p.reload();
+  const f=await expand(p,'Message the furniture team');await input(f,'message-note','740 mm clearance confirmed.');await f.getByRole('button',{name:'Send message',exact:true}).click();
+  check('CMAC reply retains the original information-request transition',await p.evaluate(()=>FurnitureDemo.get().requests.find(x=>x.id==='LOCAL-CHAIR14').stage==='response'));
+  await p.reload();await p.getByText('740 mm clearance confirmed.',{exact:true}).waitFor();check('Reply persists after reopening', (await p.locator('#main').innerText()).includes('740 mm clearance confirmed.'));
+  await c.close();
+}
+async function resilience(b) {
+  const c=await b.newContext({viewport:{width:1440,height:1000}}),p=await c.newPage();listen(p);await signIn(p);await p.evaluate(()=>FurnitureFulfilment.installSamples());await p.reload();await open(p,'CMAC-2026-2102');
+  const guardResults=await p.evaluate(()=>{
+    const F=FurnitureFulfilment,r=F.record('CMAC-2026-2102'),id=r.id,batch=r.fulfilment.deliveries[0].id,date=new Date().toLocaleDateString('en-CA',{timeZone:'America/Toronto'});
+    const base={revision:r.revision||0,batch,date,person:'Site contact',source:'Receiving email',quantities:{'ST-CHR-122':{accepted:4,damaged:0}}};
+    const cases=[['future actual date',{date:'2099-01-01'}],['invalid calendar date',{date:'2026-02-31'}],['negative quantity',{quantities:{'ST-CHR-122':{accepted:-1,damaged:0}}}],['fractional quantity',{quantities:{'ST-CHR-122':{accepted:1.5,damaged:0}}}],['excess quantity',{quantities:{'ST-CHR-122':{accepted:5,damaged:0}}}],['missing confirmation person',{person:''}],['missing evidence source',{source:''}]];
+    return cases.map(([name,change])=>{const before=JSON.stringify(F.record(id));try{F.act(id,'receipt',{...base,...change});return[name,false];}catch{return[name,before===JSON.stringify(F.record(id))];}});
+  });for(const [name,ok]of guardResults)check('Reject '+name+' without changing the record',ok);
+  await p.locator('.cmac-next').getByRole('button',{name:'Confirm receipt',exact:true}).click();let form=p.locator('.cmac-delivery form').first();
+  await input(form,'receipt-date',new Date().toLocaleDateString('en-CA',{timeZone:'America/Toronto'}));await input(form,'accepted-ST-CHR-122',4);await input(form,'proof-person','Taylor Singh');await input(form,'proof-source','Receiving site email');
+  await form.locator('input[type="file"]').setInputFiles({name:'quota-retry.txt',mimeType:'text/plain',buffer:Buffer.from('Proof retained after a simulated quota error.')});
+  await p.evaluate(()=>{window._originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new DOMException('Simulated quota exceeded','QuotaExceededError');};});
+  await form.getByRole('button',{name:'Confirm receipt',exact:true}).click();await form.locator('.cmac-form-feedback').filter({hasText:'quota'}).waitFor();
+  check('File write failure preserves the receiving form and does not save a false receipt',await form.locator('goa-input[name="accepted-ST-CHR-122"] input').inputValue()==='4'&&await p.evaluate(()=>!FurnitureFulfilment.record('CMAC-2026-2102').fulfilment.deliveries[0].receipt));
+  await shot(p,'after-file-write-recovery');
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window._originalPut;delete window._originalPut;});await form.getByRole('button',{name:'Confirm receipt',exact:true}).click();await p.locator('[data-evidence-status]').filter({hasText:'Available'}).first().waitFor();check('Retry saves the same selected evidence after a file write failure',true);
+  await p.evaluate(()=>{window._originalLoad=FurnitureFulfilment.loadFile;FurnitureFulfilment.loadFile=async(...args)=>{await new Promise(r=>setTimeout(r,1200));return window._originalLoad(...args);};dispatchEvent(new Event('cmac-refresh'));});
+  check('Pending file recovery is shown as loading, never missing',await p.locator('[data-evidence-status]').first().innerText()==='Loading saved file…');await p.locator('[data-evidence-status]').filter({hasText:'Available'}).first().waitFor();
+  await p.evaluate(()=>{FurnitureFulfilment.loadFile=window._originalLoad;delete window._originalLoad;});
+  await open(p,'CMAC-2026-2101');check('Evidence does not leak into another work order',await p.locator('a[download="quota-retry.txt"]').count()===0);
+  const external=await c.newPage();listen(external);await external.goto(origin+'external.html#missing-token');await external.getByRole('heading',{name:'Response link unavailable'}).waitFor();check('Unknown external links expose no form or internal workspace',await external.locator('form,goa-work-side-menu').count()===0);
+  const link=await share(p,'information','Recipient','recipient@example.test');await p.evaluate(()=>{const s=FurnitureDemo.get();s.requests.find(r=>r.id==='CMAC-2026-2101').handoffs.at(-1).expires='2000-01-01T00:00:00Z';localStorage.setItem(FurnitureDemo.key,JSON.stringify(s));});await external.goto(link);await external.getByRole('heading',{name:'This response link is closed'}).waitFor();check('Expired external links cannot submit',true);
+  // Use the actual keyboard to activate the account action and close the search dialog.
+  await p.locator('#workspace-search').evaluate(el=>{const target=el.shadowRoot?.querySelector('button,a,[tabindex="0"]')||el;target.focus();});await p.keyboard.press('Enter');await p.locator('#workspace-search-modal').waitFor({state:'attached'});await p.locator('#workspace-search-modal').getByRole('dialog').waitFor();await input(p.locator('#workspace-search-modal'),'workspaceSearch','CMAC-2026-2106');await p.locator('#workspace-search-results a').filter({hasText:'CMAC-2026-2106'}).waitFor();check('Typed global search returns the matching new work order only',await p.locator('#workspace-search-results a').count()===1);await p.keyboard.press('Escape');await p.locator('#workspace-search-modal').waitFor({state:'detached'});check('Keyboard can open search and Escape returns to the work order',true);
+  await p.evaluate(()=>location.hash='/requests');await p.getByRole('heading',{name:'My Requests',exact:true,level:1}).waitFor();await input(p.locator('#main'),'requestSearch','CMAC-2026-2103');await p.locator('.requests-table-region tbody tr[data-reference="CMAC-2026-2103"]').waitFor();check('My Requests search filters to the correct work order',await p.locator('.requests-table-region tbody tr').count()===1);await p.locator('.requests-table-region').getByRole('link',{name:'CMAC-2026-2103',exact:true}).click();await p.locator('#furniture-coordination[data-ref="CMAC-2026-2103"]').waitFor();check('Query result opens its own current stage and details',await p.locator('.cmac-next goa-badge[content="Authorisation / arrangements pending"]').count()===1);
+  await p.pdf({path:path.join(out,'sample-record.pdf'),format:'A4',printBackground:true});check('Browser PDF output produces a nonempty record document',fs.statSync(path.join(out,'sample-record.pdf')).size>1000);
+  await c.close();
+}
+async function widths(b) {
+  for(const width of [1440,1024,768,390,320]){
+    const c=await b.newContext({viewport:{width,height:width<400?844:900},hasTouch:width<400,isMobile:width<400}),p=await c.newPage();listen(p);await signIn(p);await p.evaluate(()=>FurnitureFulfilment.installSamples());await p.reload();
+    await shot(p,'after-dashboard-'+width);await open(p,'CMAC-2026-2102');
+    check('No page or content overflow at '+width,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth+1));
+    await shot(p,'after-detail-'+width);
+    if(width===390){await p.locator('.cmac-next').getByRole('button',{name:'Confirm receipt',exact:true}).tap();check('Receipt action opens its form with touch',await p.locator('.cmac-delivery form').first().isVisible());await shot(p,'after-touch-receipt');await p.getByRole('button',{name:'Open menu',exact:true}).tap();await p.locator('[data-workspace-action="theme"]').click();await p.keyboard.press('Escape');await shot(p,'after-dark-390');check('Dark mode retains the fulfilment content',await p.locator('#furniture-coordination').isVisible());}
+    await c.close();
+  }
+  const c=await b.newContext({viewport:{width:844,height:390},hasTouch:true}),p=await c.newPage();listen(p);await signIn(p);await p.evaluate(()=>FurnitureFulfilment.installSamples());await p.reload();await open(p,'CMAC-2026-2102');await shot(p,'after-low-height');check('Low-height view retains a scrollable workspace',await p.locator('#main').isVisible());await c.close();
+}
+async function network(b){
+  const c=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true}),p=await c.newPage();listen(p);const cd=await c.newCDPSession(p);await cd.send('Network.enable');await cd.send('Network.emulateNetworkConditions',{offline:false,downloadThroughput:200*1024,uploadThroughput:90*1024,latency:400});
+  await signIn(p);await p.evaluate(()=>FurnitureFulfilment.installSamples());await p.reload();await open(p,'CMAC-2026-2102');await p.locator('.cmac-next').getByRole('button',{name:'Confirm receipt',exact:true}).tap();await shot(p,'after-3g');check('Throttled 3G reaches a working CMAC receipt form',await p.locator('.cmac-delivery form').first().isVisible());
+  await receipt(p,4,0,true);await p.reload();await p.locator('[data-evidence-status]').filter({hasText:'Available'}).first().waitFor();check('Evidence saves and recovers under throttled 3G',true);
+  await c.close();
+}
+(async()=>{const b=await chromium.launch({headless:true});try{await flow(b);await creation(b);await resilience(b);await widths(b);await network(b);check('No browser runtime errors',errors.length===0);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({at:new Date().toISOString(),checks,errors,widths:[320,390,768,1024,1440],touch:'Chromium emulation',network:'400ms latency; 200KB/s download, 90KB/s upload',published:false},null,2));}finally{await b.close();}})().catch(e=>{fs.writeFileSync(path.join(out,'failure.json'),JSON.stringify({checks,errors,error:e.stack},null,2));console.error(e);process.exitCode=1;});

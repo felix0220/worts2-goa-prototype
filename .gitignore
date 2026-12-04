@@ -1,0 +1,20 @@
+# Local browser profiles, dependencies and generated verification output.
+node_modules/
+test-results/
+playwright-report/
+.env
+.env.*
+.DS_Store
+*.log
+.vercel/
+
+# Keep existing local acceptance/history in place; do not upload that archive.
+evidence/
+UIUX-Execution-Brief.md
+review.html
+cmac-review.html
+workspace.js
+check-browser.cjs
+check-catalogue.cjs
+check-process.cjs
+

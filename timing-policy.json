@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "revision": "F01-provisional-20261203",
+  "status": "provisional",
+  "source": "Existing historical prototype guidance and PRD BR-03; current lead times require GOA confirmation (D-03).",
+  "timeZone": "America/Edmonton",
+  "calculation": "calendar-weeks-then-next-open-day",
+  "leadTimes": {
+    "Purchase New": {"weeks": 12},
+    "Reconfiguration": {"weeks": 8},
+    "Ergonomics": {"weeks": 8},
+    "Moves": {"weeks": 4},
+    "Recycle": {"weeks": 4},
+    "Combination": {"weeks": 8}
+  },
+  "closureCalendar": {
+    "status": "unconfigured",
+    "source": "GOA closure calendar has not been supplied.",
+    "nonWorkingWeekdays": [],
+    "periods": []
+  }
+}

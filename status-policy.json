@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "stageInactivityDays": null,
+  "source": "Stage inactivity threshold awaits GOA confirmation. No default number of days is assumed."
+}
