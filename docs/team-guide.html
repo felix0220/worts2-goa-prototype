@@ -1,14 +1,22 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GitHub team guide · WORTS 2 协作指南</title>
+<title>GitHub team guide · WORTS 2</title>
 <style>
 :root{color-scheme:light dark;--font-size-base:16px;--foreground:#171717;--muted-foreground:#646464;--muted:#f4f4f4;--border:#d9d9d9;--viz-series-1:#0070c4;--surface:#fff;--button-hover:#edf6fc}
 *{box-sizing:border-box}body{margin:0;background:var(--muted);color:var(--foreground);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1080px;margin:32px auto;padding:32px;background:var(--surface);border:1px solid var(--border);border-radius:16px}h3{font-size:26px;line-height:1.3;margin:0;font-weight:650}.text-small{font-size:14px}.text-muted{color:var(--muted-foreground)}.btn,.form-select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--border);min-height:44px;padding:9px 15px;border-radius:24px;cursor:pointer}.btn:hover:not(:disabled){background:var(--button-hover)}.btn:disabled{opacity:.4;cursor:default}.btn[aria-pressed="true"],.btn-primary{background:#0070c4;color:#fff;border-color:#0070c4}.btn[aria-pressed="true"]:hover,.btn-primary:hover:not(:disabled){background:#005b9f}.btn:focus-visible,.form-select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #0070c4;outline-offset:3px}.form-select{border-radius:8px;min-width:230px}.form-label{font-weight:550}a{color:#0070c4}.viz-row{display:flex;align-items:baseline;gap:12px;font-size:19px;min-width:0}.viz-badge{flex:none;background:var(--muted);color:var(--muted-foreground);padding:2px 10px;border-radius:6px;font-size:15px}summary{cursor:pointer;padding:8px 0;min-height:44px;font-weight:550}.prompt-text{background:var(--muted);padding:16px;border-radius:8px}.copy-prompt{margin:12px 10px 0 0}svg{font-family:inherit;font-size:14px}.intro-note{margin:0 0 24px;font-size:14px;color:var(--muted-foreground)}#github-team-journey{gap:22px}#github-team-journey .journey-header{padding-right:0}#github-team-journey .scene-caption{padding:8px 0}#github-team-journey .action-row{grid-template-columns:9em minmax(0,1fr)}#github-team-journey .action-rows{padding:18px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}#github-team-journey .repo-link{font-size:14px}
 @media(prefers-color-scheme:dark){:root{--foreground:#f1f1f1;--muted-foreground:#b6b6b6;--muted:#222;--border:#4e4e4e;--surface:#161616;--button-hover:#19354b;--viz-series-1:#64b5f6}a{color:#7ac5ff}}
 @media(max-width:600px){body{background:var(--surface)}main{margin:0;padding:20px 16px;border:0;border-radius:0}h3{font-size:23px}#github-team-journey .action-row{grid-template-columns:1fr;gap:4px}#github-team-journey .journey-header{padding:0}#github-team-journey .phase-list{gap:6px}.phase-list .btn{padding:8px 12px}.form-select{max-width:100%}.viz-row{font-size:17px}.journey-footer-group{margin-left:auto}}
+</style>
+<style>
+.handbook{margin-top:2rem;border-top:1px solid var(--border);overflow-wrap:anywhere}
+.handbook h2{font-size:1.5rem;line-height:1.25;margin-bottom:.5rem}
+.handbook details{border-top:1px solid var(--border);padding:.35rem 0}
+.handbook summary{line-height:1.4}.handbook li{margin-bottom:.65rem}
+.handbook ol{padding-inline-start:1.6rem}.handbook dt{font-weight:650}
+.handbook dd{margin:0 0 .75rem}.handbook blockquote{border-inline-start:3px solid var(--border);margin:1rem 0;padding:.5rem 1rem}
 </style>
 </head>
 <body>
@@ -35,51 +43,52 @@
 </style>
 <div id="github-team-journey">
   <div class="journey-header">
-    <h3>GitHub 协作，一步一步来</h3>
-    <span class="text-small text-muted">An interactive team guide · 流程演练，按钮不会修改真实仓库</span>
+    <h3>Working together on GitHub</h3>
+    <span class="text-small text-muted">Practice the team workflow. Review decisions here are simulated.</span>
+    <a href="#handbook-title">New to GitHub? Walk through a real PR.</a>
   </div>
   <div class="journey-controls">
-    <label class="journey-field form-label">队友使用哪条路线？
+    <label class="journey-field form-label"><span>Where will your teammate work?</span>
       <select class="form-select" data-route>
-        <option value="local">A · 本地 Agent / Local</option>
-        <option value="cloud">B · 云端 Agent / Cloud</option>
+        <option value="local">A · On my computer</option>
+        <option value="cloud">B · In the cloud</option>
       </select>
     </label>
     <span class="text-small" data-install></span>
   </div>
-  <div class="phase-list" role="group" aria-label="选择协作阶段">
-    <button type="button" class="btn" data-stage="0" aria-pressed="true">① 准备</button>
-    <button type="button" class="btn" data-stage="1" aria-pressed="false">② 建库</button>
-    <button type="button" class="btn" data-stage="2" aria-pressed="false">③ 邀请</button>
-    <button type="button" class="btn" data-stage="3" aria-pressed="false">④ 加入</button>
-    <button type="button" class="btn" data-stage="4" aria-pressed="false">⑤ 修改</button>
-    <button type="button" class="btn" data-stage="5" aria-pressed="false">⑥ 评审</button>
-    <button type="button" class="btn" data-stage="6" aria-pressed="false">⑦ 结果</button>
+  <div class="phase-list" role="group" aria-label="Choose a step">
+    <button type="button" class="btn" data-stage="0" aria-pressed="true">1. Prepare</button>
+    <button type="button" class="btn" data-stage="1" aria-pressed="false">2. Repository</button>
+    <button type="button" class="btn" data-stage="2" aria-pressed="false">3. Invite</button>
+    <button type="button" class="btn" data-stage="3" aria-pressed="false">4. Join</button>
+    <button type="button" class="btn" data-stage="4" aria-pressed="false">5. Edit</button>
+    <button type="button" class="btn" data-stage="5" aria-pressed="false">6. Review</button>
+    <button type="button" class="btn" data-stage="6" aria-pressed="false">7. Outcome</button>
   </div>
   <div class="journey-scene">
-    <div class="viz-row"><span class="viz-badge" data-stage-count>1 / 7</span><span data-stage-title>你定范围，AI 整理项目</span></div>
-    <svg class="scene-graphic" role="img" aria-label="GitHub 项目仓库；Owner 决定合并，本地或云端 Agent 修改独立分支；外部贡献者可使用 Fork"></svg>
+    <div class="viz-row"><span class="viz-badge" data-stage-count>1 / 7</span><span data-stage-title>Agree on the change</span></div>
+    <svg class="scene-graphic" role="img" aria-label="The owner and a teammate work through GitHub. Changes are reviewed on a branch before merging into main."></svg>
     <div class="scene-caption" aria-live="polite" data-caption></div>
   </div>
   <div class="action-rows">
-    <div class="action-row"><span class="actor">你 · Owner</span><span data-owner></span></div>
-    <div class="action-row"><span class="actor" data-teammate-label>队友 A</span><span data-teammate></span></div>
-    <div class="action-row"><span class="actor">AI 可以做</span><span data-agent></span></div>
+    <div class="action-row"><span class="actor">You · Owner</span><span data-owner></span></div>
+    <div class="action-row"><span class="actor" data-teammate-label>Teammate A</span><span data-teammate></span></div>
+    <div class="action-row"><span class="actor">Your agent</span><span data-agent></span></div>
   </div>
   <div class="decision-row" data-decisions hidden>
-    <button type="button" class="btn" data-decision="revise">要求修改</button>
-    <button type="button" class="btn" data-decision="close">拒绝这套方案</button>
-    <button type="button" class="btn btn-primary" data-decision="merge">同意并合并</button>
+    <button type="button" class="btn" data-decision="revise">Request changes</button>
+    <button type="button" class="btn" data-decision="close">Close proposal</button>
+    <button type="button" class="btn btn-primary" data-decision="merge">Approve and merge</button>
   </div>
   <details>
-    <summary>这一步给 AI 说什么？</summary>
-    <div class="prompt-text" data-prompt></div><button type="button" class="btn copy-prompt" data-copy>复制提示词 / Copy prompt</button><span role="status" class="text-small text-muted" data-copy-status></span>
+    <summary>What can I ask my agent to do?</summary>
+    <div class="prompt-text" data-prompt></div><button type="button" class="btn copy-prompt" data-copy>Copy prompt</button><span role="status" class="text-small text-muted" data-copy-status></span>
   </details>
   <div class="journey-footer">
-    <span class="text-small" data-main-status>main 保持已认可版本</span>
-    <div class="journey-footer-group"><button type="button" class="btn" data-back>上一步</button><button type="button" class="btn btn-primary" data-next>下一步</button></div>
+    <span class="text-small" data-main-status>main holds the approved version</span>
+    <div class="journey-footer-group"><button type="button" class="btn" data-back>Back</button><button type="button" class="btn btn-primary" data-next>Next</button></div>
   </div>
-  <a class="repo-link text-small" href="https://github.com/felix0220/worts2-goa-prototype" target="_blank" rel="noopener">打开实际仓库 · felix0220/worts2-goa-prototype</a>
+  <a class="repo-link text-small" href="https://github.com/felix0220/worts2-goa-prototype" target="_blank" rel="noopener">Open the team repository on GitHub</a>
 </div>
 <script>
 (()=>{
@@ -88,13 +97,13 @@
   let state={stage:0,route:'local',decision:''};
 
   const phases=[
-    {title:'你定范围，AI 整理项目',owner:'确认仓库名、当前版本，以及不能改的功能。',team:'提供自己的 GitHub 用户名。',agent:'整理源码、启动说明和检查命令。',caption:'此时还不需要队友下载项目。',prompt:'请把当前原型整理成别人能运行的项目，保留现有交互和数据契约，补齐启动与验证说明。'},
-    {title:'创建或检查公开仓库',owner:'确认公开范围；首次使用时登录 GitHub 并授权 Agent。',team:'现在就能打开公开链接、阅读代码和说明。',agent:'检查仓库结构和运行说明；当前仓库已创建并公开，不要重复建库。',caption:'当前仓库是 Public：任何人都能阅读。公开不等于人人都能直接修改你的 main。',prompt:'请检查 https://github.com/felix0220/worts2-goa-prototype 的当前结构，读取 README 和 AGENTS，告诉我如何运行。不要创建重复仓库，不要部署。'},
-    {title:'需要直接协作时，再邀请队友',owner:'选择允许向这个仓库推送分支的队友。',team:'受邀者接受邀请；其他人也能通过 Issue 提想法，或通过 Fork 提交 PR。',agent:'按明确授权发送邀请或准备 Fork 路线，不擅自增加权限。',caption:'Public 仓库无需邀请即可阅读；留言需要 GitHub 账号，直接推送需要写入权限。',prompt:'请检查我的 GitHub 访问权限。有协作权限就使用任务分支；没有则使用 Fork 准备 PR，不要直接修改 main。'},
-    {title:'两条路线，在这里分开',owner:'如需仓库专属的 Agent App 权限，授权这个仓库。',local:{team:'打开本地 Agent，给它仓库链接并完成 GitHub 授权。',agent:'Clone 一次，安装本地必要依赖，启动原型。',caption:'A 的电脑有工作副本；后续更新由 AI 同步，无需再下载 ZIP。',prompt:'仓库：https://github.com/felix0220/worts2-goa-prototype。请帮我获取或复用工作副本，读取 README 和 AGENTS，配置必要环境并运行本地原型。'},cloud:{team:'在云端 Agent 中连接 GitHub，并选择这个仓库。',agent:'在云端获取代码、安装依赖并准备工作环境。',caption:'B 的电脑不用装项目；代码和依赖仍需在云端准备。',prompt:'请在选中的 GitHub 仓库云端环境里读取 README 和 AGENTS，准备运行环境；不要在我的电脑安装项目。'}},
-    {title:'在任务分支里制作独立方案',owner:'确定这次完整任务的目标，不用逐个按钮报批。',team:'给 AI 具体任务，可以先开草稿 PR 让大家看到进度；无写权限时从 Fork 提交。',agent:'创建任务分支、修改、验证，再推送 Draft PR。',caption:'分支只是待评审方案；main 和当前线上版不因此改变。',prompt:'请为[任务]新建分支，只改这次范围，验证后开 Draft PR，附上前后截图。不要合并 main。'},
-    {title:'所有反馈留在同一个 PR',owner:'看差异、截图或已配置的预览，评论或作出决定。',team:'让 Agent 读取反馈，持续更新同一个 PR。',agent:'修改方案、重新验证并更新截图/预览。',caption:'普通评论不会自动改代码；自动触发需要已连接的 Agent 集成。',prompt:'请读取这个 PR 的评审评论：[PR 链接]，在原分支继续修改并更新验证结果，不要另外开一个 PR。'},
-    {title:'你决定方案是否进入 main',owner:'可以合并、要求修改，或关闭 PR。',team:'合并后同步最新 main，再开始下一项任务。',agent:'按授权执行合并或继续修改，保留提交和讨论记录。',caption:'同意合并代码与发布生产版本，是两个独立决定。',prompt:'我已验收这个 PR。请按仓库规则合并并同步最新 main；生产发布仍等待单独指令。'}
+    {title:"Agree on the change",owner:"Choose the project version and describe what people should be able to do.",team:"Share your GitHub username if you need an invitation.",agent:"Gather the source files and explain how to run and check the prototype.",caption:"At this stage the team can discuss the idea on GitHub.",prompt:"Prepare the current prototype so my teammates can run it. Preserve the existing interactions and data. Include instructions for starting and checking it."},
+    {title:"Find the shared repository",owner:"Confirm which files the team can share publicly. Sign in to GitHub to authorize your agent.",team:"Open the public link and read the project overview.",agent:"Check the existing repository and its setup instructions.",caption:"Anyone can read this repository. Direct changes require write access.",prompt:"Inspect https://github.com/felix0220/worts2-goa-prototype. Read README.md and AGENTS.md and tell me how to run this version."},
+    {title:"Invite collaborators who need write access",owner:"Choose who can push a working branch to the team repository.",team:"Accept your invitation, open an issue to suggest an idea, or propose a change from your own copy (a fork).",agent:"Check your permissions and prepare the appropriate route. Send invitations only when the owner requests them.",caption:"Anyone can read. Sign in to give feedback. A collaborator invitation lets you push a branch here.",prompt:"Check my access. If I have write access, create a task branch. Otherwise, help me propose the change from my fork. Keep main for reviewed work."},
+    {title:"Set up a workspace",owner:"If the coding agent asks for repository access, grant it access to this project.",local:{team:"Give your local coding agent the repository link and connect your GitHub account.",agent:"Download a working copy once, install its tools, and start the prototype.",caption:"Your agent can reuse the same copy on your computer for later changes.",prompt:"Open or clone https://github.com/felix0220/worts2-goa-prototype. Read README.md and AGENTS.md, set up the project, and start the preview on my computer."},cloud:{team:"Connect GitHub to your cloud coding agent and select this repository.",agent:"Prepare a working copy and install the tools in the cloud workspace.",caption:"The cloud workspace holds the code and runs the checks.",prompt:"Read README.md and AGENTS.md in the selected repository. Set up the project and run it in the cloud workspace."}},
+    {title:"Make the change on a branch",owner:"Describe the outcome you want and how you will recognize it.",team:"Give the agent one task. Open a draft pull request (PR) to share progress. Use a fork if you need your own copy.",agent:"Create a branch, make the change, run the checks, and open the draft PR.",caption:"A branch lets teammates try a change while the owner reviews it.",prompt:"Create a task branch for [change]. Run the relevant checks, open a draft PR, and attach before and after screenshots. Leave it open for review."},
+    {title:"Review the proposal together",owner:"Read the description, compare the screenshots, and try the preview when one is available.",team:"Ask the agent to read the feedback and update the same PR.",agent:"Revise the work, rerun the relevant checks, and update the comparison.",caption:"A teammate can leave a comment at any time. Ask the agent to act on it.",prompt:"Read the feedback on [PR link]. Update its existing branch, rerun the checks, and reply with what changed."},
+    {title:"Decide what goes into main",owner:"Merge the proposal, request another revision, or close it.",team:"After a merge, sync the latest main before starting the next task.",agent:"Carry out the authorized decision and keep the discussion with its PR.",caption:"Merging updates the shared code. Publishing the product takes a separate release decision.",prompt:"I have reviewed this PR. Merge the approved version according to our repository rules and sync main. Wait for my separate instruction to publish."}
   ];
   function graphic(){
     const svg=get('svg'),w=Math.max(280,svg.clientWidth),small=w<480;
@@ -105,43 +114,110 @@
     const box=(x,width,title,subtitle,opacity=1)=>`<g opacity="${opacity}"><rect x="${x-width/2}" y="16" width="${width}" height="60" rx="4" fill="${fill}" stroke="${stroke}"/><text x="${x}" y="40" text-anchor="middle" fill="${text}">${title}</text><text x="${x}" y="62" text-anchor="middle" class="text-small" fill="${sub}">${subtitle}</text></g>`;
     const path=(x1,x2)=>`<line x1="${x1}" y1="46" x2="${x2}" y2="46" stroke="${stroke}" marker-end="url(#gj-arrow)"/>`;
     let html=`<defs><marker id="gj-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="${sub}"/></marker></defs>`;
-    html+=box(left,side,'你','Owner')+box(center,mid,'GitHub','项目仓库')+box(right,side,state.route==='cloud'?'B 的云端':'A 的电脑',entered?'工作副本':'尚未加入',entered?1:.45);
+    html+=box(left,side,"You",'Owner')+box(center,mid,'GitHub',"Repository")+box(right,side,state.route==='cloud'?"Cloud B":"Local A",entered?"Copy":"Waiting",entered?1:.45);
     html+=path(left+side/2+8,center-mid/2-8)+path(right-side/2-8,center+mid/2+8);
     const x1=small?25:center-160,x2=small?w-25:center+160;
-    html+=`<line x1="${x1}" y1="111" x2="${x2}" y2="111" stroke="${merged?active:sub}" stroke-width="2"/><circle cx="${center}" cy="111" r="4" fill="${merged?active:sub}"/><text x="${x1}" y="100" fill="${text}" class="text-small">main · ${merged?'已合并新版本':'已认可版本'}</text>`;
-    if(feature){html+=`<path d="M${x1+30} 111 L${x1+52} 151 H${x2-24}${merged?` L${x2} 111`:''}" fill="none" stroke="${active}" stroke-width="2"${closed?' stroke-dasharray="4 4"':''}/><circle cx="${x2-24}" cy="151" r="4" fill="${active}"/><text x="${x1+54}" y="173" fill="${text}" class="text-small">${closed?'方案关闭，main 未改变':merged?'方案已合并，发布另行决定':'任务分支 · 草稿 / 评审中'}</text>`;}
+    html+=`<line x1="${x1}" y1="111" x2="${x2}" y2="111" stroke="${merged?active:sub}" stroke-width="2"/><circle cx="${center}" cy="111" r="4" fill="${merged?active:sub}"/><text x="${x1}" y="100" fill="${text}" class="text-small">main · ${merged?"merged":"approved"}</text>`;
+    if(feature){html+=`<path d="M${x1+30} 111 L${x1+52} 151 H${x2-24}${merged?` L${x2} 111`:''}" fill="none" stroke="${active}" stroke-width="2"${closed?' stroke-dasharray="4 4"':''}/><circle cx="${x2-24}" cy="151" r="4" fill="${active}"/><text x="${x1+54}" y="173" fill="${text}" class="text-small">${closed?"Branch closed":merged?"Branch merged":"Task branch in review"}</text>`;}
     svg.innerHTML=html;
   }
   function render(){
     const phase=phases[state.stage],route=phase[state.route]||phase;
     get('[data-copy-status]').textContent='';
     get('[data-route]').value=state.route;
-    get('[data-install]').textContent=state.route==='cloud'?'电脑无需下载源码；环境由云端 AI 准备':'电脑有一份副本；Clone 和依赖安装可让 AI 做';
+    get('[data-install]').textContent=state.route==='cloud'?"Your agent prepares the project in its cloud workspace.":"Your agent sets up one working copy on your computer.";
     get('[data-stage-count]').textContent=(state.stage+1)+' / 7';
     get('[data-stage-title]').textContent=phase.title;
     get('[data-owner]').textContent=phase.owner;
-    get('[data-teammate-label]').textContent=state.route==='cloud'?'队友 B · 云端':'队友 A · 本地';
+    get('[data-teammate-label]').textContent=state.route==='cloud'?"Teammate B · Cloud":"Teammate A · Local";
     get('[data-teammate]').textContent=route.team;
     get('[data-agent]').textContent=route.agent;
     let caption=route.caption;
-    if(state.stage===4&&state.decision==='revise')caption='你要求继续修改：仍然使用同一个 PR，main 保持不变。';
-    if(state.stage===6&&state.decision==='close')caption='你拒绝了这套方案：PR 关闭，main 和线上版本保持不变。';
-    if(state.stage===6&&state.decision==='merge')caption='你已同意合并：代码进入 main，是否上线仍由你决定。';
+    if(state.stage===4&&state.decision==='revise')caption="You requested revisions. The teammate can update this PR and send it back for review.";
+    if(state.stage===6&&state.decision==='close')caption="You closed this proposal. Its discussion remains available on GitHub.";
+    if(state.stage===6&&state.decision==='merge')caption="You merged the change into main. The owner decides when to publish the product.";
     get('[data-caption]').textContent=caption;
-    get('[data-prompt]').textContent=state.stage===6&&state.decision==='close'?'这套方案不采用，请关闭 PR，保留讨论和提交记录，不要改 main。':route.prompt;
+    get('[data-prompt]').textContent=state.stage===6&&state.decision==='close'?"Close this PR and keep the discussion and commits for reference.":route.prompt;
     get('[data-decisions]').hidden=state.stage!==5;
-    get('[data-main-status]').textContent=state.stage===6&&state.decision==='merge'?'main 已更新 · 尚未发布':'main 保持已认可版本';
+    get('[data-main-status]').textContent=state.stage===6&&state.decision==='merge'?"main updated · release pending":"main holds the approved version";
     get('[data-back]').disabled=state.stage===0;get('[data-next]').disabled=state.stage===6;
-    get('[data-next]').textContent=state.stage===5?'查看结果':'下一步';
+    get('[data-next]').textContent=state.stage===5?"See outcome":"Next";
     for(const button of root.querySelectorAll('[data-stage]'))button.setAttribute('aria-pressed',String(Number(button.dataset.stage)===state.stage));
     graphic();
   }
-  root.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.hasAttribute('data-copy')){const text=get('[data-prompt]').textContent;(async()=>{try{if(!navigator.clipboard)throw new Error('Clipboard unavailable');await navigator.clipboard.writeText(text);get('[data-copy-status]').textContent='已复制 / Copied';}catch{const range=document.createRange();range.selectNodeContents(get('[data-prompt]'));const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);get('[data-copy-status]').textContent='已选中文字，请复制 / Text selected; copy it manually';}})();return;}if(button.hasAttribute('data-stage')){state.stage=Number(button.dataset.stage);state.decision='';}else if(button.hasAttribute('data-back')){state.stage=Math.max(0,state.stage-1);state.decision='';}else if(button.hasAttribute('data-next')){state.stage=Math.min(6,state.stage+1);}else if(button.dataset.decision){state.decision=button.dataset.decision;state.stage=state.decision==='revise'?4:6;}else return;render();});
+  root.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.hasAttribute('data-copy')){const text=get('[data-prompt]').textContent;(async()=>{try{if(!navigator.clipboard)throw new Error('Clipboard unavailable');await navigator.clipboard.writeText(text);get('[data-copy-status]').textContent="Copied";}catch{const range=document.createRange();range.selectNodeContents(get('[data-prompt]'));const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);get('[data-copy-status]').textContent="Text selected. Use your copy shortcut.";}})();return;}if(button.hasAttribute('data-stage')){state.stage=Number(button.dataset.stage);state.decision='';}else if(button.hasAttribute('data-back')){state.stage=Math.max(0,state.stage-1);state.decision='';}else if(button.hasAttribute('data-next')){state.stage=Math.min(6,state.stage+1);}else if(button.dataset.decision){state.decision=button.dataset.decision;state.stage=state.decision==='revise'?4:6;}else return;render();});
   get('[data-route]').addEventListener('change',event=>{state.route=event.target.value;render();});
 
   new ResizeObserver(graphic).observe(get('svg'));render();
 })();
 </script>
+
+<section class="handbook" aria-labelledby="handbook-title">
+<h2 id="handbook-title">Your first pull request</h2>
+<p>Start with a change the team has already accepted. Then use the same screens to review the next one. You can do the whole review in a browser.</p>
+<details open><summary>1. Trace the team guide back to the change that created it</summary>
+<ol>
+<li>Open the <a href="https://github.com/felix0220/worts2-goa-prototype#readme">repository homepage</a>. The <strong>Code</strong> tab shows the files for the version named in the branch menu. Select <strong>main</strong> to see the team’s accepted version. The welcome page under the file list comes from <code>README.md</code>.</li>
+<li>Follow the walkthrough link in the README. Its file is <code>docs/team-guide.html</code>. The file page on GitHub shows the source. Choose <strong>Download raw file</strong> and open the download in a browser to use its buttons. This is how you go from a feature you can see to the file an agent can edit.</li>
+<li>Open <a href="https://github.com/felix0220/worts2-goa-prototype/pull/1">PR #1, “Make the repository easier for non-coding teammates”</a>. The purple <strong>Merged</strong> badge tells you the owner accepted this proposal. The <strong>Conversation</strong> tab explains why the change was made and how it was checked.</li>
+<li>Open <a href="https://github.com/felix0220/worts2-goa-prototype/pull/1/files">Files changed in PR #1</a>. Find <code>docs/team-guide.html</code> and <code>README.md</code>. One added the walkthrough and the other gave teammates a way to find it. Green lines show additions and red lines show removals. A file marked <strong>Renamed</strong> may simply have moved.</li>
+<li>Open the <strong>Commits</strong> tab. A commit is a saved change with an author and a message. <a href="https://github.com/felix0220/worts2-goa-prototype/commit/5a83d08fa22ee88a656c9b00e4abcc5e59540660">Commit 5a83d08</a> contains the guide and folder reorganization. Its short identifier lets two teammates discuss exactly the same version.</li>
+<li>Open the <a href="https://github.com/felix0220/worts2-goa-prototype/actions/runs/47535979610">PR check</a>, then the <a href="https://github.com/felix0220/worts2-goa-prototype/actions/runs/47536160321">check on main after the merge</a>. Open <strong>verify</strong> to see installation and test steps. Green means the checks passed for that version. To judge whether a guide makes sense or a screen feels right, try it yourself.</li>
+</ol>
+<p>Try tracing a product screen next. The requester address opens <code>app/index.html</code>, which forwards to <code>app/requester.html</code>. That page loads the request interface. You can point your agent to the screen and describe your observation even when you cannot identify the exact line.</p>
+</details>
+<details><summary>2. Learn the few GitHub words you will use</summary>
+<dl>
+<dt>Repository (repo)</dt><dd>The shared project files and their history. This team’s repo is public. Anyone can read it. Sign in to write an issue or comment.</dd>
+<dt>Issue</dt><dd>A conversation about a problem or idea. It has a number and a link you can hand to a teammate.</dd>
+<dt>main and branch</dt><dd><code>main</code> holds the accepted project files. A task branch gives someone a place to prepare a change while others keep using main.</dd>
+<dt>Clone and fork</dt><dd>Cloning gets a working copy onto a computer or cloud workspace. A fork is a separate copy on GitHub under the contributor’s account. Contributors without write access can push to their fork and propose the change here.</dd>
+<dt>Commit and push</dt><dd>Commit saves a revision in the working copy. Push sends those commits to a branch on GitHub so other people can review them.</dd>
+<dt>Pull request (PR)</dt><dd>A proposal to bring changes from one branch into another. Its page holds the screenshots, checks, comments and decision.</dd>
+<dt>Approve, merge and deploy</dt><dd>Approve records a reviewer’s decision. Merge adds the accepted changes to the destination branch. Deploy publishes a chosen version to the product website. This repo’s automated workflow runs tests. Product publication needs its own instruction.</dd>
+</dl>
+</details>
+<details><summary>3. Give feedback without touching code</summary>
+<ol><li>Sign in and <a href="https://github.com/felix0220/worts2-goa-prototype/issues">search the existing issues</a> for the screen or problem. If someone already reported it, add what you observed there.</li>
+<li>For a new topic, select <strong>New issue</strong> and choose the problem or improvement form. Include the screen, your steps, the result you saw and the result you wanted. Use sample records in screenshots because the discussion is public.</li>
+<li>Give the issue a title someone can search. For example, “Show desk dimensions while comparing recycled furniture.” An example success condition is “At phone width, I can compare the width and depth of two desks without opening both detail pages.”</li>
+<li>A teammate can comment “I’ll take this” and share the issue URL with their coding agent. Others can suggest a different solution in the same issue. Submitting feedback alone creates a discussion.</li></ol>
+</details>
+<details><summary>4. Build one change and send it for review</summary>
+<ol><li>Pick a working environment. A local agent can download the project once and reuse it. A cloud agent prepares its working copy online after you connect GitHub and select the repository. You can give either agent the issue link.</li>
+<li>If you are a collaborator, accept the owner’s invitation using your own account and push a task branch here. With a fork, push the task branch to your copy. In the PR form choose the team repository and <code>main</code> as the <strong>base</strong> (destination). Choose your task branch as <strong>compare</strong> (the proposed work). Use <strong>compare across forks</strong> when needed.</li>
+<li>Give the agent the prompt below. It should tell you what changed, how to try it, and which checks passed. Try the specific task from the issue.</li>
+<li>Open the draft PR. Include the issue link, a before/after comparison, and the steps for someone else to try. Use <code>Closes #42</code> with the <em>actual</em> issue number if merging into main should close that issue. For an interactive change, attach a short recording or a shared preview, or explain how to run the PR locally. A preview running on your laptop at <code>localhost</code> works on that laptop.</li>
+<li>When ready, click <strong>Ready for review</strong>. In <strong>Reviewers</strong>, request Fuyang if your access permits it. Otherwise send the PR link to the team. Use one PR for all revisions to this change.</li></ol>
+<blockquote>Work on [issue link] in felix0220/worts2-goa-prototype. Read AGENTS.md. Start from the latest main and use a task branch or my fork. Implement the agreed outcome, run the relevant checks, and open a draft PR. Include how Fuyang can try it and a before/after comparison. Leave the merge decision to Fuyang.</blockquote>
+<p><a href="https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork">GitHub’s instructions for a PR from a fork</a></p>
+</details>
+<details id="owner-review"><summary>5. Review a teammate’s PR and decide whether to accept it</summary>
+<ol><li>Open <a href="https://github.com/felix0220/worts2-goa-prototype/pulls">Pull requests</a>, choose the title, and check the destination says <code>main</code> in the team repository. <strong>Draft</strong> means the author is still working. You can give early feedback.</li>
+<li>On <strong>Conversation</strong>, read the linked issue and the author’s description. Compare the screenshots at the same screen size. Follow the “how to try it” steps in the preview. For the desk example, switch to phone width and try comparing two desks. If you only have screenshots, ask the author to demonstrate the interaction.</li>
+<li>Open <strong>Files changed</strong>. Use the file list to spot changes outside the task. If a guide translation also changes the submission flow, ask why. You can comment on a particular line using the adjacent plus sign, or give product feedback directly on the Conversation tab.</li>
+<li>Open <strong>Checks</strong> or the checks box in Conversation. Look for <strong>Prototype checks / verify</strong>. A running check needs more time. For a failure, open its details and ask the author to fix it and push an update. Evaluate the latest revision, especially after new commits.</li>
+<li>For a question, write a comment. For a required change, open <strong>Files changed → Review changes → Request changes → Submit review</strong>. Say what result you need. The author can update the existing PR. If the team declines the idea, give a reason on Conversation and choose <strong>Close pull request</strong>.</li>
+<li>If a teammate authored the PR and you accept it, choose <strong>Files changed → Review changes → Approve → Submit review</strong>. If the PR was opened by an agent using <em>your own GitHub account</em>, GitHub treats you as the author and prevents self-approval. You can record your acceptance in Conversation. If a formal independent approval is required, ask another eligible reviewer to submit it.</li>
+<li>To put the changes into main, return to <strong>Conversation</strong> and scroll to the merge box. For this team’s existing merge-commit workflow, select <strong>Merge pull request</strong>, review the message, then <strong>Confirm merge</strong>. Look for the purple <strong>Merged</strong> badge. PR #1 shows what the completed state looks like.</li></ol>
+<p>If the button is unavailable, read the message above it. A draft needs the author to mark it ready. Conflicts need the author to update their branch and reconcile the changes. Missing permission needs someone with write access. A required check or review needs to finish. The team’s convention is for Fuyang to decide when to merge.</p>
+<p><a href="https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews">GitHub review controls</a> · <a href="https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-a-pull-request">GitHub merge controls</a></p>
+</details>
+<details><summary>6. Revise the proposal and keep the conversation together</summary>
+<p>Suppose the reviewer writes “The dimensions are visible on desktop. On my phone the depth is cut off. Please show both measurements and attach a phone screenshot.” The author gives that comment’s link to their agent and asks for a revision on the existing branch. Pushing the next commit updates the open PR. Its checks run again.</p>
+<p>The author replies to the comment with the new screenshot and steps to reproduce. The reviewer rechecks the phone case, resolves the conversation when satisfied, and submits the review. Leave unrelated ideas in new issues so this decision stays about the agreed outcome.</p>
+<blockquote>Read the feedback on [PR link]. Update the same branch, run the checks, and show me the new result at phone width. Summarize the revision so I can request another review.</blockquote>
+</details>
+<details><summary>7. Start the next update from the accepted version</summary>
+<ol><li>After the merge, open <a href="https://github.com/felix0220/worts2-goa-prototype/actions">Actions</a>. Select the run on <code>main</code> for the merge you just accepted. Check its result. If it fails, capture the failing step and have the team prepare a follow-up fix.</li>
+<li>Check the linked issue. Close it if the agreed outcome is complete and it is still open. If testing raised a different problem, open a new issue and link the just-merged PR so the next person has context.</li>
+<li>For a local agent, ask it to save any work in progress and update its copy of main before creating a fresh task branch. For a cloud agent, start the next task from the team repository’s current main. For a fork, open its main page and use <strong>Sync fork → Update branch</strong> before beginning the next task.</li>
+<li>If two teammates worked at the same time, the second can update their existing branch with the newly merged main, keep both intended changes, rerun checks, and ask for review on their existing PR.</li>
+<li>When you want the public prototype website updated, give a separate release instruction naming the reviewed version. Share the GitHub link for source and team feedback, and the deployed product link for people trying the released prototype.</li></ol>
+<blockquote>Start [next issue] from the current team main. Preserve my unfinished work, sync my fork if needed, and create a fresh task branch. Show me the result before asking for review.</blockquote>
+<p><a href="https://docs.github.com/en/pull-requests/how-tos/work-with-forks/syncing-a-fork">GitHub’s fork update instructions</a></p>
+</details>
+</section>
 
 </main>
 </body>

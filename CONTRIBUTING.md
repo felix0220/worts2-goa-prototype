@@ -1,4 +1,4 @@
-# Working together · 协作指南
+# Working together
 
 You can contribute through feedback, design review or a coding agent. You do not have to edit code yourself.
 
@@ -19,7 +19,18 @@ Give your agent the repository URL and one concrete task. It should read [AGENTS
 
 A pasted link alone does not give an agent write access. Existing collaborators can push a task branch here after accepting their invitation. Others can fork the public repository, work on a branch in that copy and open a PR back here. A cloud integration may also need permission to access this repository.
 
-## 3. Review one proposal together
+## How to accept a pull request
+
+1. Open [Pull requests](https://github.com/felix0220/worts2-goa-prototype/pulls) and select the proposal. Check that its destination is the team repository’s `main` branch.
+2. Read the issue and the before/after comparison under **Conversation**. Try the specific task in the author’s preview. Open **Files changed** to see its scope and **Checks** to see whether the latest version passed.
+3. To ask for revisions, use **Files changed → Review changes → Request changes → Submit review**. Describe the outcome you need. The teammate updates the same branch and PR.
+4. To accept a teammate’s proposal, use **Files changed → Review changes → Approve → Submit review**. A PR created by your agent under your GitHub account counts as your own. GitHub requires someone else for a formal approving review of your own PR.
+5. When ready to include the work in main, return to **Conversation → Merge pull request → Confirm merge**. Check for the **Merged** badge and the checks on main. To decline the proposal, explain why and choose **Close pull request**.
+6. For the next change, sync main, create a new task branch and link the new issue. Send further revisions to an open PR on its existing branch.
+
+For the full beginner guide, download [the HTML walkthrough](docs/team-guide.html) using **Download raw file** and open it in your browser. Under **Your first pull request**, trace the team's [actual first PR](https://github.com/felix0220/worts2-goa-prototype/pull/1), then practice the review process above. [GitHub review instructions](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews) · [GitHub merge instructions](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-a-pull-request)
+
+## Keep feedback on the same proposal
 
 A **pull request (PR)** is a proposed change, not a deployment. Start it as a Draft while work is incomplete. Include what changed, why, relevant checks and useful before/after screenshots or an accessible preview. A teammate's `localhost` address works only on their own computer.
 

@@ -2,25 +2,23 @@
 
 **Start here. You do not need to write code to help improve this prototype.**
 
-**从这里开始：不会写代码，也可以提出想法、报告问题和参与评审。**
-
 A Team DART demo for requesting furniture, tracking work orders and coordinating proposals, built with the official Government of Alberta design-system components.
 
-## Interactive walkthrough / 交互指南
+## Interactive walkthrough
 
-[Download the HTML guide](https://github.com/felix0220/worts2-goa-prototype/raw/refs/heads/main/docs/team-guide.html), then open the downloaded file in your browser. Switch between local and cloud agents, click through seven steps, and try the review decisions. It runs offline; its buttons only simulate the process.
+[Download the HTML guide](https://github.com/felix0220/worts2-goa-prototype/raw/refs/heads/main/docs/team-guide.html), then open the downloaded file in your browser. Choose a local or cloud agent, click through seven steps, and try the review decisions. It runs offline; its buttons only simulate the process.
 
-[HTML 指南文件](docs/team-guide.html)：在 GitHub 文件页点击 **Download raw file（下载原始文件）**，再双击打开。无需安装项目。
+New to GitHub? Open **Your first pull request** in the guide to follow a real change from the homepage back to its files, tests and owner’s decision. For the buttons to click during a live review, see [How to accept a pull request](CONTRIBUTING.md#how-to-accept-a-pull-request).
 
 ## What would you like to do?
 
-| I want to… / 我想… | Start here / 从这里开始 |
+| I want to… | Start here |
 | --- | --- |
-| Report something broken / 报告问题 | [Report a problem](https://github.com/felix0220/worts2-goa-prototype/issues/new?template=problem.yml) — describe what happened; add a screenshot if useful. |
-| Suggest an improvement / 提出想法 | [Suggest an improvement](https://github.com/felix0220/worts2-goa-prototype/issues/new?template=idea.yml) — explain what a person should be able to do. |
-| See or discuss proposed changes / 看改动、给反馈 | [Open change proposals](https://github.com/felix0220/worts2-goa-prototype/pulls) — each pull request (PR) is one proposal with a discussion and comparison. |
-| Ask AI to make a change / 让 AI 帮忙修改 | Use the short prompt below. |
-| Run the exact code in this repository / 运行仓库这一版 | Ask your coding agent to follow [Run and check the prototype](CONTRIBUTING.md#run-and-check-the-prototype). |
+| Report something broken | [Report a problem](https://github.com/felix0220/worts2-goa-prototype/issues/new?template=problem.yml) — describe what happened; add a screenshot if useful. |
+| Suggest an improvement | [Suggest an improvement](https://github.com/felix0220/worts2-goa-prototype/issues/new?template=idea.yml) — explain what a person should be able to do. |
+| See or discuss proposed changes | [Open change proposals](https://github.com/felix0220/worts2-goa-prototype/pulls) — each pull request (PR) is one proposal with a discussion and comparison. |
+| Ask AI to make a change | Use the short prompt below. |
+| Run the exact code in this repository | Ask your coding agent to follow [Run and check the prototype](CONTRIBUTING.md#run-and-check-the-prototype). |
 
 The repository is **public**: anyone can read or download the code. A GitHub account is needed to post feedback. Direct changes to this repository require collaborator access; other contributors can propose changes from their own fork (a separate copy). You do not need collaborator access just to suggest an idea.
 
