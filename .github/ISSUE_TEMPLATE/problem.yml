@@ -1,4 +1,4 @@
-name: Report a problem / 报告问题
+name: Report a problem
 description: Something did not work as expected. No coding knowledge needed.
 title: "Problem: "
 body:
@@ -8,25 +8,25 @@ body:
   - type: input
     id: page
     attributes:
-      label: Where did it happen? / 在哪里发生？
+      label: Where did it happen?
       placeholder: "Example: CMAC → My Requests → open a work order"
     validations:
       required: true
   - type: textarea
     id: happened
     attributes:
-      label: What did you try, and what happened? / 操作后发生了什么？
+      label: What did you try, and what happened?
       description: A few steps help us reproduce it. You can drag a screenshot into this box.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: What should have happened? / 你期望发生什么？
+      label: What should have happened?
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: Device and browser, if known / 设备和浏览器（选填）
+      label: Device and browser, if known
       placeholder: "Example: iPhone, Safari; or laptop, Chrome"
