@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const root=__dirname,checks=[];
-const out=process.env.TEST_OUT||path.join(__dirname,'test-results');fs.mkdirSync(out,{recursive:true});
+const root=path.resolve(__dirname,'../app'),checks=[];
+const out=process.env.TEST_OUT||path.resolve(__dirname,'../test-results');fs.mkdirSync(out,{recursive:true});
 const ok=(name,v)=>{assert.ok(v,name);checks.push(name);console.log('PASS',name)};
 (async()=>{
 const target=new EventTarget(),policy=JSON.parse(fs.readFileSync(path.join(root,'timing-policy.json')));

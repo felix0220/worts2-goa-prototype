@@ -1,0 +1,32 @@
+name: Report a problem / 报告问题
+description: Something did not work as expected. No coding knowledge needed.
+title: "Problem: "
+body:
+  - type: markdown
+    attributes:
+      value: Describe what you saw in your own words. Please use sample data; this report is public.
+  - type: input
+    id: page
+    attributes:
+      label: Where did it happen? / 在哪里发生？
+      placeholder: "Example: CMAC → My Requests → open a work order"
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What did you try, and what happened? / 操作后发生了什么？
+      description: A few steps help us reproduce it. You can drag a screenshot into this box.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened? / 你期望发生什么？
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Device and browser, if known / 设备和浏览器（选填）
+      placeholder: "Example: iPhone, Safari; or laptop, Chrome"

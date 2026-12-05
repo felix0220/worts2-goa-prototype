@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub team guide · WORTS 2 协作指南</title>
+<style>
+:root{color-scheme:light dark;--font-size-base:16px;--foreground:#171717;--muted-foreground:#646464;--muted:#f4f4f4;--border:#d9d9d9;--viz-series-1:#0070c4;--surface:#fff;--button-hover:#edf6fc}
+*{box-sizing:border-box}body{margin:0;background:var(--muted);color:var(--foreground);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1080px;margin:32px auto;padding:32px;background:var(--surface);border:1px solid var(--border);border-radius:16px}h3{font-size:26px;line-height:1.3;margin:0;font-weight:650}.text-small{font-size:14px}.text-muted{color:var(--muted-foreground)}.btn,.form-select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--border);min-height:44px;padding:9px 15px;border-radius:24px;cursor:pointer}.btn:hover:not(:disabled){background:var(--button-hover)}.btn:disabled{opacity:.4;cursor:default}.btn[aria-pressed="true"],.btn-primary{background:#0070c4;color:#fff;border-color:#0070c4}.btn[aria-pressed="true"]:hover,.btn-primary:hover:not(:disabled){background:#005b9f}.btn:focus-visible,.form-select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #0070c4;outline-offset:3px}.form-select{border-radius:8px;min-width:230px}.form-label{font-weight:550}a{color:#0070c4}.viz-row{display:flex;align-items:baseline;gap:12px;font-size:19px;min-width:0}.viz-badge{flex:none;background:var(--muted);color:var(--muted-foreground);padding:2px 10px;border-radius:6px;font-size:15px}summary{cursor:pointer;padding:8px 0;min-height:44px;font-weight:550}.prompt-text{background:var(--muted);padding:16px;border-radius:8px}.copy-prompt{margin:12px 10px 0 0}svg{font-family:inherit;font-size:14px}.intro-note{margin:0 0 24px;font-size:14px;color:var(--muted-foreground)}#github-team-journey{gap:22px}#github-team-journey .journey-header{padding-right:0}#github-team-journey .scene-caption{padding:8px 0}#github-team-journey .action-row{grid-template-columns:9em minmax(0,1fr)}#github-team-journey .action-rows{padding:18px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}#github-team-journey .repo-link{font-size:14px}
+@media(prefers-color-scheme:dark){:root{--foreground:#f1f1f1;--muted-foreground:#b6b6b6;--muted:#222;--border:#4e4e4e;--surface:#161616;--button-hover:#19354b;--viz-series-1:#64b5f6}a{color:#7ac5ff}}
+@media(max-width:600px){body{background:var(--surface)}main{margin:0;padding:20px 16px;border:0;border-radius:0}h3{font-size:23px}#github-team-journey .action-row{grid-template-columns:1fr;gap:4px}#github-team-journey .journey-header{padding:0}#github-team-journey .phase-list{gap:6px}.phase-list .btn{padding:8px 12px}.form-select{max-width:100%}.viz-row{font-size:17px}.journey-footer-group{margin-left:auto}}
+</style>
+</head>
+<body>
+<main>
+<style>
+#github-team-journey{display:grid;gap:calc(var(--font-size-base)*1);color:var(--foreground)}
+#github-team-journey .journey-header{display:grid;gap:calc(var(--font-size-base)*.5);padding-right:90px}
+#github-team-journey .journey-controls{display:flex;align-items:end;flex-wrap:wrap;gap:calc(var(--font-size-base)*.75)}
+#github-team-journey .journey-field{display:grid;gap:calc(var(--font-size-base)*.25);min-width:0}
+#github-team-journey .phase-list{display:flex;gap:calc(var(--font-size-base)*.4);flex-wrap:wrap}
+#github-team-journey .journey-scene{display:grid;gap:calc(var(--font-size-base)*.5)}
+#github-team-journey .scene-graphic{display:block;width:100%;height:180px}
+#github-team-journey .scene-caption{min-height:2em;color:var(--muted-foreground)}
+#github-team-journey .action-rows{display:grid;gap:calc(var(--font-size-base)*.75)}
+#github-team-journey .action-row{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:calc(var(--font-size-base)*.75);align-items:start}
+#github-team-journey .actor{font-weight:500}
+#github-team-journey .decision-row:not([hidden]){display:flex;flex-wrap:wrap;gap:calc(var(--font-size-base)*.5)}
+#github-team-journey .journey-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:calc(var(--font-size-base)*.5)}
+#github-team-journey .journey-footer-group{display:flex;align-items:center;gap:calc(var(--font-size-base)*.5)}
+#github-team-journey details{display:grid;gap:calc(var(--font-size-base)*.5)}
+#github-team-journey .prompt-text{margin-top:calc(var(--font-size-base)*.5);overflow-wrap:anywhere}
+#github-team-journey .repo-link{overflow-wrap:anywhere}
+@media(max-width:420px){#github-team-journey .action-row{grid-template-columns:1fr;gap:calc(var(--font-size-base)*.25)}#github-team-journey .journey-header{padding-right:70px}}
+</style>
+<div id="github-team-journey">
+  <div class="journey-header">
+    <h3>GitHub 协作，一步一步来</h3>
+    <span class="text-small text-muted">An interactive team guide · 流程演练，按钮不会修改真实仓库</span>
+  </div>
+  <div class="journey-controls">
+    <label class="journey-field form-label">队友使用哪条路线？
+      <select class="form-select" data-route>
+        <option value="local">A · 本地 Agent / Local</option>
+        <option value="cloud">B · 云端 Agent / Cloud</option>
+      </select>
+    </label>
+    <span class="text-small" data-install></span>
+  </div>
+  <div class="phase-list" role="group" aria-label="选择协作阶段">
+    <button type="button" class="btn" data-stage="0" aria-pressed="true">① 准备</button>
+    <button type="button" class="btn" data-stage="1" aria-pressed="false">② 建库</button>
+    <button type="button" class="btn" data-stage="2" aria-pressed="false">③ 邀请</button>
+    <button type="button" class="btn" data-stage="3" aria-pressed="false">④ 加入</button>
+    <button type="button" class="btn" data-stage="4" aria-pressed="false">⑤ 修改</button>
+    <button type="button" class="btn" data-stage="5" aria-pressed="false">⑥ 评审</button>
+    <button type="button" class="btn" data-stage="6" aria-pressed="false">⑦ 结果</button>
+  </div>
+  <div class="journey-scene">
+    <div class="viz-row"><span class="viz-badge" data-stage-count>1 / 7</span><span data-stage-title>你定范围，AI 整理项目</span></div>
+    <svg class="scene-graphic" role="img" aria-label="GitHub 项目仓库；Owner 决定合并，本地或云端 Agent 修改独立分支；外部贡献者可使用 Fork"></svg>
+    <div class="scene-caption" aria-live="polite" data-caption></div>
+  </div>
+  <div class="action-rows">
+    <div class="action-row"><span class="actor">你 · Owner</span><span data-owner></span></div>
+    <div class="action-row"><span class="actor" data-teammate-label>队友 A</span><span data-teammate></span></div>
+    <div class="action-row"><span class="actor">AI 可以做</span><span data-agent></span></div>
+  </div>
+  <div class="decision-row" data-decisions hidden>
+    <button type="button" class="btn" data-decision="revise">要求修改</button>
+    <button type="button" class="btn" data-decision="close">拒绝这套方案</button>
+    <button type="button" class="btn btn-primary" data-decision="merge">同意并合并</button>
+  </div>
+  <details>
+    <summary>这一步给 AI 说什么？</summary>
+    <div class="prompt-text" data-prompt></div><button type="button" class="btn copy-prompt" data-copy>复制提示词 / Copy prompt</button><span role="status" class="text-small text-muted" data-copy-status></span>
+  </details>
+  <div class="journey-footer">
+    <span class="text-small" data-main-status>main 保持已认可版本</span>
+    <div class="journey-footer-group"><button type="button" class="btn" data-back>上一步</button><button type="button" class="btn btn-primary" data-next>下一步</button></div>
+  </div>
+  <a class="repo-link text-small" href="https://github.com/felix0220/worts2-goa-prototype" target="_blank" rel="noopener">打开实际仓库 · felix0220/worts2-goa-prototype</a>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('github-team-journey');
+  const get=s=>root.querySelector(s);
+  let state={stage:0,route:'local',decision:''};
+
+  const phases=[
+    {title:'你定范围，AI 整理项目',owner:'确认仓库名、当前版本，以及不能改的功能。',team:'提供自己的 GitHub 用户名。',agent:'整理源码、启动说明和检查命令。',caption:'此时还不需要队友下载项目。',prompt:'请把当前原型整理成别人能运行的项目，保留现有交互和数据契约，补齐启动与验证说明。'},
+    {title:'创建或检查公开仓库',owner:'确认公开范围；首次使用时登录 GitHub 并授权 Agent。',team:'现在就能打开公开链接、阅读代码和说明。',agent:'检查仓库结构和运行说明；当前仓库已创建并公开，不要重复建库。',caption:'当前仓库是 Public：任何人都能阅读。公开不等于人人都能直接修改你的 main。',prompt:'请检查 https://github.com/felix0220/worts2-goa-prototype 的当前结构，读取 README 和 AGENTS，告诉我如何运行。不要创建重复仓库，不要部署。'},
+    {title:'需要直接协作时，再邀请队友',owner:'选择允许向这个仓库推送分支的队友。',team:'受邀者接受邀请；其他人也能通过 Issue 提想法，或通过 Fork 提交 PR。',agent:'按明确授权发送邀请或准备 Fork 路线，不擅自增加权限。',caption:'Public 仓库无需邀请即可阅读；留言需要 GitHub 账号，直接推送需要写入权限。',prompt:'请检查我的 GitHub 访问权限。有协作权限就使用任务分支；没有则使用 Fork 准备 PR，不要直接修改 main。'},
+    {title:'两条路线，在这里分开',owner:'如需仓库专属的 Agent App 权限，授权这个仓库。',local:{team:'打开本地 Agent，给它仓库链接并完成 GitHub 授权。',agent:'Clone 一次，安装本地必要依赖，启动原型。',caption:'A 的电脑有工作副本；后续更新由 AI 同步，无需再下载 ZIP。',prompt:'仓库：https://github.com/felix0220/worts2-goa-prototype。请帮我获取或复用工作副本，读取 README 和 AGENTS，配置必要环境并运行本地原型。'},cloud:{team:'在云端 Agent 中连接 GitHub，并选择这个仓库。',agent:'在云端获取代码、安装依赖并准备工作环境。',caption:'B 的电脑不用装项目；代码和依赖仍需在云端准备。',prompt:'请在选中的 GitHub 仓库云端环境里读取 README 和 AGENTS，准备运行环境；不要在我的电脑安装项目。'}},
+    {title:'在任务分支里制作独立方案',owner:'确定这次完整任务的目标，不用逐个按钮报批。',team:'给 AI 具体任务，可以先开草稿 PR 让大家看到进度；无写权限时从 Fork 提交。',agent:'创建任务分支、修改、验证，再推送 Draft PR。',caption:'分支只是待评审方案；main 和当前线上版不因此改变。',prompt:'请为[任务]新建分支，只改这次范围，验证后开 Draft PR，附上前后截图。不要合并 main。'},
+    {title:'所有反馈留在同一个 PR',owner:'看差异、截图或已配置的预览，评论或作出决定。',team:'让 Agent 读取反馈，持续更新同一个 PR。',agent:'修改方案、重新验证并更新截图/预览。',caption:'普通评论不会自动改代码；自动触发需要已连接的 Agent 集成。',prompt:'请读取这个 PR 的评审评论：[PR 链接]，在原分支继续修改并更新验证结果，不要另外开一个 PR。'},
+    {title:'你决定方案是否进入 main',owner:'可以合并、要求修改，或关闭 PR。',team:'合并后同步最新 main，再开始下一项任务。',agent:'按授权执行合并或继续修改，保留提交和讨论记录。',caption:'同意合并代码与发布生产版本，是两个独立决定。',prompt:'我已验收这个 PR。请按仓库规则合并并同步最新 main；生产发布仍等待单独指令。'}
+  ];
+  function graphic(){
+    const svg=get('svg'),w=Math.max(280,svg.clientWidth),small=w<480;
+    const side=small?64:118,mid=small?96:174,left=side/2,right=w-side/2,center=w/2;
+    const entered=state.stage>=3,feature=state.stage>=4,merged=state.stage===6&&state.decision==='merge',closed=state.stage===6&&state.decision==='close';
+    svg.style.height=feature?'180px':'140px';
+    const stroke='var(--border)',text='var(--foreground)',sub='var(--muted-foreground)',fill='var(--muted)',active='var(--viz-series-1)';
+    const box=(x,width,title,subtitle,opacity=1)=>`<g opacity="${opacity}"><rect x="${x-width/2}" y="16" width="${width}" height="60" rx="4" fill="${fill}" stroke="${stroke}"/><text x="${x}" y="40" text-anchor="middle" fill="${text}">${title}</text><text x="${x}" y="62" text-anchor="middle" class="text-small" fill="${sub}">${subtitle}</text></g>`;
+    const path=(x1,x2)=>`<line x1="${x1}" y1="46" x2="${x2}" y2="46" stroke="${stroke}" marker-end="url(#gj-arrow)"/>`;
+    let html=`<defs><marker id="gj-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="${sub}"/></marker></defs>`;
+    html+=box(left,side,'你','Owner')+box(center,mid,'GitHub','项目仓库')+box(right,side,state.route==='cloud'?'B 的云端':'A 的电脑',entered?'工作副本':'尚未加入',entered?1:.45);
+    html+=path(left+side/2+8,center-mid/2-8)+path(right-side/2-8,center+mid/2+8);
+    const x1=small?25:center-160,x2=small?w-25:center+160;
+    html+=`<line x1="${x1}" y1="111" x2="${x2}" y2="111" stroke="${merged?active:sub}" stroke-width="2"/><circle cx="${center}" cy="111" r="4" fill="${merged?active:sub}"/><text x="${x1}" y="100" fill="${text}" class="text-small">main · ${merged?'已合并新版本':'已认可版本'}</text>`;
+    if(feature){html+=`<path d="M${x1+30} 111 L${x1+52} 151 H${x2-24}${merged?` L${x2} 111`:''}" fill="none" stroke="${active}" stroke-width="2"${closed?' stroke-dasharray="4 4"':''}/><circle cx="${x2-24}" cy="151" r="4" fill="${active}"/><text x="${x1+54}" y="173" fill="${text}" class="text-small">${closed?'方案关闭，main 未改变':merged?'方案已合并，发布另行决定':'任务分支 · 草稿 / 评审中'}</text>`;}
+    svg.innerHTML=html;
+  }
+  function render(){
+    const phase=phases[state.stage],route=phase[state.route]||phase;
+    get('[data-copy-status]').textContent='';
+    get('[data-route]').value=state.route;
+    get('[data-install]').textContent=state.route==='cloud'?'电脑无需下载源码；环境由云端 AI 准备':'电脑有一份副本；Clone 和依赖安装可让 AI 做';
+    get('[data-stage-count]').textContent=(state.stage+1)+' / 7';
+    get('[data-stage-title]').textContent=phase.title;
+    get('[data-owner]').textContent=phase.owner;
+    get('[data-teammate-label]').textContent=state.route==='cloud'?'队友 B · 云端':'队友 A · 本地';
+    get('[data-teammate]').textContent=route.team;
+    get('[data-agent]').textContent=route.agent;
+    let caption=route.caption;
+    if(state.stage===4&&state.decision==='revise')caption='你要求继续修改：仍然使用同一个 PR，main 保持不变。';
+    if(state.stage===6&&state.decision==='close')caption='你拒绝了这套方案：PR 关闭，main 和线上版本保持不变。';
+    if(state.stage===6&&state.decision==='merge')caption='你已同意合并：代码进入 main，是否上线仍由你决定。';
+    get('[data-caption]').textContent=caption;
+    get('[data-prompt]').textContent=state.stage===6&&state.decision==='close'?'这套方案不采用，请关闭 PR，保留讨论和提交记录，不要改 main。':route.prompt;
+    get('[data-decisions]').hidden=state.stage!==5;
+    get('[data-main-status]').textContent=state.stage===6&&state.decision==='merge'?'main 已更新 · 尚未发布':'main 保持已认可版本';
+    get('[data-back]').disabled=state.stage===0;get('[data-next]').disabled=state.stage===6;
+    get('[data-next]').textContent=state.stage===5?'查看结果':'下一步';
+    for(const button of root.querySelectorAll('[data-stage]'))button.setAttribute('aria-pressed',String(Number(button.dataset.stage)===state.stage));
+    graphic();
+  }
+  root.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.hasAttribute('data-copy')){const text=get('[data-prompt]').textContent;(async()=>{try{if(!navigator.clipboard)throw new Error('Clipboard unavailable');await navigator.clipboard.writeText(text);get('[data-copy-status]').textContent='已复制 / Copied';}catch{const range=document.createRange();range.selectNodeContents(get('[data-prompt]'));const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);get('[data-copy-status]').textContent='已选中文字，请复制 / Text selected; copy it manually';}})();return;}if(button.hasAttribute('data-stage')){state.stage=Number(button.dataset.stage);state.decision='';}else if(button.hasAttribute('data-back')){state.stage=Math.max(0,state.stage-1);state.decision='';}else if(button.hasAttribute('data-next')){state.stage=Math.min(6,state.stage+1);}else if(button.dataset.decision){state.decision=button.dataset.decision;state.stage=state.decision==='revise'?4:6;}else return;render();});
+  get('[data-route]').addEventListener('change',event=>{state.route=event.target.value;render();});
+
+  new ResizeObserver(graphic).observe(get('svg'));render();
+})();
+</script>
+
+</main>
+</body>
+</html>

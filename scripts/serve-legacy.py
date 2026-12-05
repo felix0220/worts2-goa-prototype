@@ -47,7 +47,7 @@ class PreviewServer(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8910
-    directory = Path(__file__).resolve().parent
+    directory = Path(__file__).resolve().parent.parent / "app"
     handler = partial(PreviewHandler, directory=str(directory))
     print(f"Furniture handoffs preview at http://127.0.0.1:{port}/", flush=True)
     PreviewServer(("127.0.0.1", port), handler).serve_forever()

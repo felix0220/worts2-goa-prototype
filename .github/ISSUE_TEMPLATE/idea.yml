@@ -1,0 +1,26 @@
+name: Suggest an improvement / 提出想法
+description: Explain a need or an idea in plain language. No technical solution required.
+title: "Idea: "
+body:
+  - type: markdown
+    attributes:
+      value: Tell us what a person should be able to do. A suggestion starts a discussion; it does not automatically change the product.
+  - type: textarea
+    id: need
+    attributes:
+      label: What is difficult today, and for whom? / 谁遇到了什么困难？
+      placeholder: "Example: When I compare furniture, I have to reopen every item to check its dimensions."
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make it better? / 怎样会更好？
+      description: Describe the result you want. You do not need to know how to build it.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples or screenshots / 参考或截图（选填）
+      description: Drag in a screenshot or add a public reference. Do not include private data.

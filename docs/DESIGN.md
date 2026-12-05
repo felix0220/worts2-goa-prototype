@@ -2,11 +2,11 @@
 
 ## Foundation and reusable sources
 
-- `product-goa.js` and `goa.css`: retained official GOA component/token assets. They are shared dependencies, not per-screen styling targets.
-- `requester.html`: native GOA form controls, card frame, creation/receipt, Checklist, navigation and surfaces. Preserve its supported custom-element APIs and accepted native style blocks.
-- `furniture.css`: shared inventory, proposal and coordination layout.
-- `work-order-process.js`: the current eight-milestone detail presentation and existing working action placement.
-- `request-status.js` / `request-status.css`: F-02's read-only status projection and narrowly scoped presentation.
+- `app/product-goa.js` and `app/goa.css`: retained official GOA component/token assets. They are shared dependencies, not per-screen styling targets.
+- `app/requester.html`: native GOA form controls, card frame, creation/receipt, Checklist, navigation and surfaces. Preserve its supported custom-element APIs and accepted native style blocks.
+- `app/furniture.css`: shared inventory, proposal and coordination layout.
+- `app/work-order-process.js`: the current eight-milestone detail presentation and existing working action placement.
+- `app/request-status.js` / `app/request-status.css`: F-02's read-only status projection and narrowly scoped presentation.
 
 Use a supported official component when it fits the behaviour. When adaptation is needed, keep the established public API and function. Do not replace Checklist following/collapse with a visually similar static disclosure. Retain supported GOA file cards, dates, modal closing/focus, inputs, buttons, badges, callouts and navigation.
 
