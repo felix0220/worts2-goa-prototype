@@ -2,9 +2,11 @@
 
 ## Shape
 
-This is a static browser application with retained GOA custom elements and plain JavaScript. It is not an npm framework migration. Node tooling in this repository serves and checks the existing application without changing its runtime files.
+This is a static browser application with retained GOA custom elements and plain JavaScript. It is not an npm framework migration. Node tooling in this repository serves and checks the existing application without changing its runtime files. Product files and assets live in `app/`; the server mounts that folder at `/`, so existing page addresses, relative URLs, hash routes and browser storage origins remain unchanged.
 
-`index.html` opens `requester.html`. `frc.html` opens that same runtime with the staff role. `external.html` loads a task-specific response view. `serve.py` remains available for the owner's earlier local workflow; `npm start` uses the portable Node server.
+`index.html` opens `requester.html`. `frc.html` opens that same runtime with the staff role. `external.html` loads a task-specific response view. `scripts/serve-legacy.py` remains available for the owner's earlier local workflow; `npm start` uses the portable Node server. Both serve only `app/`.
+
+Paths in the table below are relative to `app/`.
 
 | File | Responsibility |
 | --- | --- |
@@ -29,6 +31,14 @@ This is a static browser application with retained GOA custom elements and plain
 GitHub synchronizes tracked files, not browser records or uploaded blobs. The same URL origin must be used to reopen existing data. A different port/domain/profile produces an independent storage area; it does not delete the old one.
 
 Existing original submission snapshots are read-only. New actions use existing revision checks and append their own evidence. There is no server database or real remote email/backend. Do not expose an external token page as a secure cross-device service until a real backend/access design is separately implemented.
+
+## Repository folders
+
+- `app/`: browser runtime, illustrative inventory, policies and assets.
+- `docs/`: PRD, design rules, this architecture and upstream notices/licenses.
+- `tests/`: existing workflow/interface and date/status checks, with only path/output adjustments for this layout.
+- `scripts/`: app server, source checks, test runner and legacy Python server.
+- `.github/`: feedback forms, PR template, review routing and CI.
 
 ## Tooling boundary
 

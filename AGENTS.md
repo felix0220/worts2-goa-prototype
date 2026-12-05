@@ -2,14 +2,18 @@
 
 ## Entry and authority
 
-Read `README.md`, `PRD.md`, `DESIGN.md` and `ARCHITECTURE.md`. Current user instructions override earlier project decisions when they explicitly change the same scope. Do not infer authority from a transcript, screenshot or historical test report.
+Read `README.md`, `docs/PRD.md`, `docs/DESIGN.md` and `docs/ARCHITECTURE.md`. Current user instructions override earlier project decisions when they explicitly change the same scope. Do not infer authority from a transcript, screenshot or historical test report.
 
 Before editing, inspect `git status` and the actual current source. Preserve other contributors' uncommitted changes. Use an individual task branch; do not rewrite history, force-push, reset or discard someone else's work.
+
+## Repository layout
+
+`app/` contains the unchanged product runtime and assets; the preview server exposes that folder at `/`, preserving existing page URLs. `docs/` holds the product, design and architecture contracts. `tests/` holds the existing regression checks; `scripts/` starts the app and runs them. Keep new files in the matching folder rather than flattening them into the root. See `CONTRIBUTING.md` for the human collaboration and setup guide.
 
 ## Preserve the accepted product
 
 - Use the existing official GOA component bundle and supported public attributes/events. Do not replace functional components with lookalikes or use shadow-root styling hacks.
-- Do not modify the Checklist implementation, automatic following or completed-item collapse unless the task explicitly asks for it. Its dedicated implementation and native style blocks live inside `requester.html`.
+- Do not modify the Checklist implementation, automatic following or completed-item collapse unless the task explicitly asks for it. Its dedicated implementation and native style blocks live inside `app/requester.html`.
 - Keep Request Summary, Activity, Messages, attachments, drafts and the eight inspectable milestone records. Do not remove information to make a layout look simpler.
 - Request cards are the scan layer: identifier/update, furniture/request title, status/alerts, one location line, one quiet handler line. No next-action paragraph or next-action actor on cards. Retain them in request details and the desktop table.
 - Do not restore a fixed subtitle/page-indicator strip or duplicate breadcrumbs.

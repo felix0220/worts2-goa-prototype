@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const out = path.resolve(__dirname, process.env.CMAC_TEST_OUT || 'test-results/workflows');
+const out = process.env.CMAC_TEST_OUT || path.resolve(__dirname, '../test-results/workflows');
 fs.mkdirSync(out, { recursive: true });
 const checks = [], errors = [];
 const origin = process.env.DEMO_URL || 'http://127.0.0.1:8911/';

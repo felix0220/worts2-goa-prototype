@@ -1,66 +1,73 @@
-# WORTS 2 · GOA furniture prototype
+# WORTS 2 · Furniture coordination prototype
 
-A runnable furniture-request and coordination prototype for Team DART. It uses the official Government of Alberta design-system component bundle retained in this project. This is a demonstration, with sample accounts and local browser storage.
+**Start here. You do not need to write code to help improve this prototype.**
 
-## Run it
+**从这里开始：不会写代码，也可以提出想法、报告问题和参与评审。**
 
-Prerequisite: **Node.js 20 or newer**, including npm. A coding agent can help install the prerequisite and run these commands.
+A Team DART demo for requesting furniture, tracking work orders and coordinating proposals, built with the official Government of Alberta design-system components.
 
-```sh
-npm ci
-npm start
-```
+## Interactive walkthrough / 交互指南
 
-Open **http://127.0.0.1:8911/**. If that port is already occupied, use `npm start -- --port 8912`. Do not stop another person's running preview.
+[Download the HTML guide](https://github.com/felix0220/worts2-goa-prototype/raw/refs/heads/main/docs/team-guide.html), then open the downloaded file in your browser. Switch between local and cloud agents, click through seven steps, and try the review decisions. It runs offline; its buttons only simulate the process.
 
-| Entry | Experience |
+[HTML 指南文件](docs/team-guide.html)：在 GitHub 文件页点击 **Download raw file（下载原始文件）**，再双击打开。无需安装项目。
+
+## What would you like to do?
+
+| I want to… / 我想… | Start here / 从这里开始 |
 | --- | --- |
-| `/` or `/requester.html` | Kevin / CMAC: Dashboard, My Requests, drafts, creation, status, replies and sharing |
-| `/frc.html` | FRC / Furniture Coordinator review and proposal workspace |
-| `/external.html#<token>` | A task-specific external proposal or response link created in the demo |
+| Report something broken / 报告问题 | [Report a problem](https://github.com/felix0220/worts2-goa-prototype/issues/new?template=problem.yml) — describe what happened; add a screenshot if useful. |
+| Suggest an improvement / 提出想法 | [Suggest an improvement](https://github.com/felix0220/worts2-goa-prototype/issues/new?template=idea.yml) — explain what a person should be able to do. |
+| See or discuss proposed changes / 看改动、给反馈 | [Open change proposals](https://github.com/felix0220/worts2-goa-prototype/pulls) — each pull request (PR) is one proposal with a discussion and comparison. |
+| Ask AI to make a change / 让 AI 帮忙修改 | Use the short prompt below. |
+| Run the exact code in this repository / 运行仓库这一版 | Ask your coding agent to follow [Run and check the prototype](CONTRIBUTING.md#run-and-check-the-prototype). |
 
-The external page needs a real **demo-generated token**, not a guessed example. It uses the same browser-origin demo state; it is not a remotely connected client/vendor service.
+The repository is **public**: anyone can read or download the code. A GitHub account is needed to post feedback. Direct changes to this repository require collaborator access; other contributors can propose changes from their own fork (a separate copy). You do not need collaborator access just to suggest an idea.
 
-## Verify a change
+## Ask AI to help
 
-```sh
-npm run browser:install
-npm test
-```
+Give this link to a **coding agent with a working environment**, then paste:
 
-`npm test` checks source syntax/assets, date/status policies, then starts an isolated temporary preview and runs the existing creation, lookup, messaging, sharing and fulfilment browser regression. It also checks the latest card hierarchy. It does not open your normal browser profile or reuse your saved participant data.
+> Work on https://github.com/felix0220/worts2-goa-prototype. Read AGENTS.md and the linked project documents. My task is: [describe one change]. Set up and run the prototype for me. Preserve existing behaviour and saved data. Make the change on a task branch, run the relevant checks, and prepare a pull request with a clear before/after comparison. If you cannot push here, use a fork. Do not merge or deploy.
 
-- `npm run check`: source syntax and asset references; no browser installation needed.
-- `npm run test:unit`: source checks and date/status policy cases.
-- `npm run test:browser`: workflows and interface smoke checks.
-- New reports/screenshots are written under ignored `test-results/<run>/` directories. Previous outputs are not replaced.
-- If Chromium is missing, run `npm run browser:install`. On Linux CI, use `npx playwright install --with-deps chromium`.
+- **Agent on your computer:** let it get the code and install what it needs once. You do not need to download ZIP files or move code files yourself.
+- **Agent in the cloud:** select this repository and authorise its GitHub connection. It works in its own environment; no project installation on your laptop is needed.
+- A normal chat that can read a link may have no ability to edit or push code. Your agent needs those capabilities and your account's permission.
 
-## Start collaborating
+See [the collaboration guide](CONTRIBUTING.md) for the full process. A comment records feedback; it does not automatically start an AI agent.
 
-1. Accept the repository invitation using your own GitHub account.
-2. Give the repository URL and a concrete task to your coding agent.
-3. **Local route:** let the agent clone once, run `npm ci` and start the app. Later tasks reuse that checkout.
-4. **Cloud route:** connect GitHub in a supported cloud agent and select this repository. The agent gets the code and installs dependencies in its cloud environment; you do not need to download a ZIP or install the project on your laptop.
-5. Work on a task branch and open a Draft PR. Keep screenshots, review comments and further updates in that same PR.
-6. Fuyang reviews the completed change before merge. Production publication is a separate instruction.
+## What happens to my suggestion?
 
-Read [AGENTS.md](AGENTS.md), [PRD.md](PRD.md), [DESIGN.md](DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before editing. They contain the project contract, so contributors do not need the original chat history.
+**Describe an idea → AI or a teammate prepares a change → review the comparison → Fuyang decides whether to merge.**
 
-## Data and current scope
+You can keep discussing and improving the same PR. *Merge* means accepting code into `main`; publishing the product website is a separate step. Review conventions are not a claim that GitHub technically blocks every unapproved merge.
 
-This repository starts from the **3 December 2026 local F-01/F-02 snapshot, including the later card simplification and location deduplication**. It is not a claim that those changes are on the public site. Existing historical acceptance results remain with the owner's original local project; new verification is reproducible with the commands above.
+## Where is everything?
 
-- GOA components, the existing Checklist follow/collapse behaviour, eight milestone records and original submitted snapshots are retained.
-- Recycled warehouse furniture is no-charge. Mixed/new-item costs remain separately attributed.
-- Required, estimated and confirmed dates are distinct. Timing and inactivity rules are configured in `timing-policy.json` and `status-policy.json`. No inactivity day threshold is invented.
-- Cards show identification, status, location, handler and update time. Detailed next action/actor remains in the opened request and desktop table.
-- Demo submission creates a local Submitted record and receipt; it does not send a request to a live FRC service. Demo sign-in is not production authentication.
-- Browser-entered work orders, drafts and attachment bytes are stored locally in localStorage/IndexedDB, **not synchronized through GitHub**. Another origin, port, browser or computer starts its own demo state. Never reset an existing profile to prepare a change.
-- No production deployment or Self-guided study project is configured by this repository bootstrap. GitHub preview deployments and enforced owner approval require separate account/integration setup.
+You can ignore these folders until you need them.
 
-## Useful first task for an agent
+| Location | Plain-language purpose |
+| --- | --- |
+| [app/](app/) | The product: pages, official GOA components, furniture images and business rules. |
+| [docs/PRD.md](docs/PRD.md) | What the product does and what is in scope. |
+| [docs/DESIGN.md](docs/DESIGN.md) | The accepted visual and interaction rules. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the product is connected; mainly for coding agents. |
+| [AGENTS.md](AGENTS.md) | Instructions and preservation rules for AI agents. |
+| [tests/](tests/) | Checks that help catch broken workflows. |
+| [scripts/](scripts/) | Tools that start the prototype and run its checks. |
+| [.github/](.github/) | Feedback forms, PR template and automated checks. |
+| `package.json` / `package-lock.json` | Setup instructions and pinned tool versions; your agent handles these. |
 
-> Read the project documents. Inspect the current checkout and preserve uncommitted changes. Create a branch for [task], make only that change, run relevant checks, attach before/after screenshots to a Draft PR, and leave main and production unchanged until the owner approves.
+## What this demo keeps
 
-Upstream component attribution is recorded in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+This repository starts from the **3 December 2026 local F-01/F-02 snapshot**, including card simplification and location deduplication. It does not claim to match the currently published website.
+
+- CMAC requesting, the existing FRC workspace and task-specific external proposal responses are retained. There is no general Client inbox.
+- Official GOA components, Checklist follow/collapse, eight milestones, work-order details, attachments, replies and sharing are preserved.
+- Recycled warehouse furniture is free. Requested, estimated and confirmed dates remain distinct. Unconfirmed policy values remain unconfirmed.
+- Demo sign-in and submission are local simulations, with no live FRC, SnapTracker, email or payment service.
+- **Your work orders, drafts and uploaded files stay in your browser. GitHub does not store or sync them.** Reopen the same browser and address to see that data; a different port or domain has separate storage.
+- Historical acceptance results stay in the owner's original local project. New test reports go into ignored `test-results/` folders; they do not replace older results.
+- This repository does not deploy the product or the separate Self-guided study. Local review pages are not included in the app folder.
+
+Component sources and licenses: [third-party notices](docs/THIRD_PARTY_NOTICES.md).

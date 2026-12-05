@@ -1,21 +1,65 @@
-# Team workflow
+# Working together · 协作指南
 
-Fuyang is the owner/reviewer. Use your own GitHub account and authorised agent. Repository access and the agent's GitHub access are separate permissions.
+You can contribute through feedback, design review or a coding agent. You do not have to edit code yourself.
 
-## Local collaborator A
+## 1. Describe the change
 
-Accept the invitation, give the repository URL to your local agent and ask it to clone once, read the project documents and configure the README prerequisites. Work on a task branch. Later tasks update that checkout; no ZIP download or repeated clone is needed.
+Use [Report a problem](https://github.com/felix0220/worts2-goa-prototype/issues/new?template=problem.yml) or [Suggest an improvement](https://github.com/felix0220/worts2-goa-prototype/issues/new?template=idea.yml). Explain the page, what you tried, what happened and what you expected. Screenshots help. Do not upload private data, participant details, access tokens, transcripts or paid skills.
 
-## Cloud collaborator B
+You need a GitHub account to post. Because the repository is public, an invitation is not needed to read the code or leave feedback. A public Issue is a discussion, not an automatic instruction to a coding agent.
 
-Accept the invitation, connect GitHub in a supported cloud coding agent and select this repository. If a repository-specific GitHub App grant is required, the owner must enable it for this repository. The cloud agent gets a working copy and installs dependencies in the cloud. Nothing needs to be cloned to your laptop. A normal chat that merely reads a pasted link is not a write-enabled coding environment.
+## 2. Let an agent do the setup and editing
 
-## One shared review conversation
+Give your agent the repository URL and one concrete task. It should read [AGENTS.md](AGENTS.md), [PRD](docs/PRD.md), [Design](docs/DESIGN.md) and [Architecture](docs/ARCHITECTURE.md), inspect the working copy, preserve existing changes and use a task branch.
 
-Discuss a large new idea in an Issue if useful; small scoped refinements can start with a Draft PR. Ask the agent to make one coherent change, verify it and attach before/after screenshots. A preview link must be accessible to reviewers; a teammate's localhost URL is not a shared preview.
+| Your route | What the agent does | What you do |
+| --- | --- | --- |
+| Local coding agent | Gets a working copy once, installs tools, starts a local preview and edits the files. Reuses that working copy for later tasks. | Describe the task and open the preview. No ZIP download or manual file moving. |
+| Cloud coding agent | Gets the code and installs dependencies in its cloud environment. | Select this repository and authorise the connection. No project installation on your laptop. |
 
-Keep subsequent feedback in that same PR. A local agent can read PR comments on request; automatic comment-triggered work needs a separately configured integration. Merely posting a comment does not run an agent.
+A pasted link alone does not give an agent write access. Existing collaborators can push a task branch here after accepting their invitation. Others can fork the public repository, work on a branch in that copy and open a PR back here. A cloud integration may also need permission to access this repository.
 
-The owner may request changes, close a proposal without merging, or approve it. Agent push/PR creation does not grant main merge or production deployment approval. Before claiming this is technically enforced, inspect actual branch-protection settings and plan support. `CODEOWNERS` requests review but does not enforce it by itself.
+## 3. Review one proposal together
 
-Do not include local browser data, tokens, private transcripts, paid skills or historical backup trees in a PR. Keep old test evidence; put new generated outputs in a new run directory. When code on main changes while a task is ongoing, have the agent update its branch and resolve conflicts without dropping either contributor's intended behaviour.
+A **pull request (PR)** is a proposed change, not a deployment. Start it as a Draft while work is incomplete. Include what changed, why, relevant checks and useful before/after screenshots or an accessible preview. A teammate's `localhost` address works only on their own computer.
+
+Keep feedback and follow-up changes in the same PR. Ask your agent to read comments and revise it; comments do not run an agent unless a separate integration has been set up.
+
+Fuyang may ask for revisions, close the PR without using it, or approve a merge. Contributors should not merge their own proposal or publish the product without the owner's instruction. `CODEOWNERS` routes reviews; it does not itself enforce approval. Check actual repository rules before claiming enforcement.
+
+## Run and check the prototype
+
+**This section is for your coding agent.** You can ask it to handle all of these steps.
+
+Prerequisite: Node.js **20 or newer**, including npm. From the repository root:
+
+```sh
+npm ci
+npm start
+```
+
+Open **http://127.0.0.1:8911/**. If the port is occupied, use `npm start -- --port 8912`; do not stop someone else's preview. The server serves `app/` at the same root URLs, so links do not gain an `/app/` prefix.
+
+| Local address | Experience |
+| --- | --- |
+| `/` or `/requester.html` | Kevin / CMAC: Dashboard, requests, drafts, creation, status, replies and sharing. |
+| `/frc.html` | Existing FRC / Furniture Coordinator workspace. |
+| `/external.html#<token>` | A task-specific external response. Generate a real demo link through sharing; do not guess a token. |
+
+An external link uses demo data from the same browser origin. It is not a remotely connected client/vendor service.
+
+```sh
+npm run browser:install
+npm test
+```
+
+| Command | What it checks |
+| --- | --- |
+| `npm run check` | Source syntax and asset references; no browser installation needed. |
+| `npm run test:unit` | Source checks and date/status rules. |
+| `npm run test:browser` | Creation, lookup, messaging, sharing, fulfilment and interface checks. |
+| `npm test` | All of the above, in disposable browser contexts. |
+
+On Linux CI, install Chromium with `npx playwright install --with-deps chromium`. New reports/screenshots go in ignored `test-results/<run>/` directories. Preserve old outputs. Never reset a normal browser profile or use participant data to prepare a change.
+
+The older Python startup remains available as `python3 scripts/serve-legacy.py 8910` for the owner's earlier workflow; Node is the normal team route. `private: true` in `package.json` prevents accidental publication to npm; GitHub repository visibility is a separate setting.

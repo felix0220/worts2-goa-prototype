@@ -23,7 +23,7 @@ Help CMAC requesters and the furniture team coordinate furniture needs with enou
 
 Mixed-source requirements can use distinct recycled/new required dates. Older shared dates remain shared until explicitly edited. Required dates describe the requester's need; proposal timing is estimated; a confirmed delivery date needs an explicit valid date, confirmer and source.
 
-Lead times and closure periods come from `timing-policy.json`, with their actual provisional/unconfigured standing retained. Suggestions do not rewrite entered dates or become promises.
+Lead times and closure periods come from `app/timing-policy.json`, with their actual provisional/unconfigured standing retained. Suggestions do not rewrite entered dates or become promises.
 
 ## F-02 · Visibility and responsibility
 

@@ -1,8 +1,9 @@
 const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('assert/strict');
-const out=process.env.TEST_OUT||path.join(__dirname,'test-results');fs.mkdirSync(out,{recursive:true});
-const checks=[],ok=(n,v)=>{assert.ok(v,n);checks.push(n);console.log('PASS',n)},policy=JSON.parse(fs.readFileSync('status-policy.json'));
+const root=path.resolve(__dirname,'../app');
+const out=process.env.TEST_OUT||path.resolve(__dirname,'../test-results');fs.mkdirSync(out,{recursive:true});
+const checks=[],ok=(n,v)=>{assert.ok(v,n);checks.push(n);console.log('PASS',n)},policy=JSON.parse(fs.readFileSync(path.join(root,'status-policy.json')));
 const w={dispatchEvent(){},addEventListener(){},WORTS_TIMING:{policy:()=>({timeZone:'America/Edmonton'})},FurnitureFulfilment:{state:r=>r.state,record:()=>null}},ctx={window:w,document:{currentScript:{src:'http://test/request-status.js'},querySelectorAll:()=>[]},structuredClone,Intl,Date,Event,URL,fetch:async()=>({ok:true,json:async()=>policy}),localStorage:{getItem:()=>null}};
-vm.runInNewContext(fs.readFileSync('request-status.js','utf8'),ctx);
+vm.runInNewContext(fs.readFileSync(path.join(root,'request-status.js'),'utf8'),ctx);
 (async()=>{const S=w.WORTS_REQUEST_STATUS;await S.ready;const now=new Date('2026-12-03T19:00:00Z'),base={reference:'TEST',stage:'Fulfilling',owner:'Assigned coordinator',snapshot:{name:'Kevin',date:'2026-01-01'},events:[{kind:'fulfilling',time:'2026-11-01T19:00:00Z',text:'Delivery arranged'},{kind:'reply',time:'2026-12-03T18:00:00Z',text:'New message'}]};
 const read=(changes={},r=null)=>S.read({...structuredClone(base),...changes},{record:r,now});
 ok('No fixed inactivity threshold is shipped',policy.stageInactivityDays===null&&!read().stagnant);

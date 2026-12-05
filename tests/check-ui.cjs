@@ -1,5 +1,5 @@
 const{chromium}=require('playwright');const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const origin=process.env.DEMO_URL||'http://127.0.0.1:8911/',out=path.join(process.env.TEST_OUT||path.join(__dirname,'test-results'),'interface');fs.mkdirSync(out,{recursive:true});
+const origin=process.env.DEMO_URL||'http://127.0.0.1:8911/',out=path.join(process.env.TEST_OUT||path.resolve(__dirname,'../test-results'),'interface');fs.mkdirSync(out,{recursive:true});
 const checks=[],errors=[],ok=(name,value)=>{assert.ok(value,name);checks.push(name);console.log('PASS',name)};
 (async()=>{const b=await chromium.launch({headless:true}),c=await b.newContext({viewport:{width:1440,height:1000}}),p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));try{
 await p.goto(origin);await p.getByRole('button',{name:'Continue as Kevin',exact:true}).click();await p.evaluate(()=>WORTS_REQUEST_STATUS.ready);const saved=await p.evaluate(()=>[localStorage.getItem(WORTS_PRODUCT.key),localStorage.getItem(FurnitureDemo.key)]);
