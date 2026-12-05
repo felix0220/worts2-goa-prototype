@@ -8,6 +8,8 @@ A Team DART demo for requesting furniture, tracking work orders and coordinating
 
 [Download the HTML guide](https://github.com/felix0220/worts2-goa-prototype/raw/refs/heads/main/docs/team-guide.html), then open the downloaded file in your browser. Choose a local or cloud agent, click through seven steps, and try the review decisions. It runs offline; its buttons only simulate the process.
 
+To learn how the prototype works, open **Inside WORTS 2** in the guide. Follow four recycled chairs from inventory to draft, submission, saved files and a coordinator’s proposal. The final exercise lets you inspect the actual records in your browser.
+
 New to GitHub? Open **Your first pull request** in the guide to follow a real change from the homepage back to its files, tests and owner’s decision. For the buttons to click during a live review, see [How to accept a pull request](CONTRIBUTING.md#how-to-accept-a-pull-request).
 
 ## What would you like to do?
