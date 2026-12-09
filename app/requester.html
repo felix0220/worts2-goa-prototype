@@ -2940,12 +2940,21 @@ function proposal(data){const o=data.order,p=projectedProposal(o);if(!p)return t
 function activityEvents(data,renderSent){
  const o=data.order,inbound=o.inbound||[],outbound=o.messages||[];
  const same=(a,b)=>a.time===b.time && a.author===b.author;
- const entries=o.events.filter(e=>{
-   if(e.kind==='information-requested')return !inbound.some(m=>same(e,m));
-   if(e.kind==='reply')return !outbound.some(m=>same(e,m));
-   return true;
- }).map(e=>({time:e.time,html:`<article class="event">${text(fmt(e.time)+' · '+e.author,'p','body-xs')}<p>${esc(e.text)}</p></article>`}));
- for(const m of inbound)entries.push({time:m.time,html:`<article class="message">${text(fmt(m.time)+' · '+m.author,'p','body-xs')}<p>${esc(m.text)}</p></article>`});
+ const notes=new Map(inbound.map(message=>[message,new Set()]));
+ const entries=[];
+ for(const event of o.events){
+   const related=event.kind==='information-requested' && inbound.filter(message=>same(event,message));
+   if(related && related.length===1){
+     if(event.text && event.text!==related[0].text)notes.get(related[0]).add(event.text);
+     continue;
+   }
+   if(event.kind==='reply' && outbound.some(message=>same(event,message) && (event.text==='Reply saved. Not sent.' || event.text===message.text)))continue;
+   entries.push({time:event.time,html:`<article class="event">${text(fmt(event.time)+' · '+event.author,'p','body-xs')}<p>${esc(event.text)}</p></article>`});
+ }
+ for(const [message,extra] of notes){
+   const paragraphs=[message.text,...extra].map(body=>`<p>${esc(body)}</p>`).join('');
+   entries.push({time:message.time,html:`<article class="message">${text(fmt(message.time)+' · '+message.author,'p','body-xs')}${paragraphs}</article>`});
+ }
  for(const m of outbound)entries.push({time:m.time,html:renderSent([m])});
  return entries.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).map(e=>e.html).join('');
 }
@@ -2967,6 +2976,9 @@ function workspace(data,page,h){
    o.proposal&&!detail ? button('View proposal','proposal') : '';
  const summaryTitle=summary.content.querySelector('h2,goa-text[as="h2"]');
  if(summaryTitle)summaryTitle.textContent='Request details';
+ if(m.pending && ![m.status,m.next].includes(m.pending)){
+   summary.content.querySelector('.record-summary').insertAdjacentHTML('beforeend',`<section class="record-pending"><h3 data-goa-size="heading-xs">What is pending</h3>${text(m.pending)}</section>`);
+ }
  const fields=summary.content.querySelector('.record-summary-fields');
  const more=document.createElement('goa-details');more.className='request-budget-dates';more.setAttribute('heading','Budget and delivery details');more.setAttribute('mt','none');more.setAttribute('mb','none');
  const timing=summary.content.querySelector('.f01-timing-summary');
