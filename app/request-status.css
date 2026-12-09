@@ -8,14 +8,20 @@
 .f02-updated { font-size:14px; line-height:1.5; }
 .request-card__header .f02-updated { flex-shrink:0; color:var(--goa-color-text-secondary); }
 .f02-status-badges { display:flex; flex-wrap:wrap; gap:6px; }
-.f02-detail { margin-top:24px; }
-.f02-detail-facts { display:grid; grid-template-columns:1fr minmax(0,1fr); gap:24px; border-top:1px solid var(--goa-color-greyscale-200,#dcdcdc); padding-top:20px; }
-.f02-detail .f02-people { margin:0; }
-.f02-last-update time { display:block; }
-.f02-last-update p { margin:4px 0 0; color:var(--goa-color-text-secondary); font-size:14px; line-height:1.5; }
-.f02-detail goa-callout { display:block; margin-top:20px; }
-.f02-detail goa-callout p { margin:0 0 8px; }
-.f02-detail goa-callout p:last-child { margin-bottom:0; }
+.f02-overview { min-width:0; }
+.f02-overview .f02-people { grid-template-columns:minmax(0,1fr); margin:var(--goa-space-s) 0 0; }
+.f02-overview .f02-people dd { font-size:var(--goa-font-size-3); font-weight:600; }
+.f02-stage { margin:var(--goa-space-xs) 0 0; color:var(--goa-color-text-secondary); }
+.f02-status-heading { display:flex; flex-wrap:wrap; align-items:center; gap:var(--goa-space-xs) var(--goa-space-s); }
+.f02-status-heading h2 { margin:0; font:var(--goa-typography-heading-s); overflow-wrap:anywhere; }
+.f02-next-label { color:var(--goa-color-text-secondary); }
+.process-now-next .cmac-next p { margin:0 0 var(--goa-space-xs); overflow-wrap:anywhere; }
+.process-now-next .cmac-next :is(.furniture-actions,.notification-actions) { margin-top:var(--goa-space-s); }
+.f02-waiting { color:var(--goa-color-text-secondary); }
+.f02-detail { display:grid; gap:var(--goa-space-s); margin-top:var(--goa-space-m); }
+.f02-detail goa-callout { display:block; }
+.f02-detail goa-callout p { margin:0; }
+.f02-last-update { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px var(--goa-space-xs); border-top:1px solid var(--goa-color-greyscale-200); padding-top:var(--goa-space-s); }
 .f02-list-context { margin-top:8px; }
 .f02-list-context .f02-people { grid-template-columns:1fr; gap:6px; margin-top:8px; }
 .f02-list-context .f02-people div { display:flex; flex-wrap:wrap; gap:0 6px; }
@@ -24,11 +30,9 @@
 .requests-table-region .f02-next { max-width:48ch; }
 .requests-table-region .f02-updated { display:block; min-width:110px; }
 @media(max-width:767px) {
- .f02-detail-facts { grid-template-columns:1fr; gap:16px; }
  .request-card__header .f02-updated { white-space:normal; text-align:right; max-width:125px; }
 }
 @media(max-width:400px) { .request-card .f02-people { grid-template-columns:1fr; gap:8px; } }
-.f02-action-flag { margin-bottom:12px; }
 
 /* Cards provide scan-level context; next-action details belong to the opened record. */
 .request-card--order .f02-people { grid-template-columns:minmax(0,1fr); margin-top:10px; }

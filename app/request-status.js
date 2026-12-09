@@ -6,7 +6,6 @@
   const zone = () => window.WORTS_TIMING?.policy()?.timeZone || 'America/Edmonton';
   const day = value => new Intl.DateTimeFormat('en-CA', {timeZone:zone(),year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
   const dayNumber = value => Date.parse(value + 'T12:00:00Z') / 86400000;
-  const dateOnly = value => /^\d{4}-\d{2}-\d{2}$/.test(value || '') && valid(value) && new Date(value + 'T12:00:00Z').toISOString().slice(0,10) === value;
   let policy = null, policyState = 'loading';
   function configure(value) {
     if (value?.schemaVersion !== 1 || !(value.stageInactivityDays === null || Number.isInteger(value.stageInactivityDays) && value.stageInactivityDays > 0)) throw new Error('Invalid status monitoring policy.');
@@ -43,10 +42,12 @@
     if (stage === 'Closed') candidates.push(record?.fulfilment?.closure?.at);
     return candidates.filter(valid).sort((a,b) => Date.parse(a)-Date.parse(b))[0] || '';
   }
+  function deliveryTiming(order, record) {
+    return record?.deliveryTiming || order?.deliveryTiming || record?.fulfilment?.deliveryTiming;
+  }
   function timing(order, record, stage, now) {
-    const t = record?.deliveryTiming || order.deliveryTiming || record?.fulfilment?.deliveryTiming || {};
-    const c = t.confirmed;
-    const confirmedDate = c?.status === 'confirmed' && dateOnly(c.date) && person(c.by) && String(c.source || '').trim() ? c.date : '';
+    const dates = deliveryTiming(order,record);
+    const confirmedDate = window.WORTS_TIMING.confirmedDelivery(dates)?.date || '';
     const today = day(now), stageEnteredAt = stageEntry(order,record,stage);
     const overdueDays = stage !== 'Closed' && confirmedDate && confirmedDate < today ? Math.floor(dayNumber(today)-dayNumber(confirmedDate)) : 0;
     const inactiveDays = valid(stageEnteredAt) ? Math.max(0,Math.floor(dayNumber(today)-dayNumber(day(stageEnteredAt)))) : null;
@@ -82,11 +83,24 @@
   function flags(s) { return (s.overdueDays ? badge('Delivery overdue · '+s.overdueDays+'d','emergency') : '') + (s.stagnant ? badge('No stage change · '+s.inactiveDays+'d','important') : ''); }
   function badges(s) { return `<div class="f02-status-badges" data-f02-render="badges" data-f02-ref="${esc(s.reference)}">${badge(s.stage,s.stage==='Closed'?'success':'information')}${s.status!==s.stage?badge(s.status):''}${s.attention?badge('Action required','important'):''}${flags(s)}</div>`; }
   function people(s, {includeNext = true} = {}) { return `<dl class="f02-people"><div><dt>Handled by</dt><dd>${esc(s.handler)}</dd></div>${includeNext ? `<div><dt>Next action by</dt><dd>${esc(s.actionBy)}</dd></div>` : ''}</dl>`; }
-  function updated(s, short=false) { return `<time class="f02-updated" data-f02-render="updated" data-f02-short="${short}" data-f02-ref="${esc(s.reference)}"${s.updatedAt?` datetime="${esc(s.updatedAt)}"`:''} title="${esc(format(s.updatedAt))}">Updated ${esc(format(s.updatedAt,short))}</time>`; }
+  function updated(s, short=false, prefix=true) { return `<time class="f02-updated" data-f02-render="updated" data-f02-short="${short}" data-f02-ref="${esc(s.reference)}"${s.updatedAt?` datetime="${esc(s.updatedAt)}"`:''} title="${esc(format(s.updatedAt))}">${prefix ? 'Updated ' : ''}${esc(format(s.updatedAt,short))}</time>`; }
   function context(s) { return `${people(s)}<p class="f02-next"><span>Next:</span> ${esc(s.next)}</p>`; }
+  function overview(s) {
+    return `<div class="f02-overview"><div class="f02-status-heading"><h2>${esc(s.status)}</h2>${s.attention ? badge('Action required','important') : ''}</div><p class="f02-stage">Stage: ${esc(s.stage)}</p>${people(s,{includeNext:false})}</div>`;
+  }
+  function nextAction(s, actions = '') {
+    const waiting = s.waiting !== s.actionBy && s.waiting !== s.handler ? s.waiting : '';
+    return `<section class="cmac-next" aria-label="Next action"><p class="f02-next-label">${s.stage === 'Closed' ? 'Next action' : 'Next action by'}</p>${s.stage !== 'Closed' ? `<p class="f02-next-actor"><strong>${esc(s.actionBy)}</strong></p>` : ''}<p>${esc(s.next)}</p>${waiting ? `<p class="f02-waiting">Waiting on ${esc(waiting)}</p>` : ''}${actions}</section>`;
+  }
   function detail(s) {
     const note = s.stage==='Closed' ? 'Closed work orders are excluded from overdue and inactivity alerts.' : s.monitoring==='loading' ? 'Loading stage inactivity policy…' : s.monitoring==='error' ? 'Stage inactivity policy unavailable. Delivery-date monitoring remains available.' : s.monitoring==='unconfigured' ? 'Stage inactivity monitoring is not configured. The threshold awaits GOA confirmation.' : s.monitoring==='missing-entry' ? 'Stage inactivity cannot be evaluated: no dated stage-entry evidence is recorded.' : 'Stage inactivity threshold: '+s.threshold+' calendar days. Messages do not reset the stage-entry date.';
-    return `<div class="f02-detail" data-f02-render="detail" data-f02-ref="${esc(s.reference)}">${s.attention?`<div class="f02-action-flag">${badge('Action required','important')}</div>`:''}<div class="f02-detail-facts">${people(s)}<div class="f02-last-update"><span>Last updated</span>${updated(s)}${s.updateSummary?`<p>${esc(s.updateSummary)}</p>`:''}</div></div>${s.overdueDays?`<goa-callout type="emergency" heading="Confirmed delivery overdue" arialive="off" maxwidth="100%"><p>The confirmed delivery date was ${esc(s.confirmedDate)} (${s.overdueDays} calendar days ago). This work order is still open.</p><p>Follow up with ${esc(s.handler)}. This alert does not change the work order's stage or assign a new action.</p></goa-callout>`:''}${s.stagnant?`<goa-callout type="important" heading="No stage change for ${s.inactiveDays} days" arialive="off" maxwidth="100%"><p>The ${esc(s.stage)} stage was entered on ${esc(format(s.stageEnteredAt,true))}. Follow up with ${esc(s.handler)}.</p></goa-callout>`:''}<goa-details heading="Timing monitoring" mt="s" mb="none"><p>${esc(note)}</p>${s.stage!=='Closed'&&!s.confirmedDate?'<p>No confirmed delivery date is recorded. Requested dates and estimates are not treated as delivery commitments.</p>':''}</goa-details></div>`;
+    const overdueDate = s.confirmedDate && new Date(s.confirmedDate + 'T12:00:00Z').toLocaleDateString('en-CA',{dateStyle:'medium',timeZone:'UTC'});
+    return `<div class="f02-detail" data-f02-render="detail" data-f02-ref="${esc(s.reference)}">
+      ${s.overdueDays ? `<goa-callout type="emergency" heading="Confirmed delivery overdue" arialive="off" maxwidth="100%"><p>Due ${esc(overdueDate)} · ${s.overdueDays} ${s.overdueDays === 1 ? 'day' : 'days'} overdue.</p></goa-callout>` : ''}
+      ${s.stagnant ? `<goa-callout type="important" heading="No stage change for ${s.inactiveDays} days" arialive="off" maxwidth="100%"><p>The ${esc(s.stage)} stage was entered on ${esc(format(s.stageEnteredAt,true))}. Follow up with ${esc(s.handler)}.</p></goa-callout>` : ''}
+      <div class="f02-last-update"><span>Last updated</span>${updated(s,false,false)}${s.updateSummary && s.updateSummary !== 'Work order activity' ? `<span>${esc(s.updateSummary)}</span>` : ''}</div>
+      <goa-details heading="Timing monitoring" mt="xs" mb="none"><p>${esc(note)}</p>${s.stage !== 'Closed' && !s.confirmedDate ? '<p>Only confirmed delivery dates can be overdue. Required dates and estimates are shown in Request Summary.</p>' : ''}</goa-details>
+    </div>`;
   }
   function refresh() {
     // Update only F-02's read-only regions; leave composers, uploads and Checklist intact.
@@ -99,5 +113,5 @@
   window.addEventListener('worts:status-policy',refresh);
   window.addEventListener('worts:timing-policy',refresh);
   const ready = fetch(new URL('status-policy.json',document.currentScript.src),{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Status policy unavailable');return r.json();}).then(configure).catch(()=>{policyState='error';window.dispatchEvent(new Event('worts:status-policy'));return null;});
-  window.WORTS_REQUEST_STATUS = Object.freeze({read,forReference,badges,flags,people,updated,context,detail,format,configure,ready,policy:()=>policy?structuredClone(policy):null});
+  window.WORTS_REQUEST_STATUS = Object.freeze({read,forReference,badges,flags,people,updated,context,overview,nextAction,detail,deliveryTiming,format,configure,ready,policy:()=>policy?structuredClone(policy):null});
 })();

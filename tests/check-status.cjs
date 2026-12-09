@@ -2,15 +2,44 @@ const fs=require('fs'),vm=require('vm'),path=require('path'),assert=require('ass
 const root=path.resolve(__dirname,'../app');
 const out=process.env.TEST_OUT||path.resolve(__dirname,'../test-results');fs.mkdirSync(out,{recursive:true});
 const checks=[],ok=(n,v)=>{assert.ok(v,n);checks.push(n);console.log('PASS',n)},policy=JSON.parse(fs.readFileSync(path.join(root,'status-policy.json')));
-const w={dispatchEvent(){},addEventListener(){},WORTS_TIMING:{policy:()=>({timeZone:'America/Edmonton'})},FurnitureFulfilment:{state:r=>r.state,record:()=>null}},ctx={window:w,document:{currentScript:{src:'http://test/request-status.js'},querySelectorAll:()=>[]},structuredClone,Intl,Date,Event,URL,fetch:async()=>({ok:true,json:async()=>policy}),localStorage:{getItem:()=>null}};
-vm.runInNewContext(fs.readFileSync(path.join(root,'request-status.js'),'utf8'),ctx);
-(async()=>{const S=w.WORTS_REQUEST_STATUS;await S.ready;const now=new Date('2026-12-03T19:00:00Z'),base={reference:'TEST',stage:'Fulfilling',owner:'Assigned coordinator',snapshot:{name:'Kevin',date:'2026-01-01'},events:[{kind:'fulfilling',time:'2026-11-01T19:00:00Z',text:'Delivery arranged'},{kind:'reply',time:'2026-12-03T18:00:00Z',text:'New message'}]};
+const w={dispatchEvent(){},addEventListener(){},FurnitureFulfilment:{state:r=>r.state,record:()=>null}},ctx={window:w,document:{currentScript:{src:'http://test/request-status.js'},querySelectorAll:()=>[]},structuredClone,Intl,Date,Event,URL,fetch:async url=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(root,String(url).split('/').at(-1)),'utf8'))}),localStorage:{getItem:()=>null}};
+vm.createContext(ctx);
+for(const file of ['timing.js','request-status.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
+(async()=>{const S=w.WORTS_REQUEST_STATUS;await Promise.all([S.ready,w.WORTS_TIMING.ready]);const now=new Date('2026-12-03T19:00:00Z'),base={reference:'TEST',stage:'Fulfilling',owner:'Assigned coordinator',snapshot:{name:'Kevin',date:'2026-01-01'},events:[{kind:'fulfilling',time:'2026-11-01T19:00:00Z',text:'Delivery arranged'},{kind:'reply',time:'2026-12-03T18:00:00Z',text:'New message'}]};
 const read=(changes={},r=null)=>S.read({...structuredClone(base),...changes},{record:r,now});
 ok('No fixed inactivity threshold is shipped',policy.stageInactivityDays===null&&!read().stagnant);
 ok('Requested dates and estimates passing do not create a confirmed-delivery alert',!read({deliveryTiming:{estimated:{date:'2026-10-01'}}}).overdueDays);
 ok('An arrangement flag is not a confirmed delivery date',!read({}, {state:{stage:'Fulfilling',label:'Arranged',owner:'Coordinator',next:'Wait',attention:false},fulfilment:{readiness:{confirmed:true}}}).overdueDays);
 const confirm={confirmed:{status:'confirmed',date:'2026-11-26',by:'Coordinator',source:'Booking record'}};
 ok('An attributed past confirmed date produces a seven-day overdue alert',read({deliveryTiming:confirm}).overdueDays===7);
+const objectConfirmation={confirmed:{...confirm.confirmed,by:{name:'Sample coordinator'}}};
+ok('Summary and overdue monitoring accept the same attributed confirmation',read({deliveryTiming:objectConfirmation}).overdueDays===7&&w.WORTS_TIMING.deliveryRows({deliveryTiming:objectConfirmation})[1][1].includes('Sample coordinator'));
+
+// Resolve whole timing records. Missing fields do not borrow values from a lower-priority record.
+const originalTiming={...confirm,estimated:{date:'2026-11-24',source:'Original estimate'}};
+const coordinatedTiming={confirmed:{...confirm.confirmed,date:'2026-12-04'}};
+const fulfilmentTiming={confirmed:{...confirm.confirmed,date:'2026-11-20'}};
+const partialEstimate={estimated:{date:'2026-11-28',source:'Coordination estimate'}};
+const partialConfirmation={confirmed:{...confirm.confirmed,source:''}};
+const timingCases=[
+  ['Coordinated timing wins without inheriting the original estimate',originalTiming,coordinatedTiming,'2026-12-04',0,'No estimate recorded'],
+  ['Original timing wins when top-level coordination timing is absent',originalTiming,undefined,'2026-11-26',7,'2026-11-24 · Original estimate'],
+  ['Legacy fulfilment timing applies when both higher-priority sources are absent',undefined,undefined,'2026-11-20',13,'No estimate recorded'],
+  ['A coordination estimate does not inherit a lower-priority confirmation',originalTiming,partialEstimate,'',0,'2026-11-28 · Coordination estimate'],
+  ['A partial coordination confirmation does not revive a lower-priority confirmation',originalTiming,partialConfirmation,'',0,'No estimate recorded'],
+  ['An empty coordination timing object still takes precedence',originalTiming,{},'',0,'No estimate recorded']
+];
+for(const [label,native,coordinated,date,days,estimate] of timingCases){
+  const order={...base,deliveryTiming:native};
+  const record={deliveryTiming:coordinated,fulfilment:{deliveryTiming:fulfilmentTiming}};
+  const status=S.read(order,{record,now});
+  const [estimated,confirmed]=w.WORTS_TIMING.deliveryRows({deliveryTiming:S.deliveryTiming(order,record)});
+  assert.equal(status.confirmedDate,date,label);
+  assert.equal(status.overdueDays,days,label);
+  assert.equal(estimated[1],estimate,label);
+  ok(label,date ? confirmed[1].startsWith(date+' · ') : confirmed[1]==='Not confirmed');
+}
+
 ok('The confirmed date is not overdue on its own day',!read({deliveryTiming:{confirmed:{...confirm.confirmed,date:'2026-12-03'}}}).overdueDays);
 ok('A future confirmed date is not overdue',!read({deliveryTiming:{confirmed:{...confirm.confirmed,date:'2026-12-04'}}}).overdueDays);
 ok('Missing attribution leaves a date unconfirmed',!read({deliveryTiming:{confirmed:{...confirm.confirmed,source:''}}}).overdueDays);

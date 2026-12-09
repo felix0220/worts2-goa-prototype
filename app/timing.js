@@ -89,6 +89,13 @@
     if(!d || !('date' in d||'dateRecycled' in d||'dateNew' in d||'timingMode' in d))return {};
     return separate(d)?{timingMode:'separate',requiredDates:{recycled:value(d,'dateRecycled'),new:value(d,'dateNew')}}:{timingMode:'shared'};
   }
+  function confirmedDelivery(timing) {
+    const confirmation = timing?.confirmed;
+    const by = confirmation?.by;
+    const name = typeof by === 'string' ? by.trim() : String(by?.name || by?.person || '').trim();
+    if (confirmation?.status !== 'confirmed' || !validDate(confirmation.date) || !name || !String(confirmation.source || '').trim()) return null;
+    return {date: confirmation.date, by: name, source: confirmation.source};
+  }
   function deliveryRows(context={}) {
     const timing=context.deliveryTiming||context.fulfilment?.deliveryTiming||{};
     let estimate='No estimate recorded';
@@ -103,9 +110,8 @@
       }
       if(groups.size)estimate=[...groups].map(([name,values])=>name+': '+[...values].join(' / ')).join('; ');
     }
-    const c=timing.confirmed;
-    // An arrangement flag, suggested date or proposal estimate is never a delivery confirmation.
-    const confirmed=c?.status==='confirmed'&&validDate(c.date)&&String(c.by||'').trim()&&String(c.source||'').trim()?c.date+' · '+c.by+' · '+c.source:'Not confirmed';
+    const c = confirmedDelivery(timing);
+    const confirmed = c ? [c.date,c.by,c.source].join(' · ') : 'Not confirmed';
     return [['Estimated delivery timing',estimate],['Confirmed delivery date',confirmed]];
   }
   function summary(d,context={},includeRequired=true) {
@@ -113,5 +119,5 @@
     return `<section class="f01-timing-summary" aria-label="Requested and delivery dates"><h3>${includeRequired?'Requested and delivery dates':'Delivery timing'}</h3><dl class="f01-date-facts">${rows.map(([label,val])=>`<div><dt>${esc(label)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl><p class="f01-timing-note">Required dates describe your need. Estimates can change. Delivery is confirmed separately by the furniture team.</p></section>`;
   }
   const ready=fetch(new URL('timing-policy.json',scriptURL),{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Timing policy unavailable');return r.json();}).then(configure).catch(()=>{state='error';window.dispatchEvent(new Event('worts:timing-policy'));return null;});
-  window.WORTS_TIMING=Object.freeze({ready,configure,policy:()=>config?copy(config):null,status:()=>state,keys,labels,validDate,supportsSplit,separate,value,setMode,setDate,active,plan,planning,errors,requiredRows,toFacts,deliveryRows,summary});
+  window.WORTS_TIMING=Object.freeze({ready,configure,policy:()=>config?copy(config):null,status:()=>state,keys,labels,validDate,supportsSplit,separate,value,setMode,setDate,active,plan,planning,errors,requiredRows,toFacts,confirmedDelivery,deliveryRows,summary});
 })();

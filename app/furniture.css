@@ -245,17 +245,11 @@
 .process-context-note:empty{display:none}
 .process-status{display:block}
 .process-now{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:var(--goa-space-l) var(--goa-space-xl);align-items:start}
-.process-now-name{display:flex;align-items:center;flex-wrap:wrap;gap:var(--goa-space-xs) var(--goa-space-s);font:var(--goa-typography-heading-m);margin:0 0 var(--goa-space-m)}
-.process-now-facts{display:flex;flex-wrap:wrap;gap:var(--goa-space-s) var(--goa-space-xl);margin:0}
-.process-now-facts dt{font:var(--goa-typography-body-xs);color:var(--goa-color-text-secondary)}
-.process-now-facts dd{margin:var(--goa-space-2xs) 0 0;font-weight:600;overflow-wrap:anywhere}
 .process-now-next{min-width:0}
 .process-now-next:empty{display:none}
 .process-now:has(.process-now-next:empty){grid-template-columns:minmax(0,1fr)}
 .process-now-next>.cmac-next{margin:0;padding:0 0 0 var(--goa-space-l);border:0;border-inline-start:1px solid var(--goa-color-greyscale-200);border-radius:0;background:none;box-shadow:none}
-.process-now-next>goa-callout{display:block}
 .process-now-next>.cmac-next>:last-child,.process-now-next>.cmac-next>.furniture-actions:empty{margin-bottom:0!important}
-.process-now-next h2.process-next-label{font:var(--goa-typography-body-xs)!important;font-weight:600!important;color:var(--goa-color-text-secondary);margin:0 0 var(--goa-space-xs)!important}
 .process-overview{margin-top:var(--goa-space-xl)}
 .process-overview-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--goa-space-2xs) var(--goa-space-m);margin-bottom:var(--goa-space-s)}
 .process-overview-head h2{font:var(--goa-typography-heading-s)!important;margin:0!important}
@@ -301,7 +295,6 @@
 @media(max-width:767px){
   .process-now{grid-template-columns:minmax(0,1fr);gap:var(--goa-space-m)}
   .process-now-next>.cmac-next{padding:var(--goa-space-m) 0 0;border-inline-start:0;border-top:1px solid var(--goa-color-greyscale-200)}
-  .process-now-name{font:var(--goa-typography-heading-s)}
   /* One scrollable row keeps all eight names reachable without pushing the record down. */
   .process-tiles{display:flex;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:var(--goa-space-2xs);padding:var(--goa-space-2xs);margin:calc(var(--goa-space-2xs) * -1);overscroll-behavior-x:contain}
   .process-tiles li{flex:0 0 8.5rem;scroll-snap-align:start}

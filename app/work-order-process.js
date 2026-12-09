@@ -125,7 +125,7 @@
   // Status first: current milestone and next action, then all eight names, then inspectable records.
   function render(reference, aggregate, content, options) {
     const context = read(reference, aggregate, options), step = context.current;
-    const current = context.stages[step - 1];
+    const status = WORTS_REQUEST_STATUS.forReference(reference);
     const counts = Object.entries(context.stages.reduce((n, s) => (n[s.state] = (n[s.state] || 0) + 1, n), {}))
       .map(([state, n]) => n + ' ' + statusLabel(state).toLowerCase()).join(' · ');
     const tab = stage => `<li role="presentation"><button type="button" role="tab" id="process-tab-${esc(reference)}-${stage.id}" class="process-tile process-tile--${stage.state}${stage.index === step ? ' is-current' : ''}" data-process-open="${stage.id}" aria-selected="${stage.index === step}" aria-controls="process-panel-${esc(reference)}-${stage.id}" tabindex="${stage.index === step ? 0 : -1}"><span class="process-tile-top"><span class="process-tile-num">${stage.index}${stage.index === step ? ' · Current' : ''}</span>${icon(stage.state)}</span><span class="process-tile-name">${esc(stage.label)}</span><span class="process-tile-state">${statusLabel(stage.state)}</span></button></li>`;
@@ -133,10 +133,8 @@
     const panel = stage => `<div role="tabpanel" class="process-panel" id="process-panel-${esc(reference)}-${stage.id}" data-process-record="${stage.id}" data-step="${stage.index}" aria-labelledby="process-tab-${esc(reference)}-${stage.id}" tabindex="0"${stage.index === step ? '' : ' hidden'}>${detail(context, stage.index)}</div>`;
     return `<section class="work-order-process" data-process-reference="${esc(reference)}" data-process-current="${step}" aria-labelledby="process-status-${esc(reference)}">
       <goa-container class="process-status" type="non-interactive" accent="thin" padding="relaxed"><h2 class="process-visually-hidden" id="process-status-${esc(reference)}">Where this work order stands</h2>
-        <div class="process-now"><div class="process-now-milestone"><div class="process-label">Current milestone · ${step} of 8</div><div class="process-now-name">${esc(current.label)} ${stateBadge(current.state)}</div>
-          <dl class="process-now-facts"><div><dt>Overall stage</dt><dd>${esc(aggregate || 'Not recorded')}</dd></div><div data-process-role><dt>Responsible role</dt><dd>${esc(current.owner)}</dd></div></dl></div>
-          <div class="process-now-next" data-process-next></div></div>
-        ${window.WORTS_REQUEST_STATUS ? WORTS_REQUEST_STATUS.detail(WORTS_REQUEST_STATUS.forReference(reference)) : ''}
+        <div class="process-now">${WORTS_REQUEST_STATUS.overview(status)}<div class="process-now-next" data-process-next></div></div>
+        ${WORTS_REQUEST_STATUS.detail(status)}
       </goa-container>
       <section class="process-overview" aria-labelledby="process-overview-${esc(reference)}"><div class="process-overview-head"><h2 id="process-overview-${esc(reference)}">Milestones</h2><div class="process-count">${esc(counts)}</div></div>
         <ol class="process-tiles" role="tablist" aria-label="Eight milestones. Select one to see its record.">${context.stages.map(tab).join('')}</ol>
@@ -151,19 +149,8 @@
       shell.dataset.processBound = 'true';
       const scope = shell.parentElement, ref = shell.dataset.processReference;
       // Reuse the page's own next-action element, with its working buttons and links, inside the status panel.
-      const next = shell.nextElementSibling?.matches('goa-callout.next-action') ? shell.nextElementSibling : scope.querySelector(':scope > .cmac-record > .cmac-next');
-      if (next) {
-        shell.querySelector('[data-process-next]').append(next);
-        if (next.matches('.cmac-next')) {
-          shell.querySelector('[data-process-role]').remove();
-          // One anchor per panel: the milestone name. The card's own heading becomes a label and its
-          // status badge goes subtle, so the amber milestone state is the only strong signal.
-          const title = next.querySelector(':scope > goa-text[as="h2"], :scope > h2');
-          if (title?.matches('goa-text')) { title.setAttribute('size', 'body-xs'); title.setAttribute('color', 'secondary'); title.setAttribute('mb', 'xs'); }
-          title?.classList.add('process-next-label');
-          next.querySelector(':scope > goa-badge')?.setAttribute('emphasis', 'subtle');
-        }
-      }
+      const next = shell.nextElementSibling?.matches('.cmac-next') ? shell.nextElementSibling : scope.querySelector(':scope > .cmac-record > .cmac-next');
+      if (next) shell.querySelector('[data-process-next]').append(next);
       const messages = scope.querySelector('#cmac-messages');
       const strip = shell.querySelector('.process-tiles'), current = strip?.querySelector('.is-current');
       if (strip && current && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = current.parentElement.offsetLeft - strip.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
