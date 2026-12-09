@@ -18,7 +18,7 @@
     response: { label: 'Response received', owner: 'Jordan Bennett · FRC', next: 'FRC to review Kevin’s response.' },
     assigned: { label: 'Preparing proposal', owner: 'Joy · Furniture Coordinator', next: 'Prepare furniture options for review.' },
     ready: { label: 'Proposal ready', owner: 'Kevin · CMAC', next: 'Kevin to review and share the proposal.' },
-    shared: { label: 'Awaiting client decision', owner: 'Morgan Lee · Client', next: 'Morgan to review the furniture proposal.' },
+    shared: { label: 'Awaiting client decision', owner: 'Client', next: 'Review the furniture proposal and confirm the selection or request changes.' },
     accepted: { label: 'Selection confirmed', owner: 'Joy · Furniture Coordinator', next: 'Coordinator to confirm purchasing and delivery details.' },
     changes: { label: 'Changes requested', owner: 'Joy · Furniture Coordinator', next: 'Coordinator to review the client’s feedback and revise the proposal.' }
   };
@@ -29,6 +29,21 @@
   const asset = id => inventory.find(item => item.id === id);
   const requireValue = (ok, message) => { if (!ok) throw new Error(message); };
   const event = (actor, text, kind = 'status') => ({ actor, text, kind, at: now() });
+
+  function stageFor(request) {
+    const stage = stages[request.stage] || stages.received;
+    if (request.stage !== 'shared') return stage;
+    const version = request.proposals?.at(-1)?.version;
+    if (version == null) return stage;
+    const handoff = request.handoffs?.findLast(h => h.kind === 'proposal' && h.version === version);
+    if (handoff && (handoff.revoked || Date.parse(handoff.expires) <= Date.now())) {
+      return { ...stage, owner: stages.ready.owner, needsProposalLink: true,
+        next: 'Create a new proposal link for the client, or record their decision if it arrived by email.' };
+    }
+    const recipient = handoff ? handoff.recipient : request.emails?.findLast(e => e.proposal?.version === version)?.to;
+    return { ...stage, owner: recipient ? recipient + ' · Client' : stage.owner,
+      next: handoff ? 'Open the shared proposal link and confirm the selection or request changes.' : stage.next };
+  }
 
   function itemSnapshot(item, quantity) {
     return catalogue.snapshot(item.id, quantity);
@@ -194,10 +209,10 @@
           'This version is no longer open for a decision.');
         requireValue(['accepted', 'changes'].includes(input.choice), 'Choose a decision.');
         requireValue(input.choice !== 'changes' || message, 'Describe the change you need.');
-        email.decision = { choice: input.choice, note: message, at: now() };
+        email.decision = { choice: input.choice, note: message, at: now(), person: email.to };
         request.stage = input.choice;
         const action = input.choice === 'accepted' ? 'confirmed the selection' : 'requested changes';
-        request.activity.push(event('Morgan Lee · Client', 'Client ' + action + ' on proposal v' + email.proposal.version + '.'));
+        request.activity.push(event(email.to ? email.to + ' · Client' : 'Client', 'Client ' + action + ' on proposal v' + email.proposal.version + '.'));
         break;
       }
       default:
@@ -223,5 +238,5 @@
     }, { furniture: 0, delivery: 0, quantity: 0, newQuantity: 0 });
   }
 
-  window.FurnitureDemo = { key, people, inventory, stages, get, asset, act, preference, importSubmission, totals };
+  window.FurnitureDemo = { key, people, inventory, stages, stageFor, get, asset, act, preference, importSubmission, totals };
 })();

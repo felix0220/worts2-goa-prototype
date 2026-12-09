@@ -51,11 +51,10 @@
     const issues = (f.issues || []).filter(i => !i.resolved);
     if (f.closure) return { stage: 'Closed', label: 'Work order closed', owner: f.closure.by, waiting: 'No action required', next: 'Review the closure record and retained evidence.', attention: false };
     if (!r.fulfilment || (!f.readiness && !f.deliveries?.length && !f.closure)) {
-      const s = D.stages[r.stage] || D.stages.received;
+      const s = D.stageFor(r);
       return { stage: r.stage === 'received' ? 'Submitted' : 'Reviewing', label: s.label, owner: s.owner,
-        waiting: r.stage === 'shared' ? 'Client response through the external link' : s.owner,
-        next: r.stage === 'shared' ? 'The client can open the shared proposal link. You can also record a decision received by email.' : s.next,
-        attention: ['information', 'ready'].includes(r.stage) };
+        waiting: s.owner, next: s.next, needsProposalLink: !!s.needsProposalLink,
+        attention: !!s.needsProposalLink || ['information', 'ready'].includes(r.stage) };
     }
     if (f.readiness?.confirmed === false && !f.deliveries?.length) return { stage: 'Reviewing', label: 'Authorisation / arrangements pending', owner: 'Joy · Furniture Coordinator', waiting: paid(r) ? 'Purchasing authorisation and availability' : 'Warehouse availability', next: 'The coordinator must record the required authorisation and arrangements before fulfilment starts.', attention: false };
     if (waitingReceipt) return { stage: 'Fulfilling', label: 'Confirm receipt', owner: 'Kevin · CMAC', waiting: 'Receiving-site confirmation', next: 'Check each reported delivery. Confirm accepted quantities or report damage and missing items.', attention: true };
@@ -153,17 +152,21 @@
     });
     return token;
   }
+  function decidedElsewhere(r, handoff) {
+    return handoff.kind === 'proposal' && !handoff.response &&
+      !!r.emails?.some(email => email.proposal?.version === handoff.version && email.decision);
+  }
   function external(token) {
     for (const r of D.get().requests) {
       const h = (r.handoffs || []).find(h => h.token === token);
-      if (h) return { ...copy(h), unavailable: !!h.revoked || Date.parse(h.expires) <= Date.now() || h.version !== latest(r)?.version, closed: !!r.fulfilment?.closure, lines: summary(r).map(l => ({ id: l.id, quantity: Math.max(0, l.outstanding - l.unconfirmed), name: l.name })) };
+      if (h) return { ...copy(h), unavailable: decidedElsewhere(r, h) || !!h.revoked || Date.parse(h.expires) <= Date.now() || h.version !== latest(r)?.version, closed: !!r.fulfilment?.closure, lines: summary(r).map(l => ({ id: l.id, quantity: Math.max(0, l.outstanding - l.unconfirmed), name: l.name })) };
     }
     return null;
   }
   function respond(token, input) {
     const found = external(token);
     need(found && !found.unavailable && !found.closed && !found.response, 'This link is unavailable, expired, revoked or already completed.');
-    return update(found.snapshot.ref, record(found.snapshot.ref).revision || 0, { actor: found.recipient + ' · External response', text: 'Received a response to the external ' + found.kind + ' form. Identity is supplied by the respondent.', kind: 'external' }, r => {
+    return update(found.snapshot.ref, record(found.snapshot.ref).revision || 0, { actor: clean(input.person) + ' · External response', text: 'Received a response to the external ' + found.kind + ' form. Identity is supplied by the respondent.', kind: 'external' }, r => {
       const h = r.handoffs.find(x => x.token === token), f = edit(r);
       const files = input.files || [];
       need(clean(input.person), 'Enter your name.');
@@ -279,5 +282,5 @@
     localStorage.setItem(D.key, JSON.stringify(state));
     return refs;
   }
-  window.FurnitureFulfilment = { record, data, summary, state, paid, evidence, act, share, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples };
+  window.FurnitureFulfilment = { record, data, summary, state, paid, evidence, act, share, decidedElsewhere, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples };
 })();

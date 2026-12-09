@@ -62,7 +62,7 @@
     const stage = state?.stage || order.stage || (order.serviceReceipt ? 'Submitted' : 'Submission pending');
     const snapshot = order.snapshot || {}, requester = [snapshot.name || 'Requester','CMAC'].join(' · ');
     const required = stage !== 'Closed' && (state ? state.attention : order.information?.status === 'required' || !!order.proposal && !order.clientDecision);
-    const actionLabel = !required ? '' : state?.label === 'Confirm receipt' ? 'Confirm receipt' : (record ? record.stage === 'information' : order.information?.status === 'required') ? 'Provide information' : 'Review proposal';
+    const actionLabel = !required ? '' : state?.needsProposalLink ? 'Share proposal' : state?.label === 'Confirm receipt' ? 'Confirm receipt' : (record ? record.stage === 'information' : order.information?.status === 'required') ? 'Provide information' : 'Review proposal';
     const status = state?.label || (stage === 'Closed' ? 'Work order closed' : order.information?.status === 'required' ? 'Waiting for information' : order.proposal && !order.clientDecision ? 'Proposal ready' : stage === 'Submitted' ? 'Awaiting initial review' : stage === 'Fulfilling' ? 'Delivery being arranged' : order.pending || 'In review');
     // The case handler and whoever owes the next action are different facts.
     const handler = person(record?.assignment?.person) || person(record?.assignedTo) || person(order.owner) || 'Not assigned';

@@ -77,7 +77,7 @@
   }
 
   function status(request) {
-    const stage = demo.stages[request.stage];
+    const stage = demo.stageFor(request);
     const recycledSelection = request.stage === 'accepted' &&
       !request.proposals.at(-1)?.lines.some(item => item.type === 'New');
     const next = recycledSelection ? 'Coordinator to confirm availability and delivery arrangements.' : stage.next;
@@ -99,7 +99,7 @@
     const decision = email.decision;
     return '<goa-callout type="' + (decision.choice === 'accepted' ? 'success' : 'information') +
       '" heading="' + (decision.choice === 'accepted' ? 'Selection confirmed' : 'Changes requested') +
-      '"><p>Morgan Lee · Proposal v' + email.proposal.version + ' · ' + timestamp(decision.at) + '</p>' +
+      '"><p>' + esc(decision.person || email.to || 'Client') + ' · Proposal v' + email.proposal.version + ' · ' + timestamp(decision.at) + '</p>' +
       (decision.note ? '<p class="furniture-copy">' + esc(decision.note) + '</p>' : '') +
       '</goa-callout>';
   }
