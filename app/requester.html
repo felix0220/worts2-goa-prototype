@@ -2956,12 +2956,12 @@ function workspace(data,page,h){
  const composerTemplate=document.createElement('template');composerTemplate.innerHTML=h.activity();
  const composer=composerTemplate.content.querySelector('.composer');
  composer?.querySelector('goa-form-item')?.setAttribute('label','Message to '+m.owner);
- const thread=`<goa-details class="process-thread" heading="Activity &amp; messages" mt="none" mb="none">
+ const thread=`<div class="process-thread">
    <section class="conversation"><div id="activity-events">${activityEvents(data,h.sentMessages)}</div>
    ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}
-   ${closed?text('This work order is closed and read-only.'):composer?.outerHTML||text('Messaging becomes available when a reviewing team is assigned.')}</section></goa-details>`;
- const files=`<goa-container type="non-interactive" padding="compact"><goa-details class="request-files" heading="Files &amp; proposal" mt="none" mb="none"${attachments?' open="true"':''}>
-   ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):proposalCard(o)+'<h3>Submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-details></goa-container>`;
+   ${closed?text('This work order is closed and read-only.'):composer?.outerHTML||text('Messaging becomes available when a reviewing team is assigned.')}</section></div>`;
+ const files=`<goa-container class="request-files" type="non-interactive" padding="compact">
+   ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):proposalCard(o)+'<h3>Submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
  const replyName=String(m.owner||'the team').split(' · ')[0];
  const shortcut=!closed && o.information && composer ? button('Reply to '+replyName,'record-jump:message','primary') :
    o.proposal&&!detail ? button('View proposal','proposal') : '';
@@ -2978,7 +2978,7 @@ function workspace(data,page,h){
    timing.querySelector('h3').textContent='Delivery timing';
    more.append(timing);
  }
- const content={action:WORTS_REQUEST_STATUS.nextAction(m,shortcut),thread,summary:summary.innerHTML,files,operations:'<div id="feedback" class="notice" role="status"></div>'};
+ const content={action:WORTS_REQUEST_STATUS.nextAction(m,shortcut),thread,summary:summary.innerHTML,files,openResource:attachments?'files':null,operations:'<div id="feedback" class="notice" role="status"></div>'};
  const header=`<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(o.reference)}</span></nav><header class="request-header product-review-header"><h1 data-goa-size="heading-l">${esc(o.reference)}</h1><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></header>`;
  const demoNotice=o.submission?.mode==='demo'?'<goa-callout type="information" heading="Demo submission" mb="m">This request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.</goa-callout>':'';
  return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+fmt(o.submitted),events:o.events}),o.snapshot);
@@ -5226,7 +5226,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           {
             const thread=$('.process-thread');
             if(thread){
-              thread.setAttribute('open','true');
+              WORTS_PROCESS.showResource(thread.closest('.work-order-process'),'messages');
               requestAnimationFrame(()=>{
                 const reply=thread.querySelector('goa-textarea[name="reply"]');
                 (reply||thread).scrollIntoView({block:'center',behavior:'instant'});

@@ -420,8 +420,10 @@
     if (request && detail) {
       const current = main.querySelector('#furniture-coordination');
       if (force || !current || current.dataset.ref !== request.id) {
+        const openResource = current?.dataset.ref === request.id && current.querySelector('[data-resource-toggle][aria-expanded="true"]')?.dataset.resourceToggle;
         main.querySelector('[data-workspace-breadcrumb]')?.remove();
         main.innerHTML = requestPanel(request);
+        if (openResource) WORTS_PROCESS.showResource(main.querySelector('.work-order-process'),openResource);
         window.WORTS_SURFACES.prepare(main, 'request/activity');
         window.FurnitureCmacUI.enhance(main, request);
       }

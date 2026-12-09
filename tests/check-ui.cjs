@@ -18,6 +18,7 @@ ok('Rendering cards and lists does not rewrite saved records',await p.evaluate(x
   location.hash='/request/PR-2026-1027/activity';
 });
 await p.locator('#furniture-coordination').waitFor();
+await p.getByRole('button',{name:'Request details',exact:true}).click();
 const dates=await p.locator('.f01-timing-summary').innerText();
 ok('Coordinated detail displays saved native estimate and attributed confirmation',dates.includes('2026-10-10 · Sample estimate')&&dates.includes('2026-10-20 · Sample coordinator · Sample booking'));
 const otherTab = await c.newPage();
@@ -62,19 +63,30 @@ ok('Withdrawing a booking clears the date and alert together',
   await p.locator('goa-callout[heading="Confirmed delivery overdue"]').count() === 0);
 await otherTab.close();
 await p.evaluate(()=>location.hash='/request/PR-2026-1038/activity');
-const main=p.locator('.process-main'),sidebar=p.locator('.process-reference');
+const main=p.locator('.process-main'),resources=p.locator('.request-resources');
+const controls=resources.locator('[data-resource-toggle]');
 await main.getByRole('button',{name:'Reply to Jordan Bennett'}).waitFor();
 ok('Milestones are the only section selector',await p.locator('.process-tiles [role="tab"]').count()===8 && await p.locator('#request-tabs,.process-shortcuts').count()===0);
-const left=await main.boundingBox(),right=await sidebar.boundingBox();
-ok('Request references sit beside the desktop action',right.x>=left.x+left.width-1);
+ok('The three resource panels start collapsed',await controls.count()===3 && await resources.locator('[data-resource-panel]:visible').count()===0);
+for(const width of [1440,1024,768,390,320]){
+  await p.setViewportSize({width,height:980});
+  const boxes=await controls.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+  const action=await main.boundingBox();
+  ok('Three horizontal controls follow the action at '+width,boxes.every(b=>Math.abs(b.y-boxes[0].y)<1 && b.y>=action.y+action.height-1));
+  const contained=await p.locator('.process-tile.is-current').evaluate(tile=>{
+    const mark=tile.querySelector('.process-icon').getBoundingClientRect(),bounds=tile.getBoundingClientRect();
+    return mark.left>=bounds.left+1 && mark.right<=bounds.right-1;
+  });
+  ok('Recorded check stays inside the tile at '+width,contained);
+}
 await p.locator('[data-process-open="costed"]').click();
 ok('Inspecting another milestone preserves the true current step',await p.locator('[data-process-record="costed"]').isVisible() && await p.locator('.process-tile.is-current').getAttribute('data-process-open')==='reported');
-await p.locator('[data-process-open="reported"]').click();
 await main.getByRole('button',{name:'Reply to Jordan Bennett'}).click();
-await main.locator('goa-textarea[name="reply"] textarea').waitFor();
-ok('The reply action opens the single existing composer',await p.locator('.composer').count()===1);
-await p.setViewportSize({width:390,height:844});
-const mobileMain=await main.boundingBox(),mobileSide=await sidebar.boundingBox();
-ok('On a phone the response precedes the reference cards',mobileSide.y>=mobileMain.y+mobileMain.height-1);
+await resources.locator('goa-textarea[name="reply"] textarea').waitFor();
+ok('Reply opens only Messages and uses the single composer',await p.locator('.composer').count()===1 && await resources.locator('[data-resource-panel]:visible').count()===1);
+await resources.getByRole('button',{name:'Files',exact:true}).click();
+ok('Files replaces Messages in the open panel',await resources.locator('[data-resource-panel="files"]').isVisible() && !(await resources.locator('[data-resource-panel="messages"]').isVisible()));
+await resources.getByRole('button',{name:'Files',exact:true}).click();
+ok('A second activation collapses the panel',await resources.locator('[data-resource-panel]:visible').count()===0);
 ok('No interface runtime errors',errors.length===0);
 }finally{fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,scope:'Disposable browser context; no participant profile'},null,2));await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

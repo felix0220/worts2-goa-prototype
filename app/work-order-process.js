@@ -130,25 +130,38 @@
   function render(reference, aggregate, content, options) {
     const context = read(reference, aggregate, options), step = context.current;
     const status = WORTS_REQUEST_STATUS.forReference(reference);
-    const tab = stage => `<li role="presentation"><button type="button" role="tab" id="process-tab-${esc(reference)}-${stage.id}" class="process-tile process-tile--${stage.state}${stage.index === step ? ' is-current' : ''}" data-process-open="${stage.id}" aria-selected="${stage.index === step}" aria-controls="process-panel-${esc(reference)}-${stage.id}" tabindex="${stage.index === step ? 0 : -1}"><span class="process-tile-top"><span class="process-tile-num">${stage.index}${stage.index === step ? ' · Current' : ''}</span>${icon(stage.state)}</span><span class="process-tile-name">${esc(stage.label)}</span><span class="process-tile-state">${statusLabel(stage.state)}</span></button></li>`;
+    const tab = stage => `<li role="presentation"><button type="button" role="tab" id="process-tab-${esc(reference)}-${stage.id}" class="process-tile process-tile--${stage.state}${stage.index === step ? ' is-current' : ''}" data-process-open="${stage.id}" aria-selected="${stage.index === step}" aria-controls="process-panel-${esc(reference)}-${stage.id}" tabindex="${stage.index === step ? 0 : -1}"><span class="process-tile-top"><span class="process-tile-num">${stage.index}${stage.index === step ? ' · Current' : ''}</span></span><span class="process-tile-name">${esc(stage.label)}</span><span class="process-tile-state">${stage.state === 'not_recorded' ? '' : icon(stage.state)}<span>${statusLabel(stage.state)}</span></span></button></li>`;
     const currentStatus = `<div class="process-status">
-      <div class="process-now">${WORTS_REQUEST_STATUS.overview(status)}<div class="process-now-next">${content.action}</div></div>
-      ${WORTS_REQUEST_STATUS.detail(status)}</div>`;
+      <div class="process-now"><div class="process-now-next">${content.action}</div>${WORTS_REQUEST_STATUS.overview(status)}</div>
+      ${WORTS_REQUEST_STATUS.alerts(status)}</div>`;
     const panel = stage => {
       const current = stage.index === step;
       return `<div role="tabpanel" class="process-panel" id="process-panel-${esc(reference)}-${stage.id}" data-process-record="${stage.id}" data-step="${stage.index}" aria-labelledby="process-tab-${esc(reference)}-${stage.id}" tabindex="0"${current ? '' : ' hidden'}>
-        ${current ? currentStatus + '<goa-details heading="Milestone record" mt="m" mb="none">' + detail(context, step) + '</goa-details>' : detail(context, stage.index)}
+        <goa-details heading="${esc(stage.label)} milestone record" mt="none" mb="none"${current ? '' : ' open="true"'}>${detail(context, stage.index)}${current ? WORTS_REQUEST_STATUS.detail(status) : ''}</goa-details>
       </div>`;
     };
     return `<section class="work-order-process" data-process-reference="${esc(reference)}" data-process-current="${step}" aria-label="Work order progress">
       <div class="process-print-milestone">Current milestone · ${step} of ${context.stages.length} · ${esc(context.stages[step-1].label)}</div>
       <div class="process-overview-head"><h2>Milestones</h2><span class="process-count">Step ${step} of ${context.stages.length}</span></div>
       <ol class="process-tiles" role="tablist" aria-label="Work order milestones">${context.stages.map(tab).join('')}</ol>
-      <div class="process-workspace">
-        <div class="process-main"><div class="process-panels">${context.stages.map(panel).join('')}</div>${content.thread}</div>
-        <aside class="process-reference" aria-label="Request information">${content.summary}${content.files}</aside>
-      </div>${content.operations || ''}
+      <div class="process-main">${currentStatus}<div class="process-panels">${context.stages.map(panel).join('')}</div></div>
+      ${resources(reference,content)}${content.operations || ''}
     </section>`;
+  }
+  function resources(reference, content) {
+    const items = [['details','Request details',content.summary],['messages','Messages',content.thread],['files','Files',content.files]];
+    const prefix = 'resource-' + esc(reference);
+    const controls = items.map(([key,label]) => `<button type="button" id="${prefix}-${key}-button" data-resource-toggle="${key}" aria-expanded="${content.openResource === key}" aria-controls="${prefix}-${key}">${label}<goa-icon type="chevron-down" size="small" ariahidden="true"></goa-icon></button>`).join('');
+    const panels = items.map(([key,label,body]) => `<section id="${prefix}-${key}" data-resource-panel="${key}" aria-labelledby="${prefix}-${key}-button"${content.openResource === key ? '' : ' hidden'}>${body}</section>`).join('');
+    return `<div class="request-resources"><div class="resource-controls" role="group" aria-label="Request information">${controls}</div>${panels}</div>`;
+  }
+  function showResource(scope, key) {
+    if (!scope) return;
+    for (const control of scope.querySelectorAll('[data-resource-toggle]')) {
+      const open = control.dataset.resourceToggle === key;
+      control.setAttribute('aria-expanded', String(open));
+      scope.querySelector('#' + CSS.escape(control.getAttribute('aria-controls'))).hidden = !open;
+    }
   }
   function bind(root) {
     for (const strip of root.querySelectorAll('.process-tiles:not([data-bound])')) {
@@ -183,13 +196,18 @@
   document.addEventListener('click', event => {
     const tile = event.target.closest?.('.process-tiles [role="tab"]');
     if (tile) { select(tile); return; }
+    const control = event.target.closest?.('[data-resource-toggle]');
+    if (control) {
+      showResource(control.closest('.work-order-process'), control.getAttribute('aria-expanded') === 'true' ? null : control.dataset.resourceToggle);
+      return;
+    }
     const link = event.target.closest?.('[data-evidence-file]');
     if (!link) return;
     const scope = link.closest('.work-order-process');
     const file = [...scope.querySelectorAll('.request-files [data-file-id]')].find(row => row.dataset.fileId === link.dataset.evidenceFile);
     if (!file) return;
     event.preventDefault();
-    file.closest('goa-details').setAttribute('open','true');
+    showResource(scope,'files');
     requestAnimationFrame(() => {
       file.tabIndex = -1;
       file.focus({preventScroll:true});
@@ -209,5 +227,5 @@
     printDetails.forEach(node => node.removeAttribute('open'));
     printDetails = [];
   });
-  window.WORTS_PROCESS = Object.freeze({ definitions, read, render, bind });
+  window.WORTS_PROCESS = Object.freeze({ definitions, read, render, bind, showResource });
 })();

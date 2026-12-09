@@ -97,12 +97,16 @@
   }
   function detail(s) {
     const note = s.stage==='Closed' ? 'Closed work orders are excluded from overdue and inactivity alerts.' : s.monitoring==='loading' ? 'Loading stage inactivity policy…' : s.monitoring==='error' ? 'Stage inactivity policy unavailable. Delivery-date monitoring remains available.' : s.monitoring==='unconfigured' ? 'Stage inactivity monitoring is not configured. The threshold awaits GOA confirmation.' : s.monitoring==='missing-entry' ? 'Stage inactivity cannot be evaluated: no dated stage-entry evidence is recorded.' : 'Stage inactivity threshold: '+s.threshold+' calendar days. Messages do not reset the stage-entry date.';
-    const overdueDate = s.confirmedDate && new Date(s.confirmedDate + 'T12:00:00Z').toLocaleDateString('en-CA',{dateStyle:'medium',timeZone:'UTC'});
     return `<div class="f02-detail" data-f02-render="detail" data-f02-ref="${esc(s.reference)}">
-      ${s.overdueDays ? `<goa-callout type="emergency" heading="Confirmed delivery overdue" arialive="off" maxwidth="100%"><p>Due ${esc(overdueDate)} · ${s.overdueDays} ${s.overdueDays === 1 ? 'day' : 'days'} overdue.</p></goa-callout>` : ''}
-      ${s.stagnant ? `<goa-callout type="important" heading="No stage change for ${s.inactiveDays} days" arialive="off" maxwidth="100%"><p>The ${esc(s.stage)} stage was entered on ${esc(format(s.stageEnteredAt,true))}. Follow up with ${esc(s.handler)}.</p></goa-callout>` : ''}
       <div class="f02-last-update"><span>Last updated</span>${updated(s,false,false)}${s.updateSummary && s.updateSummary !== 'Work order activity' ? `<span>${esc(s.updateSummary)}</span>` : ''}</div>
       <goa-details heading="Timing monitoring" mt="xs" mb="none"><p>${esc(note)}</p>${s.stage !== 'Closed' && !s.confirmedDate ? '<p>Only confirmed delivery dates can be overdue. Required dates and estimates are shown in Request Summary.</p>' : ''}</goa-details>
+    </div>`;
+  }
+  function alerts(s) {
+    const overdueDate = s.confirmedDate && new Date(s.confirmedDate + 'T12:00:00Z').toLocaleDateString('en-CA',{dateStyle:'medium',timeZone:'UTC'});
+    return `<div class="process-alerts" data-f02-render="alerts" data-f02-ref="${esc(s.reference)}">
+      ${s.overdueDays ? `<goa-callout type="emergency" heading="Confirmed delivery overdue" arialive="off" maxwidth="100%"><p>Due ${esc(overdueDate)} · ${s.overdueDays} ${s.overdueDays === 1 ? 'day' : 'days'} overdue.</p></goa-callout>` : ''}
+      ${s.stagnant ? `<goa-callout type="important" heading="No stage change for ${s.inactiveDays} days" arialive="off" maxwidth="100%"><p>The ${esc(s.stage)} stage was entered on ${esc(format(s.stageEnteredAt,true))}. Follow up with ${esc(s.handler)}.</p></goa-callout>` : ''}
     </div>`;
   }
   function refresh() {
@@ -110,7 +114,7 @@
     for (const node of document.querySelectorAll('[data-f02-render]')) {
       if (!node.isConnected || node.parentElement?.closest('[data-f02-render]')) continue;
       const s = forReference(node.dataset.f02Ref), renderer = node.dataset.f02Render;
-      node.outerHTML = renderer === 'detail' ? detail(s) : renderer === 'badges' ? badges(s) : updated(s,node.dataset.f02Short === 'true');
+      node.outerHTML = renderer === 'detail' ? detail(s) : renderer === 'alerts' ? alerts(s) : renderer === 'badges' ? badges(s) : updated(s,node.dataset.f02Short === 'true');
     }
   }
   window.addEventListener('storage', event => {
@@ -129,5 +133,5 @@
   window.addEventListener('worts:status-policy',refresh);
   window.addEventListener('worts:timing-policy',refresh);
   const ready = fetch(new URL('status-policy.json',document.currentScript.src),{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Status policy unavailable');return r.json();}).then(configure).catch(()=>{policyState='error';window.dispatchEvent(new Event('worts:status-policy'));return null;});
-  window.WORTS_REQUEST_STATUS = Object.freeze({read,forReference,badges,flags,people,updated,context,overview,nextAction,detail,deliveryTiming,format,configure,ready,policy:()=>policy?structuredClone(policy):null});
+  window.WORTS_REQUEST_STATUS = Object.freeze({read,forReference,badges,flags,people,updated,context,overview,nextAction,detail,alerts,deliveryTiming,format,configure,ready,policy:()=>policy?structuredClone(policy):null});
 })();
