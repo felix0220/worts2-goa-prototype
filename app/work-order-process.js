@@ -133,6 +133,7 @@
     const panel = stage => `<div role="tabpanel" class="process-panel" id="process-panel-${esc(reference)}-${stage.id}" data-process-record="${stage.id}" data-step="${stage.index}" aria-labelledby="process-tab-${esc(reference)}-${stage.id}" tabindex="0"${stage.index === step ? '' : ' hidden'}>${detail(context, stage.index)}</div>`;
     return `<section class="work-order-process" data-process-reference="${esc(reference)}" data-process-current="${step}" aria-labelledby="process-status-${esc(reference)}">
       <goa-container class="process-status" type="non-interactive" accent="thin" padding="relaxed"><h2 class="process-visually-hidden" id="process-status-${esc(reference)}">Where this work order stands</h2>
+        <div class="process-print-milestone">Current milestone · ${step} of ${context.stages.length} · ${esc(context.stages[step - 1].label)}</div>
         <div class="process-now">${WORTS_REQUEST_STATUS.overview(status)}<div class="process-now-next" data-process-next></div></div>
         ${WORTS_REQUEST_STATUS.detail(status)}
       </goa-container>

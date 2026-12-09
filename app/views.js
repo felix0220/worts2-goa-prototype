@@ -52,7 +52,7 @@
       '</article>';
   }
 
-  function facts(request) {
+  function facts(request, deliveryTiming = window.WORTS_REQUEST_STATUS.forReference(request.id, {record:request}).deliveryTiming) {
     const info = request.facts;
     const fields = [
       ['Furniture', info.items?.length ? info.items.map(l=>l.quantity+' × '+l.name).join('; ') : info.quantity + ' × ' + info.item], ['Request type', info.subtype],
@@ -62,7 +62,7 @@
     if (preferred && !info.items?.length) fields.push(['Preferred item', preferred.name + ' · ' + preferred.id]);
     return '<dl class="furniture-specs furniture-facts">' + fields.map(([name, value]) =>
       '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>').join('') + '</dl>' +
-      (window.WORTS_TIMING ? WORTS_TIMING.summary(info,{proposal:request.proposals.at(-1),fulfilment:request.fulfilment,deliveryTiming:request.deliveryTiming}) : '') +
+      (window.WORTS_TIMING ? WORTS_TIMING.summary(info,{proposal:request.proposals.at(-1),reference:request.id,deliveryTiming}) : '') +
       (info.description ? '<p class="furniture-copy">' + esc(info.description) + '</p>' : '') +
       (info.attachments.length ? '<p class="furniture-meta">Attachments · ' +
         info.attachments.map(file => esc(file.name)).join(', ') + '</p>' : '') +

@@ -305,7 +305,8 @@
   .process-facts div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--goa-space-s);padding-bottom:var(--goa-space-xs);border-bottom:1px solid var(--goa-color-greyscale-100)}
   .process-facts dd{margin:0}
 }
-@media print{.process-panel[hidden]{display:block!important}.process-panel,.process-tile{break-inside:avoid}.process-tiles,.process-shortcuts{display:none}}
+.process-print-milestone{display:none}
+@media print{body.product-workspace:has(.work-order-process)>goa-workspace-layout{height:auto}.process-print-milestone{display:block;font-weight:700;margin-bottom:0.5rem}.process-panel[hidden]{display:block!important}.process-panel,.process-tile{break-inside:avoid}.process-tiles,.process-shortcuts{display:none}}
 .request-inventory .catalogue-heading{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
 /* Search-first picker: idle shows search + categories only; results appear after a search or a category. */
 .request-inventory .catalogue-intro{margin:0!important}

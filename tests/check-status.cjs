@@ -15,7 +15,7 @@ ok('An attributed past confirmed date produces a seven-day overdue alert',read({
 const objectConfirmation={confirmed:{...confirm.confirmed,by:{name:'Sample coordinator'}}};
 ok('Summary and overdue monitoring accept the same attributed confirmation',read({deliveryTiming:objectConfirmation}).overdueDays===7&&w.WORTS_TIMING.deliveryRows({deliveryTiming:objectConfirmation})[1][1].includes('Sample coordinator'));
 
-// Resolve whole timing records. Missing fields do not borrow values from a lower-priority record.
+// Keep estimate precedence independent from the latest explicitly recorded confirmation.
 const originalTiming={...confirm,estimated:{date:'2026-11-24',source:'Original estimate'}};
 const coordinatedTiming={confirmed:{...confirm.confirmed,date:'2026-12-04'}};
 const fulfilmentTiming={confirmed:{...confirm.confirmed,date:'2026-11-20'}};
@@ -25,9 +25,12 @@ const timingCases=[
   ['Coordinated timing wins without inheriting the original estimate',originalTiming,coordinatedTiming,'2026-12-04',0,'No estimate recorded'],
   ['Original timing wins when top-level coordination timing is absent',originalTiming,undefined,'2026-11-26',7,'2026-11-24 · Original estimate'],
   ['Legacy fulfilment timing applies when both higher-priority sources are absent',undefined,undefined,'2026-11-20',13,'No estimate recorded'],
-  ['A coordination estimate does not inherit a lower-priority confirmation',originalTiming,partialEstimate,'',0,'2026-11-28 · Coordination estimate'],
+  ['A coordination estimate preserves the existing confirmed booking',originalTiming,partialEstimate,'2026-11-26',7,'2026-11-28 · Coordination estimate'],
   ['A partial coordination confirmation does not revive a lower-priority confirmation',originalTiming,partialConfirmation,'',0,'No estimate recorded'],
-  ['An empty coordination timing object still takes precedence',originalTiming,{},'',0,'No estimate recorded']
+  ['Empty timing does not withdraw a booking',originalTiming,{},'2026-11-26',7,'No estimate recorded'],
+  ['A native estimate and a legacy confirmed booking coexist',partialEstimate,undefined,'2026-11-20',13,'2026-11-28 · Coordination estimate'],
+  ['An explicit cancellation supersedes the earlier booking',originalTiming,{confirmed:{status:'cancelled'}},'',0,'No estimate recorded'],
+  ['A cleared native booking does not revive the legacy confirmation',{confirmed:null},undefined,'',0,'No estimate recorded']
 ];
 for(const [label,native,coordinated,date,days,estimate] of timingCases){
   const order={...base,deliveryTiming:native};

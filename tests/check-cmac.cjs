@@ -203,6 +203,15 @@ async function resilience(b) {
   // Use the actual keyboard to activate the account action and close the search dialog.
   await p.locator('#workspace-search').evaluate(el=>{const target=el.shadowRoot?.querySelector('button,a,[tabindex="0"]')||el;target.focus();});await p.keyboard.press('Enter');await p.locator('#workspace-search-modal').waitFor({state:'attached'});await p.locator('#workspace-search-modal').getByRole('dialog').waitFor();await input(p.locator('#workspace-search-modal'),'workspaceSearch','CMAC-2026-2106');await p.locator('#workspace-search-results a').filter({hasText:'CMAC-2026-2106'}).waitFor();check('Typed global search returns the matching new work order only',await p.locator('#workspace-search-results a').count()===1);await p.keyboard.press('Escape');await p.locator('#workspace-search-modal').waitFor({state:'detached'});check('Keyboard can open search and Escape returns to the work order',true);
   await p.evaluate(()=>location.hash='/requests');await p.getByRole('heading',{name:'My Requests',exact:true,level:1}).waitFor();await input(p.locator('#main'),'requestSearch','CMAC-2026-2103');await p.locator('.requests-table-region tbody tr[data-reference="CMAC-2026-2103"]').waitFor();check('My Requests search filters to the correct work order',await p.locator('.requests-table-region tbody tr').count()===1);await p.locator('.requests-table-region').getByRole('link',{name:'CMAC-2026-2103',exact:true}).click();await p.locator('#furniture-coordination[data-ref="CMAC-2026-2103"]').waitFor();check('Query result opens its own current stage and details',await p.locator('.f02-overview').getByRole('heading',{name:'Authorisation / arrangements pending',exact:true}).count()===1 && (await p.locator('.f02-stage').innerText()).includes('Reviewing'));
+  const marker = p.locator('.process-print-milestone');
+  check('Screen uses the existing milestone navigation', !(await marker.isVisible()));
+  const currentTile = p.locator('.process-tile.is-current');
+  const currentStep = (await currentTile.locator('.process-tile-num').innerText()).split(' · ')[0];
+  const currentName = await currentTile.locator('.process-tile-name').innerText();
+  await p.locator('[data-process-open="closed"]').click();
+  await p.emulateMedia({media:'print'});
+  check('Print identifies the actual current step even while inspecting a different milestone',
+    await marker.isVisible() && await marker.innerText() === 'Current milestone · ' + currentStep + ' of 8 · ' + currentName);
   await p.pdf({path:path.join(out,'sample-record.pdf'),format:'A4',printBackground:true});check('Browser PDF output produces a nonempty record document',fs.statSync(path.join(out,'sample-record.pdf')).size>1000);
   await c.close();
 }

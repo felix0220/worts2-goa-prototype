@@ -43,7 +43,10 @@
     return candidates.filter(valid).sort((a,b) => Date.parse(a)-Date.parse(b))[0] || '';
   }
   function deliveryTiming(order, record) {
-    return record?.deliveryTiming || order?.deliveryTiming || record?.fulfilment?.deliveryTiming;
+    const sources = [record?.deliveryTiming, order?.deliveryTiming, record?.fulfilment?.deliveryTiming].filter(Boolean);
+    // Estimates do not withdraw a booking. A recorded replacement or withdrawal takes precedence as a whole.
+    const booking = sources.find(source => Object.hasOwn(source, 'confirmed'));
+    return { ...sources[0], confirmed: booking?.confirmed };
   }
   function timing(order, record, stage, now) {
     const dates = deliveryTiming(order,record);
@@ -53,7 +56,7 @@
     const inactiveDays = valid(stageEnteredAt) ? Math.max(0,Math.floor(dayNumber(today)-dayNumber(day(stageEnteredAt)))) : null;
     const monitoring = policyState !== 'ready' ? policyState : policy.stageInactivityDays === null ? 'unconfigured' : !stageEnteredAt ? 'missing-entry' : 'configured';
     const stagnant = stage !== 'Closed' && monitoring === 'configured' && inactiveDays >= policy.stageInactivityDays;
-    return {confirmedDate,overdueDays,inactiveDays,stageEnteredAt,stagnant,monitoring,threshold:policy?.stageInactivityDays ?? null};
+    return {deliveryTiming:dates,confirmedDate,overdueDays,inactiveDays,stageEnteredAt,stagnant,monitoring,threshold:policy?.stageInactivityDays ?? null};
   }
   function read(data, options = {}) {
     const order = data?.order || data || {}, id = order.reference || options.reference || '';
@@ -110,6 +113,19 @@
       node.outerHTML = renderer === 'detail' ? detail(s) : renderer === 'badges' ? badges(s) : updated(s,node.dataset.f02Short === 'true');
     }
   }
+  window.addEventListener('storage', event => {
+    if (event.key !== window.WORTS_PRODUCT?.key && event.key !== window.FurnitureDemo?.key) return;
+    const fields = document.querySelectorAll('[data-confirmed-ref]');
+    let changed = false;
+    for (const field of fields) {
+      const status = forReference(field.dataset.confirmedRef);
+      const label = window.WORTS_TIMING.confirmedLabel(status.deliveryTiming);
+      if (field.textContent === label) continue;
+      field.textContent = label;
+      changed = true;
+    }
+    if (changed) refresh();
+  });
   window.addEventListener('worts:status-policy',refresh);
   window.addEventListener('worts:timing-policy',refresh);
   const ready = fetch(new URL('status-policy.json',document.currentScript.src),{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Status policy unavailable');return r.json();}).then(configure).catch(()=>{policyState='error';window.dispatchEvent(new Event('worts:status-policy'));return null;});
