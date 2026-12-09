@@ -8,5 +8,58 @@ ok('Location is shown once in its own row',await card.locator('.request-card__de
 const boundary=await p.evaluate(()=>{const original=JSON.parse(localStorage.getItem(WORTS_PRODUCT.key)).records['PR-2026-1027'];const render=title=>{const d=structuredClone(original);d.order.snapshot.title=title;const el=document.createElement('div');el.innerHTML=WORTS_REQUEST_CARD.order({id:d.order.reference,d});return el.querySelector('.request-card__description').textContent;};return[render('Ergonomic chairs – accessibility review'),render('Height-adjustable desks – Floor 2 – McDougall Centre'),render('Desks – Floor 20')];});ok('Title deduplication preserves purpose and unmatched location text',boundary[0]==='Ergonomic chairs – accessibility review'&&boundary[1]==='Height-adjustable desks'&&boundary[2]==='Desks – Floor 20');
 await p.evaluate(()=>location.hash='/requests');await p.waitForTimeout(100);await p.locator('goa-input[name="requestSearch"] input').fill('PR-2026-1027');const row=p.locator('tr[data-reference="PR-2026-1027"]');ok('Desktop list retains full next-action context',await row.locator('.f02-next').count()===1&&(await row.innerText()).includes('Next action by'));ok('Desktop and Dashboard timestamp agree',await row.locator('time').getAttribute('datetime')===time);
 for(const width of[320,390,768,1440]){await p.setViewportSize({width,height:1000});await p.waitForTimeout(80);ok('No page/workspace overflow at '+width,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth+1));if(width===390){const m=p.locator('.requests-card-region [data-card-reference="PR-2026-1027"]');ok('Mobile card has the same title/status/time without next-action detail',await m.locator('.request-card__description').innerText()==='Furniture required'&&await m.locator('time').getAttribute('datetime')===time&&await m.locator('.f02-next').count()===0);await m.screenshot({path:path.join(out,'mobile-card.png')});}}
-ok('Rendering cards and lists does not rewrite saved records',await p.evaluate(x=>JSON.stringify([localStorage.getItem(WORTS_PRODUCT.key),localStorage.getItem(FurnitureDemo.key)])===JSON.stringify(x),saved));await p.evaluate(()=>location.hash='/request/PR-2026-1027/activity');await p.locator('#furniture-coordination').waitFor();ok('Opened detail retains next actor and complete instruction',(await p.locator('.f02-detail').innerText()).includes('Morgan Lee · Client')&&(await p.locator('.cmac-next').innerText()).includes('shared proposal link'));await p.evaluate(()=>location.hash='/request/PR-2026-1027/receipt');await p.waitForTimeout(100);ok('Original submitted title is retained',(await p.locator('#main').innerText()).includes('Furniture required – Floor 2 – McDougall Centre'));ok('No interface runtime errors',errors.length===0);
+ok('Rendering cards and lists does not rewrite saved records',await p.evaluate(x=>JSON.stringify([localStorage.getItem(WORTS_PRODUCT.key),localStorage.getItem(FurnitureDemo.key)])===JSON.stringify(x),saved));await p.evaluate(()=>location.hash='/request/PR-2026-1027/activity');await p.locator('#furniture-coordination').waitFor();ok('Opened detail retains next actor and complete instruction',(await p.locator('.cmac-next').innerText()).includes('Morgan Lee · Client')&&(await p.locator('.cmac-next').innerText()).includes('confirm the selection or request changes')&&(await p.locator('.f02-overview').innerText()).includes('Joy · Furniture Coordinator'));await p.evaluate(()=>location.hash='/request/PR-2026-1027/receipt');await p.waitForTimeout(100);ok('Original submitted title is retained',(await p.locator('#main').innerText()).includes('Furniture required – Floor 2 – McDougall Centre'));await p.evaluate(()=>{
+  const store=JSON.parse(localStorage.getItem(WORTS_PRODUCT.key));
+  store.records['PR-2026-1027'].order.deliveryTiming={
+    estimated:{date:'2026-10-10',source:'Sample estimate'},
+    confirmed:{status:'confirmed',date:'2026-10-20',by:'Sample coordinator',source:'Sample booking'}
+  };
+  localStorage.setItem(WORTS_PRODUCT.key,JSON.stringify(store));
+  location.hash='/request/PR-2026-1027/activity';
+});
+await p.locator('#furniture-coordination').waitFor();
+const dates=await p.locator('.f01-timing-summary').innerText();
+ok('Coordinated detail displays saved native estimate and attributed confirmation',dates.includes('2026-10-10 · Sample estimate')&&dates.includes('2026-10-20 · Sample coordinator · Sample booking'));
+const otherTab = await c.newPage();
+await otherTab.goto(new URL('timing-policy.json', origin).href);
+const keys = await p.evaluate(() => ({orders:WORTS_PRODUCT.key, coordination:FurnitureDemo.key}));
+await otherTab.evaluate(keys => {
+  const orders = JSON.parse(localStorage.getItem(keys.orders));
+  delete orders.records['PR-2026-1027'].order.deliveryTiming.confirmed;
+  localStorage.setItem(keys.orders,JSON.stringify(orders));
+  const state = JSON.parse(localStorage.getItem(keys.coordination));
+  const r = state.requests.find(r => r.id === 'PR-2026-1027');
+  (r.fulfilment ||= {}).deliveryTiming = {confirmed:{status:'confirmed',date:'2020-12-02',by:'Joy',source:'Warehouse booking 27'}};
+  localStorage.setItem(keys.coordination,JSON.stringify(state));
+},keys);
+const summary = p.locator('.record-summary .f01-timing-summary');
+await summary.getByText('2020-12-02 · Joy · Warehouse booking 27',{exact:true}).waitFor();
+await p.locator('goa-callout[heading="Confirmed delivery overdue"]').waitFor();
+ok('Stored warehouse booking and its overdue alert survive a separate estimate',
+  (await summary.innerText()).includes('2026-10-10 · Sample estimate'));
+await summary.screenshot({path:path.join(out,'confirmed-booking.png')});
+
+await p.evaluate(()=>location.hash='/request/PR-2026-1016/proposal');
+const proposalDate = p.locator('.proposal-side [data-confirmed-ref="PR-2026-1016"]');
+await proposalDate.waitFor();
+await otherTab.evaluate(key => {
+  const data = JSON.parse(localStorage.getItem(key));
+  data.records['PR-2026-1016'].order.deliveryTiming = {confirmed:{status:'confirmed',date:'2020-12-03',by:'Scheduling desk',source:'Revised booking'}};
+  localStorage.setItem(key,JSON.stringify(data));
+},keys.orders);
+await proposalDate.getByText('2020-12-03 · Scheduling desk · Revised booking',{exact:true}).waitFor();
+ok('The open proposal, summary and alert agree after a booking update',
+  (await p.locator('.record-summary [data-confirmed-ref]').textContent()) === await proposalDate.innerText() &&
+  await p.locator('goa-callout[heading="Confirmed delivery overdue"]').count() === 1);
+await otherTab.evaluate(key => {
+  const data = JSON.parse(localStorage.getItem(key));
+  data.records['PR-2026-1016'].order.deliveryTiming.confirmed = {status:'withdrawn'};
+  localStorage.setItem(key,JSON.stringify(data));
+},keys.orders);
+await proposalDate.getByText('Not confirmed',{exact:true}).waitFor();
+ok('Withdrawing a booking clears the date and alert together',
+  (await p.locator('.record-summary [data-confirmed-ref]').textContent()) === 'Not confirmed' &&
+  await p.locator('goa-callout[heading="Confirmed delivery overdue"]').count() === 0);
+await otherTab.close();
+ok('No interface runtime errors',errors.length===0);
 }finally{fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,scope:'Disposable browser context; no participant profile'},null,2));await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

@@ -9,7 +9,7 @@
     const h = F.external(token);
     root.setAttribute('aria-busy', 'false');
     if (!h) { root.innerHTML = '<h1>Response link unavailable</h1><p>This local link could not be found in this browser. Ask the sender for the current link. No response has been submitted.</p>'; return; }
-    if (h.unavailable || h.closed) { root.innerHTML = '<h1>This response link is closed</h1><p>The link has expired, was revoked, or refers to an older proposal or closed work order. Ask the sender for an updated request.</p>'; return; }
+    if (h.unavailable || h.closed) { root.innerHTML = '<h1>This response link is closed</h1><p>This form is no longer accepting responses. Contact the sender if you need to follow up.</p>'; return; }
     if (h.response) {
       root.innerHTML = `<h1>Response received</h1><goa-callout type="success" heading="Saved to the work order"><p>${esc(h.snapshot.ref)} · ${esc(h.response.person)} · ${V.timestamp(h.response.at)}</p><p>${esc(h.response.choice || '')} ${esc(h.response.note)}</p></goa-callout><p>Your response is stored against this request. The internal team can review the record and any supporting files.</p>`;
       return;

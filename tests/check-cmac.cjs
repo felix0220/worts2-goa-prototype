@@ -97,11 +97,37 @@ async function flow(b) {
   check('Closed example is read-only and retains closure source', await p.locator('.cmac-form').count() === 0 && (await p.locator('#main').innerText()).includes('Sample coordinator closure record'));
   await shot(p, 'after-closed');
   await open(p, 'PR-2026-1027');await shot(p,'after-original-detail-1440');
-  const clientURL = await share(p, 'proposal', 'Morgan Lee', 'morgan.lee@example.test');
+  await share(p, 'proposal', 'First recipient', 'first@example.test');
+  await p.locator('[data-cmac-action="revoke"]').last().click();
+  await p.locator('.cmac-next').getByRole('button', { name: 'Share proposal' }).waitFor();
+  check('A revoked proposal needs a new link from CMAC', await p.locator('.f02-next-actor').innerText() === 'Kevin · CMAC');
+  const clientURL = await share(p, 'proposal', 'Alex Rivera', 'alex@example.test');
+  await p.locator('.f02-next-actor').getByText('Alex Rivera · Client', {exact:true}).waitFor();
+  check('Reissued proposal assigns the actual recipient and retains the case handler',
+    (await p.locator('.f02-overview').innerText()).includes('Joy · Furniture Coordinator') &&
+    (await p.locator('.cmac-next').innerText()).includes('shared proposal link'));
+  await p.locator('.process-status').screenshot({path:path.join(out, 'after-shared-proposal-recipient.png')});
+  await p.evaluate(() => location.hash='/requests');
+  await p.locator('goa-input[name="requestSearch"] input').fill('PR-2026-1027');
+  const row = p.locator('tr[data-reference="PR-2026-1027"]');
+  check('My Requests shows Alex as next actor and Joy as handler',
+    (await row.innerText()).includes('Alex Rivera · Client') && (await row.innerText()).includes('Joy · Furniture Coordinator'));
+  await open(p, 'PR-2026-1027');
+  const staff = await c.newPage(); listen(staff); await signIn(staff, true);
+  await open(staff, 'PR-2026-1027');
+  check('FRC also shows the current proposal recipient', (await staff.locator('.furniture-status').innerText()).includes('Alex Rivera · Client'));
+  check('Other response forms and previous versions cannot take the client action', await p.evaluate(() => {
+    const r = FurnitureFulfilment.record('PR-2026-1027'), link = r.handoffs.at(-1);
+    r.handoffs.push({...link, recipient:'Other contact', kind:'information'}, {...link, recipient:'Former client', version:0});
+    const correct = FurnitureDemo.stageFor(r).owner === 'Alex Rivera · Client';
+    link.expires = '2000-01-01T00:00:00.000Z';
+    return correct && FurnitureDemo.stageFor(r).needsProposalLink;
+  }));
   const client = await c.newPage(); listen(client); await client.goto(clientURL);
   const clientText = await client.locator('#external-content').innerText();
   check('External client gets photos and dimensions without internal notes or site contacts', clientText.includes('650 × 650 mm') && !clientText.includes('Taylor Singh') && !clientText.includes('Messages') && await client.locator('.furniture-photo img').count() === 2);
-  form = client.locator('form'); await input(form, 'external-person', 'Morgan Lee'); await select(form, 'external-choice', 'changes');
+  check('Proposal is addressed to Alex', clientText.includes('For Alex Rivera'));
+  form = client.locator('form'); await input(form, 'external-person', 'Alex R.'); await select(form, 'external-choice', 'changes');
   await client.getByRole('button', { name: 'Submit response' }).click(); await form.locator('.cmac-form-feedback').filter({ hasText: 'Describe' }).waitFor();
   check('External changes request requires meaningful feedback', true);
   await form.locator('input[type="file"]').setInputFiles({name:'proposal-notes.txt',mimeType:'text/plain',buffer:Buffer.from('Please check fabric instead of mesh.')});
@@ -112,14 +138,20 @@ async function flow(b) {
   check('Completed external link cannot submit a second response', await client.getByRole('button', { name: 'Submit response' }).count() === 0);
   // Preserve the original internal preparation path through the independent FRC link.
   const beforeStaffRevision=await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').revision||0);
-  const staff = await c.newPage(); listen(staff); await signIn(staff, true); await staff.evaluate(() => location.hash='/request/PR-2026-1027/activity');
+  await staff.reload();
+  check('Changes return the next action to the coordinator', await p.locator('.f02-next-actor').innerText() === 'Joy · Furniture Coordinator');
+  check('FRC decision history uses the submitted name', (await staff.locator('goa-callout[heading="Changes requested"]').innerText()).includes('Alex R. · Proposal v1'));
+  check('Activity credits the respondent', (await staff.locator('.activity-history').innerText()).includes('Alex R. · External response'));
   await staff.getByRole('heading', { name: 'Prepare proposal', exact: true }).waitFor();
   await staff.getByLabel('Black mesh task chair quantity').fill('0'); await staff.getByLabel('Upholstered task chair quantity').fill('4'); await staff.getByRole('button', { name: 'Prepare proposal', exact: true }).click();
   check('An existing FRC action invalidates a stale CMAC form revision',await p.evaluate(revision=>{try{FurnitureFulfilment.act('PR-2026-1027','message',{revision,note:'stale form'});return false;}catch(e){return /changed/.test(e.message);}},beforeStaffRevision));
   await p.reload(); check('FRC and CMAC use independent links and sessions with shared work-order updates', await p.locator('html[data-demo-auth="in"]').count() === 1 && await staff.locator('html[data-demo-auth="in"]').count() === 1);
   await client.goto(clientURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Old proposal link cannot act on a newer version', true);
-  const v2URL = await share(p, 'proposal', 'Morgan Lee', 'morgan.lee@example.test'); await client.goto(v2URL); form = client.locator('form'); await input(form, 'external-person', 'Morgan Lee'); await select(form, 'external-choice', 'accepted'); await client.getByRole('button', { name: 'Submit response' }).click(); await client.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
+  const v2URL = await share(p, 'proposal', 'Morgan Lee', 'morgan.lee@example.test'); await client.goto(v2URL);
+  check('A revised proposal uses its own recipient', await p.locator('.f02-next-actor').innerText() === 'Morgan Lee · Client');
+  form = client.locator('form'); await input(form, 'external-person', 'Morgan Lee'); await select(form, 'external-choice', 'accepted'); await client.getByRole('button', { name: 'Submit response' }).click(); await client.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
   await p.reload(); check('Selection confirmation does not automatically deliver, pay or close', await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').stage==='accepted'&&!FurnitureFulfilment.data(FurnitureFulfilment.record('PR-2026-1027')).closure));
+  check('Confirmation returns the next action to the coordinator', await p.locator('.f02-next-actor').innerText() === 'Joy · Furniture Coordinator');
   await open(p, 'CMAC-2026-2101');
   const revokeURL = await share(p, 'information', 'Supplier', 'supplier@example.test'); await p.locator('[data-cmac-action="revoke"]').last().click(); await client.goto(revokeURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Revoked links cannot submit', true);
   // Meaningful guard checks against the same persisted model, without bypassing browser flows above.
@@ -170,7 +202,16 @@ async function resilience(b) {
   const link=await share(p,'information','Recipient','recipient@example.test');await p.evaluate(()=>{const s=FurnitureDemo.get();s.requests.find(r=>r.id==='CMAC-2026-2101').handoffs.at(-1).expires='2000-01-01T00:00:00Z';localStorage.setItem(FurnitureDemo.key,JSON.stringify(s));});await external.goto(link);await external.getByRole('heading',{name:'This response link is closed'}).waitFor();check('Expired external links cannot submit',true);
   // Use the actual keyboard to activate the account action and close the search dialog.
   await p.locator('#workspace-search').evaluate(el=>{const target=el.shadowRoot?.querySelector('button,a,[tabindex="0"]')||el;target.focus();});await p.keyboard.press('Enter');await p.locator('#workspace-search-modal').waitFor({state:'attached'});await p.locator('#workspace-search-modal').getByRole('dialog').waitFor();await input(p.locator('#workspace-search-modal'),'workspaceSearch','CMAC-2026-2106');await p.locator('#workspace-search-results a').filter({hasText:'CMAC-2026-2106'}).waitFor();check('Typed global search returns the matching new work order only',await p.locator('#workspace-search-results a').count()===1);await p.keyboard.press('Escape');await p.locator('#workspace-search-modal').waitFor({state:'detached'});check('Keyboard can open search and Escape returns to the work order',true);
-  await p.evaluate(()=>location.hash='/requests');await p.getByRole('heading',{name:'My Requests',exact:true,level:1}).waitFor();await input(p.locator('#main'),'requestSearch','CMAC-2026-2103');await p.locator('.requests-table-region tbody tr[data-reference="CMAC-2026-2103"]').waitFor();check('My Requests search filters to the correct work order',await p.locator('.requests-table-region tbody tr').count()===1);await p.locator('.requests-table-region').getByRole('link',{name:'CMAC-2026-2103',exact:true}).click();await p.locator('#furniture-coordination[data-ref="CMAC-2026-2103"]').waitFor();check('Query result opens its own current stage and details',await p.locator('.cmac-next goa-badge[content="Authorisation / arrangements pending"]').count()===1);
+  await p.evaluate(()=>location.hash='/requests');await p.getByRole('heading',{name:'My Requests',exact:true,level:1}).waitFor();await input(p.locator('#main'),'requestSearch','CMAC-2026-2103');await p.locator('.requests-table-region tbody tr[data-reference="CMAC-2026-2103"]').waitFor();check('My Requests search filters to the correct work order',await p.locator('.requests-table-region tbody tr').count()===1);await p.locator('.requests-table-region').getByRole('link',{name:'CMAC-2026-2103',exact:true}).click();await p.locator('#furniture-coordination[data-ref="CMAC-2026-2103"]').waitFor();check('Query result opens its own current stage and details',await p.locator('.f02-overview').getByRole('heading',{name:'Authorisation / arrangements pending',exact:true}).count()===1 && (await p.locator('.f02-stage').innerText()).includes('Reviewing'));
+  const marker = p.locator('.process-print-milestone');
+  check('Screen uses the existing milestone navigation', !(await marker.isVisible()));
+  const currentTile = p.locator('.process-tile.is-current');
+  const currentStep = (await currentTile.locator('.process-tile-num').innerText()).split(' · ')[0];
+  const currentName = await currentTile.locator('.process-tile-name').innerText();
+  await p.locator('[data-process-open="closed"]').click();
+  await p.emulateMedia({media:'print'});
+  check('Print identifies the actual current step even while inspecting a different milestone',
+    await marker.isVisible() && await marker.innerText() === 'Current milestone · ' + currentStep + ' of 8 · ' + currentName);
   await p.pdf({path:path.join(out,'sample-record.pdf'),format:'A4',printBackground:true});check('Browser PDF output produces a nonempty record document',fs.statSync(path.join(out,'sample-record.pdf')).size>1000);
   await c.close();
 }

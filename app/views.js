@@ -52,7 +52,7 @@
       '</article>';
   }
 
-  function facts(request) {
+  function facts(request, deliveryTiming = window.WORTS_REQUEST_STATUS.forReference(request.id, {record:request}).deliveryTiming) {
     const info = request.facts;
     const fields = [
       ['Furniture', info.items?.length ? info.items.map(l=>l.quantity+' × '+l.name).join('; ') : info.quantity + ' × ' + info.item], ['Request type', info.subtype],
@@ -62,7 +62,7 @@
     if (preferred && !info.items?.length) fields.push(['Preferred item', preferred.name + ' · ' + preferred.id]);
     return '<dl class="furniture-specs furniture-facts">' + fields.map(([name, value]) =>
       '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>').join('') + '</dl>' +
-      (window.WORTS_TIMING ? WORTS_TIMING.summary(info,{proposal:request.proposals.at(-1),fulfilment:request.fulfilment,deliveryTiming:request.deliveryTiming}) : '') +
+      (window.WORTS_TIMING ? WORTS_TIMING.summary(info,{proposal:request.proposals.at(-1),reference:request.id,deliveryTiming}) : '') +
       (info.description ? '<p class="furniture-copy">' + esc(info.description) + '</p>' : '') +
       (info.attachments.length ? '<p class="furniture-meta">Attachments · ' +
         info.attachments.map(file => esc(file.name)).join(', ') + '</p>' : '') +
@@ -77,7 +77,7 @@
   }
 
   function status(request) {
-    const stage = demo.stages[request.stage];
+    const stage = demo.stageFor(request);
     const recycledSelection = request.stage === 'accepted' &&
       !request.proposals.at(-1)?.lines.some(item => item.type === 'New');
     const next = recycledSelection ? 'Coordinator to confirm availability and delivery arrangements.' : stage.next;
@@ -99,7 +99,7 @@
     const decision = email.decision;
     return '<goa-callout type="' + (decision.choice === 'accepted' ? 'success' : 'information') +
       '" heading="' + (decision.choice === 'accepted' ? 'Selection confirmed' : 'Changes requested') +
-      '"><p>Morgan Lee · Proposal v' + email.proposal.version + ' · ' + timestamp(decision.at) + '</p>' +
+      '"><p>' + esc(decision.person || email.to || 'Client') + ' · Proposal v' + email.proposal.version + ' · ' + timestamp(decision.at) + '</p>' +
       (decision.note ? '<p class="furniture-copy">' + esc(decision.note) + '</p>' : '') +
       '</goa-callout>';
   }

@@ -87,7 +87,7 @@
     const { facts } = request;
     return window.WORTS_REQUEST_CARD.order({
       id: request.id, d: { order: { snapshot: { title: facts.title, building: facts.building, floor: facts.room } } },
-      m: { stage: label(request) }, time: updated(request), action: demo.stages[request.stage].next
+      m: { stage: label(request) }, time: updated(request), action: demo.stageFor(request).next
     });
   }
 
