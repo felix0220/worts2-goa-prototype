@@ -2431,7 +2431,8 @@ function decorate(html,record){
  for(const summary of template.content.querySelectorAll('.record-summary')){
   summary.classList.add('product-unified-summary');
   const fields=summary.querySelector('.record-summary-fields');
-  if(fields)fields.insertAdjacentHTML('afterend','<section class="product-summary-budget"><goa-text as="h3" size="heading-xs" mt="none" mb="none">Funding and budget</goa-text><dl class="product-summary-budget-fields">'+entries(record).map(([label,value])=>'<div data-budget-fact><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl></section>');
+  const budgetDetails=summary.querySelector('.request-budget-dates');
+  if(fields)(budgetDetails||fields).insertAdjacentHTML(budgetDetails?'afterbegin':'afterend','<section class="product-summary-budget"><goa-text as="h3" size="heading-xs" mt="none" mb="none">Funding and budget</goa-text><dl class="product-summary-budget-fields">'+entries(record).map(([label,value])=>'<div data-budget-fact><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl></section>');
  }
  for(const panel of template.content.querySelectorAll('[data-stage-panel="Submitted"]')){
   for(const term of panel.querySelectorAll('dt'))if(term.textContent==='Funding'){term.nextElementSibling?.remove();term.remove();}
@@ -2805,8 +2806,6 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
     for (const control of root.querySelectorAll('.work-column goa-input,.work-column goa-dropdown,.request-filters goa-input,.request-filters goa-dropdown')) {
       if (control.getAttribute('size') !== 'normal') control.setAttribute('size', 'normal');
     }
-    const tabs = root.querySelector('#request-tabs'), variant = small() ? 'default' : 'segmented';
-    if (tabs && tabs.getAttribute('variant') !== variant) tabs.setAttribute('variant', variant);
     const table = root.querySelector('.requests-table-region goa-table'), striped = matchMedia('(max-width:900px)').matches ? 'false' : 'true';
     if (table && table.getAttribute('striped') !== striped) table.setAttribute('striped', striped);
     requestView(root);
@@ -2938,18 +2937,49 @@ const total=p=>window.WORTS_PRICING?WORTS_PRICING.total(p)/100:p.items.reduce((s
 const priceLabel=p=>p.items?.length&&p.items.every(item=>item.type==='Recycled')?'No charge':money(total(p));
 function proposalCard(o){const p=projectedProposal(o);if(!p)return '';return `<goa-container type="info" accent="thin" padding="compact" class="product-proposal-card"><div class="product-proposal-layout"><goa-icon class="product-proposal-icon" type="document-text" size="large" ariahidden="true"></goa-icon><div class="product-proposal-copy">${text(typeof p.version==='number'?'Version '+p.version:p.version,'p','body-xs')}<h3 data-goa-size="heading-xs">${esc(p.title)}</h3>${text('Prepared by '+p.preparedBy,'p','body-xs')}</div><div class="product-proposal-action"><strong class="product-proposal-total">${priceLabel(p)}</strong>${button('View proposal','proposal')}</div></div></goa-container>`;}
 function proposal(data){const o=data.order,p=projectedProposal(o);if(!p)return text('No proposal is recorded for this work order.');return `<div class="proposal-layout"><section class="proposal-main"><h2 data-goa-size="heading-s">Furniture proposal</h2>${text(p.title+' · '+p.version+' · Prepared by '+p.preparedBy)}<div class="table-wrap" tabindex="0" aria-label="Proposal cost breakdown"><table><thead><tr><th>Item</th><th>Quantity</th><th>Furniture</th><th>Delivery</th><th>Expected timing</th></tr></thead><tbody>${p.items.map(item=>`<tr><td>${esc(item.description)}</td><td>${item.quantity}</td><td>${money(item.furniture)}</td><td>${money(item.delivery)}</td><td>${esc(item.timing)}</td></tr>`).join('')}</tbody></table></div>${text('Availability and delivery timing must be confirmed separately.','p','body-xs')}</section><aside class="proposal-side">${text('Proposed total','p','body-xs')}<strong class="total">${priceLabel(p)}</strong><dl><dt>Client decision</dt><dd>${esc(o.clientDecision?.status||'Pending')}</dd><dt>Confirmed delivery</dt><dd data-confirmed-ref="${esc(o.reference)}">${esc(WORTS_TIMING.confirmedLabel(WORTS_REQUEST_STATUS.forReference(o.reference).deliveryTiming))}</dd></dl>${o.stage==='Closed'?'':button('Share with client','share','primary')}</aside></div>`;}
-function activityEvents(data){return [...data.order.events].reverse().map(e=>`<article class="event">${text(fmt(e.time)+' · '+e.author,'p','body-xs')}<h3 data-goa-size="body-s">${esc(e.text)}</h3></article>`).join('');}
+function activityEvents(data,renderSent){
+ const o=data.order,inbound=o.inbound||[],outbound=o.messages||[];
+ const same=(a,b)=>a.time===b.time && a.author===b.author;
+ const entries=o.events.filter(e=>{
+   if(e.kind==='information-requested')return !inbound.some(m=>same(e,m));
+   if(e.kind==='reply')return !outbound.some(m=>same(e,m));
+   return true;
+ }).map(e=>({time:e.time,html:`<article class="event">${text(fmt(e.time)+' · '+e.author,'p','body-xs')}<p>${esc(e.text)}</p></article>`}));
+ for(const m of inbound)entries.push({time:m.time,html:`<article class="message">${text(fmt(m.time)+' · '+m.author,'p','body-xs')}<p>${esc(m.text)}</p></article>`});
+ for(const m of outbound)entries.push({time:m.time,html:renderSent([m])});
+ return entries.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).map(e=>e.html).join('');
+}
 function workspace(data,page,h){
  const o=data.order,m=meta(data),closed=m.stage==='Closed',detail=page.includes('proposal'),attachments=detail||page.includes('attachments');
  const summary=document.createElement('template');summary.innerHTML=WORTS_UI.recordSummary(o.snapshot,'Received '+fmt(o.submitted));
  const source=summary.content.querySelector('.record-metadata'),link=source.querySelector('goa-link');source.classList.add('product-summary-source');link.classList.add('product-original-submission');link.removeAttribute('size');link.setAttribute('leadingicon','document-text');link.setAttribute('trailingicon','arrow-forward');link.querySelector('a').href='#/'+route('receipt');
- if(![m.status,m.next].includes(m.pending))summary.content.querySelector('.record-summary').insertAdjacentHTML('beforeend',`<section class="record-pending"><h3 data-goa-size="heading-xs">What is pending</h3>${text(m.pending)}</section>`);
- const composerTemplate=document.createElement('template');composerTemplate.innerHTML=h.activity();const composer=composerTemplate.content.querySelector('.composer');if(composer){const label=composer.querySelector('goa-form-item');label?.setAttribute('label','Message to '+m.owner);const send=composer.querySelector('[data-action="send-reply"] .product-button-label');if(send)send.textContent='Save to outbox';}
- const activity=`<div class="record-content product-review-content">${summary.innerHTML}<section class="activity-history product-record-section"><h2 data-goa-size="heading-s">Activity</h2><div id="activity-events">${activityEvents(data)}</div></section><section class="conversation product-record-section"><div class="section-head"><h2 data-goa-size="heading-s">Messages</h2></div>${(o.inbound||[]).map(message=>`<article class="message"><div class="message-head"><div><h3 data-goa-size="heading-xs">${esc(message.author)}</h3>${text(fmt(message.time),'p','body-xs')}</div></div>${text(message.text)}</article>`).join('')}${o.proposal?proposalCard(o):''}${o.clientDecision?`<article class="message"><h3 data-goa-size="heading-xs">Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}<div id="sent-messages">${h.sentMessages()}</div>${closed?text('This work order is closed and read-only.'):composer?.outerHTML||text('Messaging becomes available when a reviewing team is assigned.')}</section></div>`;
- const files=`<section class="record-attachments"><h2 data-goa-size="heading-s">Attachments</h2>${proposalCard(o)}<h3 data-goa-size="heading-xs">Submitted files</h3>${h.filesList(o.snapshot.files,true)}</section>`;
- const shortcut=!attachments&&(o.information||o.proposal)?`<div class="notification-actions">${button(o.information?'View message':'View proposal',o.information?'record-jump:message':'record-jump:proposal')}</div>`:'';
- const content=WORTS_REQUEST_STATUS.nextAction(m,shortcut)+`<div id="feedback" class="notice" role="status"></div><goa-tabs id="request-tabs" initialtab="${attachments?2:1}" navigation="none"><goa-tab heading="Activity & Messages" data-request-route="request/activity">${activity}</goa-tab><goa-tab heading="Attachments" data-request-route="request/${detail?'proposal':'attachments'}">${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):files}</goa-tab></goa-tabs>`;
- const header=h.breadcrumb(attachments?'Attachments':'Activity & Messages')+`<header class="request-header product-review-header"><div class="header-row"><h1 data-goa-size="heading-l">${esc(o.reference)}</h1></div><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></header>`;
+ const composerTemplate=document.createElement('template');composerTemplate.innerHTML=h.activity();
+ const composer=composerTemplate.content.querySelector('.composer');
+ composer?.querySelector('goa-form-item')?.setAttribute('label','Message to '+m.owner);
+ const thread=`<goa-details class="process-thread" heading="Activity &amp; messages" mt="none" mb="none">
+   <section class="conversation"><div id="activity-events">${activityEvents(data,h.sentMessages)}</div>
+   ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}
+   ${closed?text('This work order is closed and read-only.'):composer?.outerHTML||text('Messaging becomes available when a reviewing team is assigned.')}</section></goa-details>`;
+ const files=`<goa-container type="non-interactive" padding="compact"><goa-details class="request-files" heading="Files &amp; proposal" mt="none" mb="none"${attachments?' open="true"':''}>
+   ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):proposalCard(o)+'<h3>Submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-details></goa-container>`;
+ const replyName=String(m.owner||'the team').split(' · ')[0];
+ const shortcut=!closed && o.information && composer ? button('Reply to '+replyName,'record-jump:message','primary') :
+   o.proposal&&!detail ? button('View proposal','proposal') : '';
+ const summaryTitle=summary.content.querySelector('h2,goa-text[as="h2"]');
+ if(summaryTitle)summaryTitle.textContent='Request details';
+ const fields=summary.content.querySelector('.record-summary-fields');
+ const more=document.createElement('goa-details');more.className='request-budget-dates';more.setAttribute('heading','Budget and delivery details');more.setAttribute('mt','none');more.setAttribute('mb','none');
+ const timing=summary.content.querySelector('.f01-timing-summary');
+ fields.after(more);
+ if(timing){
+   const dates=timing.querySelector('.f01-date-facts');
+   const requiredCount=WORTS_TIMING.requiredRows(o.snapshot).length;
+   fields.append(...[...dates.children].slice(0,requiredCount));
+   timing.querySelector('h3').textContent='Delivery timing';
+   more.append(timing);
+ }
+ const content={action:WORTS_REQUEST_STATUS.nextAction(m,shortcut),thread,summary:summary.innerHTML,files,operations:'<div id="feedback" class="notice" role="status"></div>'};
+ const header=`<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(o.reference)}</span></nav><header class="request-header product-review-header"><h1 data-goa-size="heading-l">${esc(o.reference)}</h1><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></header>`;
  const demoNotice=o.submission?.mode==='demo'?'<goa-callout type="information" heading="Demo submission" mb="m">This request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.</goa-callout>':'';
  return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+fmt(o.submitted),events:o.events}),o.snapshot);
 }
@@ -4599,18 +4629,6 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       }
       return;
     }
-    if (e.detail?.tab && e.composedPath().some(el => el.id === 'request-tabs')) {
-      const tab = +e.detail.tab,
-        heading = tab === 2 ? 'Attachments' : 'Activity & Messages',
-        reference = false ? page.split('/')[1] : REF;
-      page = $('#request-tabs goa-tab[heading="' + heading + '"]')?.getAttribute('data-request-route') || (tab === 2 ? 'request/attachments' : 'request/activity');
-      history.replaceState(null, '', '#/' + Product.route(page));
-      if ($('.breadcrumb')) $('.breadcrumb').outerHTML = breadcrumb(heading, reference);
-      if (Product?.enabled) {}
-      Product.afterRender(db, page);
-    window.WORTS_WORKSPACE.afterRender(page);
-      return;
-    }
     const host = e.composedPath().find(el => el.tagName?.startsWith('GOA-') && el.getAttribute('name'));
     const name = e.detail?.name || host?.getAttribute('name');
     let value = timing.keys.includes(name) ? dateChangeValue(e.detail) : e.detail?.value;
@@ -4904,15 +4922,15 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
   }
   function activityEvents() {
-    return Product.activityEvents(db);
+    return Product.activityEvents(db,sentMessages);
   }
   function activity() {
     const owner = db.order.owner || 'FRC team';
     if (db.order.stage === 'Closed' || !db.order.information && !db.order.proposal && db.order.stage !== 'Fulfilling') return '';
     return '<div class="composer"><goa-form-item id="field-reply" data-field="reply" type="textarea" label="Message to ' + esc(owner) + '"><goa-textarea name="reply" value="' + esc(db.reply) + '" width="100%" maxwidth="100%" rows="4" arialabel="Message to ' + esc(owner) + '"></goa-textarea></goa-form-item><div class="reply-attachments"><goa-form-item id="field-replyFiles" data-field="replyFiles" helptext="5 MB per file. Files are stored in this browser."><goa-file-upload-input id="reply-upload" variant="button" maxfilesize="5MB"></goa-file-upload-input></goa-form-item></div><div id="reply-files">' + filesList(db.replyFiles) + '</div><div id="reply-feedback" role="status"></div><goa-button-group class="actions product-action-group" alignment="end" gap="relaxed">' + compact('Discard draft', 'discard-reply') + btn('Save draft', 'save-reply') + btn('Save to outbox', 'send-reply', 'primary') + '</goa-button-group></div>';
   }
-  function sentMessages() {
-    return db.order.messages.map(m => '<article class="message"><div class="message-head"><div><h3 data-goa-size="heading-xs">' + esc(m.author || db.order.snapshot.name) + ' <span class="optional">You</span></h3><small data-goa-size="body-xs" data-goa-color="secondary">' + esc(fmt(m.time)) + ' · Saved to outbox — not sent</small></div></div>' + textHtml(m.text) + (m.files?.length ? filesList(m.files, true) : '') + '</article>').join('');
+  function sentMessages(messages = db.order.messages) {
+    return messages.map(m => '<article class="message"><div class="message-head"><div><h3 data-goa-size="heading-xs">' + esc(m.author || db.order.snapshot.name) + ' <span class="optional">You</span></h3><small data-goa-size="body-xs" data-goa-color="secondary">' + esc(fmt(m.time)) + ' · Saved to outbox — not sent</small></div></div>' + textHtml(m.text) + (m.files?.length ? filesList(m.files, true) : '') + '</article>').join('');
   }
   function proposal() {
     return Product.proposal(db);
@@ -5038,7 +5056,6 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           if (current && next) current.replaceWith(next);
         }
       }
-      if ($('#sent-messages')) $('#sent-messages').innerHTML = sentMessages();
       if ($('#activity-events')) $('#activity-events').innerHTML = activityEvents();
       $('[name="reply"]')?.setAttribute('value', '');
       $('[name="reply"]')?.setAttribute('error', 'false');
@@ -5161,8 +5178,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     shareResult = null;
     if (success) {
       render(false);
-      const tabs = $('#request-tabs');
-      if (tabs) tabs.setAttribute('initialtab', '2');
+
     }
     restoreModalFocus($('[data-action="share"]'), closingFocus);
   }
@@ -5208,13 +5224,14 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           break;
         case 'record-jump':
           {
-            const target = $(arg === 'proposal' ? '.conversation .product-proposal-card' : '.conversation');
-            if (target) {
-              target.scrollIntoView({
-                block: 'start',
-                behavior: 'instant'
+            const thread=$('.process-thread');
+            if(thread){
+              thread.setAttribute('open','true');
+              requestAnimationFrame(()=>{
+                const reply=thread.querySelector('goa-textarea[name="reply"]');
+                (reply||thread).scrollIntoView({block:'center',behavior:'instant'});
+                if(reply)ui.focusControl(reply);
               });
-              ui.focusHeading(target.querySelector('h2,h3,goa-text[as="h2"],goa-text[as="h3"]') || target);
             }
             break;
           }

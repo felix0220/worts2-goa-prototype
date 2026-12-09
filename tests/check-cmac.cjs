@@ -56,6 +56,7 @@ async function flow(b) {
   await shot(p, 'after-dashboard-1440');
   await open(p, 'CMAC-2026-2102'); await shot(p, 'after-detail-1440');
   check('Current stage leads the page: status panel with next action, eight milestones and eight records', await p.locator('.process-status .process-now-next .cmac-next').count() === 1 && (await p.locator('.process-tile-name').allTextContents()).join() === 'Reported,Costed,Tender,Cleared to start,Work done,Verified,Claimed,Closed' && await p.locator('[data-process-record]').count() === 8);
+  await p.locator('.process-thread').getByText('Activity & messages', {exact:true}).click();
   for (const h of ['Request Summary', 'Messages', 'Activity', 'Documents and evidence', 'Delivery and receipt']) check('Detail preserves ' + h, await p.getByRole('heading', { name: h, exact: true }).count() === 1);
   await receipt(p, 3, 1, true);
   check('Damage creates an open issue and does not close the request', await p.evaluate(() => FurnitureFulfilment.summary(FurnitureFulfilment.record('CMAC-2026-2102'))[0].outstanding === 1 && !FurnitureFulfilment.data(FurnitureFulfilment.record('CMAC-2026-2102')).closure));

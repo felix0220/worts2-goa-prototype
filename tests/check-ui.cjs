@@ -61,5 +61,20 @@ ok('Withdrawing a booking clears the date and alert together',
   (await p.locator('.record-summary [data-confirmed-ref]').textContent()) === 'Not confirmed' &&
   await p.locator('goa-callout[heading="Confirmed delivery overdue"]').count() === 0);
 await otherTab.close();
+await p.evaluate(()=>location.hash='/request/PR-2026-1038/activity');
+const main=p.locator('.process-main'),sidebar=p.locator('.process-reference');
+await main.getByRole('button',{name:'Reply to Jordan Bennett'}).waitFor();
+ok('Milestones are the only section selector',await p.locator('.process-tiles [role="tab"]').count()===8 && await p.locator('#request-tabs,.process-shortcuts').count()===0);
+const left=await main.boundingBox(),right=await sidebar.boundingBox();
+ok('Request references sit beside the desktop action',right.x>=left.x+left.width-1);
+await p.locator('[data-process-open="costed"]').click();
+ok('Inspecting another milestone preserves the true current step',await p.locator('[data-process-record="costed"]').isVisible() && await p.locator('.process-tile.is-current').getAttribute('data-process-open')==='reported');
+await p.locator('[data-process-open="reported"]').click();
+await main.getByRole('button',{name:'Reply to Jordan Bennett'}).click();
+await main.locator('goa-textarea[name="reply"] textarea').waitFor();
+ok('The reply action opens the single existing composer',await p.locator('.composer').count()===1);
+await p.setViewportSize({width:390,height:844});
+const mobileMain=await main.boundingBox(),mobileSide=await sidebar.boundingBox();
+ok('On a phone the response precedes the reference cards',mobileSide.y>=mobileMain.y+mobileMain.height-1);
 ok('No interface runtime errors',errors.length===0);
 }finally{fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,scope:'Disposable browser context; no participant profile'},null,2));await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
