@@ -35,7 +35,8 @@
     }).join('');
     return '<section class="furniture-card"><h2>Prepare proposal</h2><p>Choose ' + request.facts.quantity +
       (requested.length ? ' items, keeping each requested type and quantity. ' : ' items. ') + 'Warehouse recycled furniture is provided at no charge.</p><div class="furniture-estimator">' +
-      rows + '</div><p id="quote-estimate" aria-live="polite"></p>' + errorSlot() + '<div class="furniture-actions">' +
+      rows + '</div>' + messageField('proposal-matching', 'Matching and suitability (optional)', 'Explain how the proposed items meet the request, including any differences the requester should know about.') +
+      '<p id="quote-estimate" aria-live="polite"></p>' + errorSlot() + '<div class="furniture-actions">' +
       button('Prepare proposal', 'prepare') + '</div></section>';
   }
 
@@ -206,7 +207,8 @@
     if (!control || !selectedRequest) return;
     try {
       const request = demo.act(selectedRequest, control.dataset.demoAction, {
-        message: main.querySelector('#frc-question')?.value, quantities: readQuantities()
+        message: main.querySelector('#frc-question')?.value, quantities: readQuantities(),
+        matchingNote: main.querySelector('#proposal-matching')?.value
       });
       refresh();
       document.querySelector('#announcer').textContent = label(request);

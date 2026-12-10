@@ -148,11 +148,14 @@ async function flow(b) {
   check('FRC decision history uses the submitted name', (await staff.locator('goa-callout[heading="Changes requested"]').innerText()).includes('Alex R. · Proposal v1'));
   check('Activity credits the respondent', (await staff.locator('.activity-history').innerText()).includes('Alex R. · External response'));
   await staff.getByRole('heading', { name: 'Prepare proposal', exact: true }).waitFor();
+  await staff.getByLabel('Matching and suitability (optional)').fill('Recycled chairs have fabric upholstery, as requested.');
   await staff.getByLabel('Black mesh task chair quantity').fill('0'); await staff.getByLabel('Upholstered task chair quantity').fill('4'); await staff.getByRole('button', { name: 'Prepare proposal', exact: true }).click();
   check('An existing FRC action invalidates a stale CMAC form revision',await p.evaluate(revision=>{try{FurnitureFulfilment.act('PR-2026-1027','message',{revision,note:'stale form'});return false;}catch(e){return /changed/.test(e.message);}},beforeStaffRevision));
   await p.reload(); check('FRC and CMAC use independent links and sessions with shared work-order updates', await p.locator('html[data-demo-auth="in"]').count() === 1 && await staff.locator('html[data-demo-auth="in"]').count() === 1);
+  check('The CMAC sees the coordinator matching note on the revised proposal', (await p.locator('.cmac-proposal').innerText()).includes('Recycled chairs have fabric upholstery, as requested.'));
   await client.goto(clientURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Old proposal link cannot act on a newer version', true);
   const v2URL = await share(p, 'proposal', 'Morgan Lee', 'morgan.lee@example.test'); await client.goto(v2URL);
+  check('The sharing snapshot excludes the internal matching note', await p.evaluate(() => !JSON.stringify(FurnitureFulfilment.record('PR-2026-1027').handoffs).includes('Recycled chairs have fabric upholstery, as requested.')));
   check('A revised proposal uses its own recipient', await p.locator('.f02-next-actor').innerText() === 'Morgan Lee · Client');
   form = client.locator('form'); await input(form, 'external-person', 'Morgan Lee'); await select(form, 'external-choice', 'accepted'); await client.getByRole('button', { name: 'Submit response' }).click(); await client.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
   await p.reload(); check('Selection confirmation does not automatically deliver, pay or close', await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').stage==='accepted'&&!FurnitureFulfilment.data(FurnitureFulfilment.record('PR-2026-1027')).closure));

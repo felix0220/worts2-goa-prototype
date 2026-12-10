@@ -17,12 +17,13 @@
     '<goa-badge type="' + type + '" content="' + esc(label) + '"></goa-badge>';
   const icon = name => '<goa-icon type="' + name + '" size="medium" aria-hidden="true"></goa-icon>';
 
-  function photo(item) {
+  function photo(item, showLink = false) {
     const href = esc(item.image?.src || ('assets/' + item.photo + '.jpg'));
     const illustration = item.image?.style === 'illustration';
     return '<figure class="furniture-photo"><a href="' + href + '" target="_blank" rel="noopener">' +
       '<img src="' + href + '" width="1600" height="800" loading="lazy" decoding="async" alt="' +
-      esc(item.image?.alt || item.name + ', front view, side view and close-up') + '"></a>' +
+      esc(item.image?.alt || item.name + ', front view, side view and close-up') + '">' +
+      (showLink ? '<span>View larger image<span class="sr-only"> of ' + esc(item.name) + ' (opens in a new tab)</span></span>' : '') + '</a>' +
       '<figcaption>' + (illustration ? 'Catalogue drawing <span>Illustrative sample</span>' : 'Front · Side · Detail <span>Illustrative photos</span>') + '</figcaption></figure>'; 
   }
 
@@ -105,7 +106,7 @@
       '</goa-callout>';
   }
 
-  function quote(rawProposal) {
+  function quote(rawProposal, reviewDetails = false) {
     const proposal = window.WORTS_PRICING?.normalize(rawProposal) || rawProposal;
     const totals = proposal.totals || demo.totals(proposal.lines);
     const recycled = totals.quantity - totals.newQuantity;
@@ -126,12 +127,14 @@
         '<article class="furniture-card furniture-line"><div class="furniture-card-heading"><div><p class="furniture-meta">' +
         esc(item.id) + '</p><h3>' + esc(item.name) + '</h3></div>' +
         badge(item.type, item.type === 'Recycled' ? 'success' : 'information') + '</div>' +
-        '<div class="furniture-line-grid">' + photo(item) + '<div class="furniture-line-info">' +
-        '<p><strong>' + item.quantity + ' ' + (/chair/i.test(item.kind || item.name) ? (item.quantity === 1 ? 'chair' : 'chairs') : (item.quantity === 1 ? 'item' : 'items')) + '</strong> · ' + esc(item.timing) + '</p>' +
+        '<div class="furniture-line-grid">' + photo(item, reviewDetails) + '<div class="furniture-line-info">' +
+        '<p><strong>' + item.quantity + ' ' + (/chair/i.test(item.kind || item.name) ? (item.quantity === 1 ? 'chair' : 'chairs') : (item.quantity === 1 ? 'item' : 'items')) + '</strong>' + (item.timing || !reviewDetails ? (reviewDetails ? ' · Estimated delivery: ' : ' · ') + esc(item.timing) : '') + '</p>' +
+        (reviewDetails && item.type === 'Recycled' ? '<p>No charge</p>' : '') +
         (item.type === 'New' ? '<dl><div><dt>Furniture</dt><dd>' + money(item.furnitureTotal ?? item.unit * item.quantity) + '</dd></div>' +
           '<div><dt>Delivery</dt><dd>' + money(item.deliveryTotal ?? item.delivery * item.quantity) + '</dd></div></dl>' : '') +
         '<p class="furniture-dimensions"><strong>' + item.width + ' × ' + item.depth +
         ' mm</strong> overall width × depth' + (item.seat ? '<br>Seat height ' + esc(item.seat) + ' mm' : '<br>Overall height ' + esc(item.height || 'Awaiting measurement') + (item.height ? ' mm' : '')) + '</p></div></div>' +
+        (reviewDetails && item.condition ? '<p><strong>Condition · ' + esc(item.condition) + '</strong>' + (item.note ? '<br>' + esc(item.note) : '') + '</p>' : '') +
         '<goa-details heading="All dimensions, condition and specifications">' + specs(item) +
         '</goa-details></article>').join('') + '</section>';
   }

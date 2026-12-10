@@ -100,20 +100,42 @@
     const booking = confirmedDelivery(timing);
     return booking ? [booking.date, booking.by, booking.source].join(' · ') : 'Not confirmed';
   }
+  function recordedEstimate(timing) {
+    const estimate = timing?.estimated;
+    return validDate(estimate?.date) ? [estimate.date, estimate.source].filter(Boolean).join(' · ') : '';
+  }
+  function proposalEstimates(proposal) {
+    const estimates = new Map();
+    for (const line of proposal?.lines || proposal?.items || []) {
+      const source = line.type === 'Recycled' ? 'Recycled furniture' : 'New furniture';
+      if (!estimates.has(source)) estimates.set(source, new Set());
+      if (line.timing && !/^(to be confirmed|not confirmed)$/i.test(line.timing)) estimates.get(source).add(line.timing);
+    }
+    return estimates;
+  }
+  function proposalSummary(request, proposal, timing) {
+    const split = separate(request);
+    const groups = [...proposalEstimates(proposal)];
+    const sharedDate = !split ? value(request, 'date') : '';
+    const estimate = recordedEstimate(timing);
+    const rows = groups.map(([source, estimates]) => {
+      const dateKey = source === 'Recycled furniture' ? 'dateRecycled' : 'dateNew';
+      const required = split ? value(request, dateKey) : sharedDate;
+      return `<div><dt>${source}</dt><dd>${split ? `Required on site: ${esc(required || 'Not provided')}<br>` : ''}Estimated delivery: ${esc([...estimates].join(' / ') || 'No estimate recorded')}</dd></div>`;
+    });
+    return `<section class="f01-timing-summary" aria-label="Proposal delivery timing"><h3>Delivery timing</h3><dl class="f01-date-facts">
+      ${split ? '' : `<div><dt>Required on site${groups.length > 1 ? ' · all items' : ''}</dt><dd>${esc(sharedDate || 'Not provided')}</dd></div>`}
+      ${rows.join('')}
+      ${estimate ? `<div><dt>Work order delivery estimate</dt><dd>${esc(estimate)}</dd></div>` : ''}
+      <div><dt>Confirmed delivery · work order</dt><dd>${esc(confirmedLabel(timing))}</dd></div>
+      </dl><p class="f01-timing-note">Estimates can change. A range in weeks is shown as recorded in the proposal.</p></section>`;
+  }
   function deliveryRows(context={}) {
     const timing=context.deliveryTiming||context.fulfilment?.deliveryTiming||{};
-    let estimate='No estimate recorded';
-    const e=timing.estimated;
-    if(e?.date&&validDate(e.date))estimate=e.date+(e.source?' · '+e.source:'');
-    else {
-      const groups=new Map();
-      for(const l of context.proposal?.lines||context.proposal?.items||[]){
-        if(!l.timing||/^(to be confirmed|not confirmed)$/i.test(l.timing))continue;
-        const source=l.type==='Recycled'?'Recycled furniture':'New furniture';
-        if(!groups.has(source))groups.set(source,new Set());groups.get(source).add(l.timing);
-      }
-      if(groups.size)estimate=[...groups].map(([name,values])=>name+': '+[...values].join(' / ')).join('; ');
-    }
+    const estimates = [...proposalEstimates(context.proposal)].filter(([, values]) => values.size);
+    const estimate = recordedEstimate(timing) || (estimates.length
+      ? estimates.map(([name, values]) => name + ': ' + [...values].join(' / ')).join('; ')
+      : 'No estimate recorded');
     return [['Estimated delivery timing',estimate],['Confirmed delivery date',confirmedLabel(timing)]];
   }
   function summary(d,context={},includeRequired=true) {
@@ -121,5 +143,5 @@
     return `<section class="f01-timing-summary" aria-label="Requested and delivery dates"><h3>${includeRequired?'Requested and delivery dates':'Delivery timing'}</h3><dl class="f01-date-facts">${rows.map(([label,val])=>`<div><dt>${esc(label)}</dt><dd${label === 'Confirmed delivery date' && context.reference ? ' data-confirmed-ref="' + esc(context.reference) + '"' : ''}>${esc(val)}</dd></div>`).join('')}</dl><p class="f01-timing-note">Required dates describe your need. Estimates can change. Delivery is confirmed separately by the furniture team.</p></section>`;
   }
   const ready=fetch(new URL('timing-policy.json',scriptURL),{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Timing policy unavailable');return r.json();}).then(configure).catch(()=>{state='error';window.dispatchEvent(new Event('worts:timing-policy'));return null;});
-  window.WORTS_TIMING=Object.freeze({ready,configure,policy:()=>config?copy(config):null,status:()=>state,keys,labels,validDate,supportsSplit,separate,value,setMode,setDate,active,plan,planning,errors,requiredRows,toFacts,confirmedDelivery,confirmedLabel,deliveryRows,summary});
+  window.WORTS_TIMING=Object.freeze({ready,configure,policy:()=>config?copy(config):null,status:()=>state,keys,labels,validDate,supportsSplit,separate,value,setMode,setDate,active,plan,planning,errors,requiredRows,toFacts,confirmedDelivery,confirmedLabel,deliveryRows,summary,proposalSummary});
 })();

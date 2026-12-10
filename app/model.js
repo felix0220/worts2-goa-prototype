@@ -194,6 +194,10 @@
         }
         const version = (request.proposals.at(-1)?.version || 0) + 1;
         request.proposals.push(proposalRecord(version, lines));
+        const matchingNote = String(input.matchingNote ?? '').trim();
+        if (matchingNote) {
+          request.proposalMatchingNotes = { ...request.proposalMatchingNotes, [version]: matchingNote };
+        }
         request.stage = 'ready';
         request.activity.push(event('Joy · Furniture Coordinator', 'Prepared proposal v' + version + ' for Kevin.'));
         break;
