@@ -64,18 +64,20 @@
     const state = record ? window.FurnitureFulfilment.state(record) : null;
     const stage = state?.stage || order.stage || (order.serviceReceipt ? 'Submitted' : 'Submission pending');
     const snapshot = order.snapshot || {}, requester = [snapshot.name || 'Requester','CMAC'].join(' · ');
-    const required = stage !== 'Closed' && (state ? state.attention : order.information?.status === 'required' || !!order.proposal && !order.clientDecision);
+    const queuedReply = !record && stage !== 'Closed' && order.information?.status === 'required' &&
+      !!order.information.queuedReplyId && order.messages?.some(message => message.id === order.information.queuedReplyId);
+    const required = stage !== 'Closed' && !queuedReply && (state ? state.attention : order.information?.status === 'required' || !!order.proposal && !order.clientDecision);
     const actionLabel = !required ? '' : state?.needsProposalLink ? 'Share proposal' : state?.label === 'Confirm receipt' ? 'Confirm receipt' : (record ? record.stage === 'information' : order.information?.status === 'required') ? 'Provide information' : 'Review proposal';
-    const status = state?.label || (stage === 'Closed' ? 'Work order closed' : order.information?.status === 'required' ? 'Waiting for information' : order.proposal && !order.clientDecision ? 'Proposal ready' : stage === 'Submitted' ? 'Awaiting initial review' : stage === 'Fulfilling' ? 'Delivery being arranged' : order.pending || 'In review');
+    const status = state?.label || (queuedReply ? 'Reply saved · Awaiting delivery' : stage === 'Closed' ? 'Work order closed' : order.information?.status === 'required' ? 'Waiting for information' : order.proposal && !order.clientDecision ? 'Proposal ready' : stage === 'Submitted' ? 'Awaiting initial review' : stage === 'Fulfilling' ? 'Delivery being arranged' : order.pending || 'In review');
     // The case handler and whoever owes the next action are different facts.
     const handler = person(record?.assignment?.person) || person(record?.assignedTo) || person(order.owner) || 'Not assigned';
-    const actionBy = stage === 'Closed' ? 'No action required' : state?.owner || (required ? requester : handler);
-    const next = stage === 'Closed' ? 'No action required. The historical record remains available.' : state?.next || order.information?.text || order.next || (stage === 'Submitted' ? 'FRC to review the request.' : 'The handling team needs to record the next action.');
-    const waiting = state?.waiting || (required ? actionBy : handler);
+    const actionBy = stage === 'Closed' ? 'No action required' : queuedReply ? 'Messaging service' : state?.owner || (required ? requester : handler);
+    const next = stage === 'Closed' ? 'No action required. The historical record remains available.' : queuedReply ? 'Your reply is in the local outbox. FRC can review it once it is delivered. No further action is needed from you right now.' : state?.next || order.information?.text || order.next || (stage === 'Submitted' ? 'FRC to review the request.' : 'The handling team needs to record the next action.');
+    const waiting = queuedReply ? actionBy : state?.waiting || (required ? actionBy : handler);
     const eventList = events(order,record), last = eventList.at(-1);
     const updatedAt = last?.at || (valid(order.submitted) ? order.submitted : valid(record?.createdAt) ? record.createdAt : '');
     const updateLabels = {submitted:'Submission record',review:'Initial review',assigned:'Assignment record',proposal:'Proposal record',reply:'Message activity',question:'Information request',shared:'Sharing activity','information-requested':'Information request','review-complete':'Review record',completed:'Closure record',fulfilling:'Fulfilment record',fulfilment:'Fulfilment record'};
-    return {reference:id,stage,status,owner:handler,handler,actionBy,next,waiting,attention:!!required,actionLabel,pending:order.pending || next,updatedAt,updateSummary:last ? updateLabels[last.kind] || 'Work order activity' : '',...timing(order,record,stage,options.now || new Date())};
+    return {reference:id,stage,status,owner:handler,handler,actionBy,next,waiting,attention:!!required,actionLabel,pending:queuedReply ? next : order.pending || next,updatedAt,updateSummary:last ? updateLabels[last.kind] || 'Work order activity' : '',...timing(order,record,stage,options.now || new Date())};
   }
   function forReference(id, options = {}) {
     let data = {};

@@ -488,6 +488,7 @@
 .process-now{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 .process-now-next>.cmac-next{border:0;padding:0}
 .process-now-next goa-button{margin-top:var(--goa-space-s)}
+.process-main .process-overview-head{margin-top:var(--goa-space-l)}
 .process-main .process-panels{margin:var(--goa-space-m) 0 0;border-top:1px solid var(--goa-color-greyscale-200);padding-top:var(--goa-space-m)}
 .process-main .process-panel{padding:0;border:0}
 .resource-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--goa-space-s)}

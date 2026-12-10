@@ -91,6 +91,7 @@ async function flow(b) {
   await form.getByRole('button', { name: 'Confirm resolution' }).click();
   await p.locator('goa-badge[content="Resolved"]').waitFor();
   check('CMAC records resolution but does not invent coordinator closure or payment', await p.evaluate(() => !FurnitureFulfilment.data(FurnitureFulfilment.record('CMAC-2026-2102')).closure && FurnitureFulfilment.state(FurnitureFulfilment.record('CMAC-2026-2102')).label.includes('Closure pending')));
+  check('Accepted recycled items stay at Verified until a closure is recorded', await p.locator('.process-tile.is-current').getAttribute('data-process-open') === 'verified');
   await open(p, 'CMAC-2026-2103');
   check('Mixed request clearly waits for purchasing authorisation and has no payment confirmation', (await p.locator('#main').innerText()).includes('purchasing authorisation') && (await p.locator('#main').innerText()).includes('No payment confirmation recorded'));
   const guard = await p.evaluate(() => { try { FurnitureFulfilment.share('CMAC-2026-2103', { revision: 0, kind: 'delivery', recipient: 'Vendor', email: 'vendor@example.test' }); return false; } catch(e) { return /arrangements/.test(e.message); } });
@@ -206,9 +207,13 @@ async function creation(b) {
   await p.getByRole('link',{name:'Open furniture coordination',exact:true}).click();await p.locator('#furniture-coordination').waitFor();
   await p.evaluate(()=>{FurnitureDemo.act('LOCAL-CHAIR14','claim');FurnitureDemo.act('LOCAL-CHAIR14','ask',{message:'Please confirm desk clearance.'});});await p.reload();
   if (!(await p.locator('[data-resource-panel="messages"]').isVisible())) await p.locator('[data-resource-toggle="messages"]').click();
-  const f=await expand(p,'Message the furniture team');await input(f,'message-note','740 mm clearance confirmed.');await f.getByRole('button',{name:'Send message',exact:true}).click();
+  const f=await expand(p,'Reply to the information request');
+  await f.getByText('Please confirm desk clearance.',{exact:true}).waitFor();
+  await input(f,'message-note','740 mm clearance confirmed.');
+  await f.getByRole('button',{name:'Submit reply',exact:true}).click();
+  await p.getByRole('heading',{name:'Reply submitted · Awaiting FRC review'}).waitFor();
   check('CMAC reply retains the original information-request transition',await p.evaluate(()=>FurnitureDemo.get().requests.find(x=>x.id==='LOCAL-CHAIR14').stage==='response'));
-  await p.reload();await p.getByText('740 mm clearance confirmed.',{exact:true}).waitFor();check('Reply persists after reopening', (await p.locator('#main').innerText()).includes('740 mm clearance confirmed.'));
+  await p.reload();await p.locator('.f02-overview').getByText('Reply submitted · Awaiting FRC review').waitFor();await p.locator('[data-resource-toggle="messages"]').click();await p.locator('#cmac-messages').getByText('740 mm clearance confirmed.',{exact:true}).waitFor();check('Reply persists after reopening', (await p.locator('#main').innerText()).includes('740 mm clearance confirmed.'));
   await c.close();
 }
 async function checklistFollowing(browser, type) {

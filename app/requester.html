@@ -2141,7 +2141,7 @@ html[data-theme="dark"] .recharts-cartesian-axis-line,html[data-theme="dark"] .r
 <div id="workspace-modal-root"></div><div id="demo-account-modal-root"></div><div id="modal-root"></div><div id="announcer" class="sr-only" aria-live="polite"></div>
 <div id="product-confirmation-root"></div>
 <script src="product-goa.js"></script>
-<script src="inventory-data.js"></script><script src="timing.js"></script><script src="request-intake.js"></script><link rel="stylesheet" href="request-intake.css"><script src="model.js"></script><script src="fulfilment.js"></script><script src="proposal-pricing.js"></script><script src="request-status.js"></script><script src="work-order-process.js"></script><script src="views.js"></script><script src="frc-workspace.js"></script>
+<script src="inventory-data.js"></script><script src="timing.js"></script><script src="request-intake.js"></script><link rel="stylesheet" href="request-intake.css"><script src="model.js"></script><script src="fulfilment.js"></script><script src="proposal-pricing.js"></script><script src="request-status.js"></script><script src="work-order-process.js"></script><script src="views.js"></script><script src="cmac.js"></script><script src="frc-workspace.js"></script>
 <script>
 window.WORTS_CONTENT = Object.freeze({
   version: '0.3-approved',
@@ -2965,6 +2965,13 @@ function workspace(data,page,h){
  const composerTemplate=document.createElement('template');composerTemplate.innerHTML=h.activity();
  const composer=composerTemplate.content.querySelector('.composer');
  composer?.querySelector('goa-form-item')?.setAttribute('label','Message to '+m.owner);
+ if(composer && o.information?.status==='required' && m.actionLabel==='Provide information'){
+   const question=document.createElement('p');
+   question.className='clarification-question';
+   question.textContent=o.information.text;
+   composer.prepend(question);
+   composer.querySelector('[data-field="replyFiles"]')?.setAttribute('label','Attach a supporting file');
+ }
  const thread=`<div class="process-thread">
    <section class="conversation"><div id="activity-events">${activityEvents(data,h.sentMessages)}</div>
    ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}
@@ -2972,7 +2979,7 @@ function workspace(data,page,h){
  const files=`<goa-container class="request-files" type="non-interactive" padding="compact">
    ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):proposalCard(o)+'<h3>Submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
  const replyName=String(m.owner||'the team').split(' · ')[0];
- const shortcut=!closed && o.information && composer ? button('Reply to '+replyName,'record-jump:message','primary') :
+ const shortcut=!closed && m.actionLabel==='Provide information' && composer ? button('Reply to '+replyName,'record-jump:message','primary') :
    o.proposal&&!detail ? button('View proposal','proposal') : '';
  const summaryTitle=summary.content.querySelector('h2,goa-text[as="h2"]');
  if(summaryTitle)summaryTitle.textContent='Request details';
@@ -5034,8 +5041,12 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     try {
       commit(n => {
         const time = new Date().toISOString();
+        const id = crypto.randomUUID();
+        if (n.order.information?.status === 'required' && !n.order.messages.some(message => message.id && message.id === n.order.information.queuedReplyId)) {
+          n.order.information.queuedReplyId = id;
+        }
         n.order.messages.push({
-          id: crypto.randomUUID(),
+          id,
           author: n.order.snapshot.name,
           time,
           text,
@@ -5062,17 +5073,19 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           activity,
           proposal
         });
-        for (const selector of ['.request-header', '.f02-detail', '.record-pending']) {
+        for (const selector of ['.request-header', '.process-now', '.f02-detail', '.record-pending']) {
           const current = $('#main ' + selector),
             next = projection.content.querySelector(selector);
           if (current && next) current.replaceWith(next);
+          else if (current && !next) current.remove();
         }
       }
       if ($('#activity-events')) $('#activity-events').innerHTML = activityEvents();
       $('[name="reply"]')?.setAttribute('value', '');
       $('[name="reply"]')?.setAttribute('error', 'false');
       if ($('#reply-files')) $('#reply-files').innerHTML = filesList([]);
-      const result = 'Saved to outbox. Not sent: messaging service is not connected.';
+      const result = db.order.information?.queuedReplyId ? 'Your reply is saved in this browser. FRC can review it once delivered. The messaging service is offline.' : 'Saved to outbox. Not sent: messaging service is not connected.';
+      $('.composer .clarification-question')?.remove();
       const target = $('#reply-feedback') || $('#feedback');
       if (target) target.innerHTML = callout(result, 'success', 'Saved to outbox — not sent');
       $('#announcer').textContent = result;
@@ -5683,5 +5696,5 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
 })();
 
 </script>
-<script src="cmac.js"></script><script src="requester-bridge.js"></script>
+<script src="requester-bridge.js"></script>
 </body></html>

@@ -90,7 +90,7 @@
     else s.closed.reason = 'No closure record has been supplied. Receipt, claim and payment must not be treated as an automatic close.';
     let current = 1;
     if (s.closed.state === 'recorded') current = 8;
-    else if (receipts.length && !outstanding && !openIssues.length) current = pureRecycle ? 8 : 7;
+    else if (receipts.length && !outstanding && !openIssues.length) current = pureRecycle ? 6 : 7;
     else if (deliveries.length || openIssues.length) current = 6;
     else if (claim) current = 7;
     else if (s.clearance.state === 'blocked') current = 4;
@@ -98,7 +98,7 @@
     else if (f.readiness || clearance) current = 4;
     else if (tender) current = 3;
     else if (price || ['reviewing', 'assigned', 'response', 'changes'].includes(r?.stage) || order.stage === 'Reviewing') current = 2;
-    if (order.information?.status === 'required' || r?.stage === 'information') current = 1;
+    if (s.closed.state !== 'recorded' && (r ? r.stage === 'information' : order.information?.status === 'required')) current = 1;
     for (const stage of stages) {
       stage.enteredAt = explicit[stage.id]?.enteredAt || f.milestoneEnteredAt?.[stage.id] || '';
       const kinds = {reported:'information',costed:'proposal',work:'delivery'};
@@ -124,7 +124,7 @@
       return `<li>${label}</li>`;
     }).join('')}</ul>` : '';
     const handoffs = stage.handoffs.length ? `<h4>External requests and returns</h4><ol class="process-history">${stage.handoffs.map(h => `<li><strong>${esc(h.kind)} · Proposal ${esc(h.version)}</strong><p>Recipient: ${esc(h.recipient)} · Prepared ${when(h.at)}</p><p>Purpose: ${esc(h.note || 'No additional instruction recorded')}</p><p>${h.response ? 'Response: ' + esc(h.response.choice || 'Update received') + ' · ' + esc(h.response.person) + ' · ' + when(h.response.at) + '<br>' + esc(h.response.note) : h.revoked ? 'Link revoked' : Date.parse(h.expires) <= Date.now() ? 'Link expired' : 'Awaiting response through the external form'}</p><p>Returns to ${stage.label} for this work order. A prepared link does not prove an email was sent.</p></li>`).join('')}</ol>` : '';
-    return `<section class="process-chapter" aria-labelledby="process-chapter-${stage.id}" data-milestone="${stage.id}"><div class="process-chapter-head"><div><div class="process-eyebrow">${esc(stage.chapter)} · ${index} of 8</div><goa-text as="h3" size="heading-s" mt="none" mb="none" id="process-chapter-${stage.id}">${stage.label}</goa-text></div>${stateBadge(stage.state)}</div><goa-text as="p" size="body-m" mt="none" mb="none" class="process-outcome">${esc(stage.reason)}</goa-text>${historicalGap}${price}<dl class="process-facts">${pairs.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(text(value))}</dd></div>`).join('')}</dl>${(index !== context.current || stage.next !== requestNext) ? `<div class="process-next"><h4>Milestone follow-up</h4><p>${esc(stage.next)}</p></div>` : ''}${costHistory}${reportHistory}${sourceFiles}${handoffs}<p class="process-context-note">${index === 7 ? 'A claim record, an invoice and payment confirmation are different outcomes. CMAC does not submit claims or make payments here.' : index === 4 || index === 3 ? 'CMAC views these decisions. Purchasing and clearance authority are not granted by this page.' : ''}</p></section>`;
+    return `<section class="process-chapter" aria-labelledby="process-chapter-${stage.id}" data-milestone="${stage.id}"><div class="process-chapter-head"><div><div class="process-eyebrow">${esc(stage.chapter)} · ${index} of 8</div><goa-text as="h3" size="heading-s" mt="none" mb="none" id="process-chapter-${stage.id}">${stage.label}</goa-text></div>${stateBadge(stage.state)}</div><goa-text as="p" size="body-m" mt="none" mb="none" class="process-outcome">${esc(stage.reason)}</goa-text>${historicalGap}${price}<dl class="process-facts">${pairs.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(text(value))}</dd></div>`).join('')}</dl>${(index !== context.current || (stage.id !== 'reported' && stage.next !== requestNext)) ? `<div class="process-next"><h4>Milestone follow-up</h4><p>${esc(stage.next)}</p></div>` : ''}${costHistory}${reportHistory}${sourceFiles}${handoffs}<p class="process-context-note">${index === 7 ? 'A claim record, an invoice and payment confirmation are different outcomes. CMAC does not submit claims or make payments here.' : index === 4 || index === 3 ? 'CMAC views these decisions. Purchasing and clearance authority are not granted by this page.' : ''}</p></section>`;
   }
   // Selection changes the inspected evidence; the stored current step stays fixed.
   function render(reference, aggregate, content, options) {
@@ -142,9 +142,11 @@
     };
     return `<section class="work-order-process" data-process-reference="${esc(reference)}" data-process-current="${step}" aria-label="Work order progress">
       <div class="process-print-milestone">Current milestone · ${step} of ${context.stages.length} · ${esc(context.stages[step-1].label)}</div>
+      <div class="process-main">
+      ${currentStatus}
       <div class="process-overview-head"><h2>Milestones</h2><span class="process-count">Step ${step} of ${context.stages.length}</span></div>
       <ol class="process-tiles" role="tablist" aria-label="Work order milestones">${context.stages.map(tab).join('')}</ol>
-      <div class="process-main">${currentStatus}<div class="process-panels">${context.stages.map(panel).join('')}</div></div>
+      <div class="process-panels">${context.stages.map(panel).join('')}</div></div>
       ${resources(reference,content)}${content.operations || ''}
     </section>`;
   }

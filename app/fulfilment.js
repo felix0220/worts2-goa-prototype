@@ -60,7 +60,7 @@
     if (waitingReceipt) return { stage: 'Fulfilling', label: 'Confirm receipt', owner: 'Kevin · CMAC', waiting: 'Receiving-site confirmation', next: 'Check each reported delivery. Confirm accepted quantities or report damage and missing items.', attention: true };
     if (issues.length) return { stage: 'Fulfilling', label: 'Delivery issue open', owner: 'Joy · Furniture Coordinator', waiting: 'Coordinator follow-up', next: 'Review the issue and any replacement delivery. Confirm resolution after the missing or damaged items are addressed.', attention: false };
     if (outstanding) return { stage: 'Fulfilling', label: f.readiness?.confirmed ? 'Delivery being arranged' : 'Arrangements pending', owner: 'Joy · Furniture Coordinator', waiting: f.readiness?.confirmed ? 'Warehouse / supplier delivery update' : paid(r) ? 'Availability and purchasing authorisation' : 'Warehouse availability and delivery arrangements', next: 'Review the recorded arrangement and next delivery window. An estimated window is not a delivery confirmation.', attention: false };
-    return { stage: 'Fulfilling', label: 'Receipt confirmed · Closure pending', owner: 'Joy · Furniture Coordinator', waiting: paid(r) && f.payment?.status !== 'confirmed' ? 'External settlement confirmation' : 'Coordinator closure record', next: 'All requested items are accepted. The furniture team must check applicable verification and settlement before recording closure.', attention: false };
+    return { stage: 'Fulfilling', label: 'Receipt confirmed · Closure pending', owner: 'Joy · Furniture Coordinator', waiting: paid(r) && f.payment?.status !== 'confirmed' ? 'External settlement confirmation' : 'Coordinator closure record', next: 'All items have been accepted. No further action is needed from you. The furniture team checks the applicable records before closure.', attention: false };
   }
   function proof(input, files = []) {
     const source = clean(input.source), person = clean(input.person, 150);
@@ -122,7 +122,7 @@
         need(h && !h.response && !h.revoked, 'This link is no longer open.');
         h.revoked = now();
       } else if (command === 'message') {
-        need(clean(input.note), 'Enter a message.');
+        need(clean(input.note) || (current.stage === 'information' && files.length), 'Enter a reply or attach the requested file.');
         current.thread.push({ actor: 'Kevin · CMAC', text: clean(input.note), at: now(), kind: 'reply', files });
         if (current.stage === 'information') current.stage = 'response';
       } else throw new Error('This action is unavailable.');
