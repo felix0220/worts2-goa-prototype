@@ -136,6 +136,70 @@
         '</goa-details></article>').join('') + '</section>';
   }
 
+  function proposalDetails(rawProposal, facts, deliveryTiming) {
+    const proposal = window.WORTS_PRICING.normalize(rawProposal);
+    const timing = window.WORTS_TIMING;
+    const requested = facts.items?.length ? facts.items : [{ quantity: facts.quantity, name: facts.item }];
+    const requestedItems = requested.filter(item => item.name).map(item =>
+      [item.quantity, item.name].filter(Boolean).join(' × ')).join(', ');
+    const rows = (entries, classes = 'furniture-specs') => `<dl class="${classes}">${entries.map(([label, value]) =>
+      `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
+    const estimate = deliveryTiming?.estimated;
+    const booking = timing.confirmedDelivery(deliveryTiming);
+    const { totals } = proposal;
+
+    return `<div class="f03-proposal furniture-stack">
+      <p><strong>Requested furniture</strong> · ${esc(requestedItems || 'Not recorded')}</p>
+      <section class="furniture-quote-total" aria-label="Proposal costs">
+        <div><span class="furniture-meta">${totals.newQuantity ? 'Estimated total · CAD' : 'Recycled warehouse furniture'}</span>
+        <strong>${totals.newQuantity ? money(proposal.total) : 'No charge'}</strong></div>
+        ${totals.newQuantity ? rows([['New furniture', money(totals.furniture)], ['New-item delivery', money(totals.delivery)],
+          ...(totals.quantity > totals.newQuantity ? [['Recycled furniture', 'No charge']] : [])]) : ''}
+      </section>
+      ${totals.newQuantity ? `<p class="furniture-meta">Tax treatment: ${esc(proposal.taxBasis)}. ${esc(proposal.costSource)}</p>` : ''}
+      ${proposal.lines.map(item => {
+        const recycled = item.type === 'Recycled';
+        const required = timing.value(facts, timing.separate(facts) ? (recycled ? 'dateRecycled' : 'dateNew') : 'date');
+        const expected = item.timing?.trim();
+        const hasEstimate = expected && !/^(to be confirmed|not confirmed|not recorded)$/i.test(expected);
+        const dimensions = item.width && item.depth ? item.width + ' × ' + item.depth + ' mm' : '';
+        const specRows = [
+          ['Overall width', item.width && item.width + ' mm'], ['Overall depth', item.depth && item.depth + ' mm'],
+          ['Overall height', item.height && item.height + ' mm'], ['Seat height', item.seat && item.seat + ' mm'],
+          ['Materials', item.upholstery], ['Adjustments', item.adjustment], ['Condition', item.condition]
+        ].filter(([, value]) => value);
+        return `<article class="furniture-card furniture-line">
+          <div class="furniture-card-heading"><div>${!item.id.startsWith('proposal-line-') ? `<p class="furniture-meta">${esc(item.id)}</p>` : ''}
+          <h3>${esc(item.quantity)} × ${esc(item.name)}</h3></div>
+          ${badge(item.type, recycled ? 'success' : 'information')}</div>
+          <div class="furniture-line-grid">
+            ${item.image?.src || item.photo ? photo(item) : '<p class="f03-image-unavailable">No image supplied</p>'}
+            <div class="furniture-line-info">
+              ${dimensions ? `<p><strong>${esc(dimensions)}</strong> overall width × depth</p>` : ''}
+              ${item.seat ? `<p>Seat height: ${esc(item.seat)} mm</p>` : ''}
+              ${item.upholstery ? `<p>${esc(item.upholstery)}</p>` : ''}
+              ${item.condition ? `<p>Condition: ${esc(item.condition)}</p>` : ''}
+              <p class="furniture-copy"><strong>Match to request</strong><br>${esc(item.matchNote?.trim() || 'No matching or suitability note was supplied.')}</p>
+              ${rows(recycled ? [['Furniture cost', 'No charge']] :
+                [['Furniture estimate', money(item.furnitureTotal)], ['Delivery estimate', money(item.deliveryTotal)]])}
+            </div>
+          </div>
+          ${specRows.length || item.note ? `<goa-details heading="All dimensions, condition and specifications">
+            ${specRows.length ? rows(specRows) : ''}${item.note ? `<p class="furniture-copy">${esc(item.note)}</p>` : ''}
+          </goa-details>` : '<p class="furniture-meta">No specifications supplied.</p>'}
+          <div class="f03-item-timing">${rows([['Required on site', timing.validDate(required) ? required : 'Not provided'],
+            ['Estimated delivery', hasEstimate ? expected : 'No estimate recorded'],
+            ['Confirmed delivery for this item', 'Not recorded separately']])}</div>
+        </article>`;
+      }).join('')}
+      <section class="f03-work-order-timing" aria-label="Work order delivery timing">
+        <h3>Work order delivery timing</h3>
+        ${rows([['Estimated date', timing.validDate(estimate?.date) ? [estimate.date, estimate.source].filter(Boolean).join(' · ') : 'No date recorded'],
+          ['Confirmed date', booking ? timing.confirmedLabel(deliveryTiming) : 'Not confirmed']])}
+      </section>
+    </div>`;
+  }
+
   function requestPanel(request, options) {
     const proposal = request.proposals.at(-1);
     return `<section id="furniture-coordination" class="furniture-bridge furniture-stack" data-ref="${esc(request.id)}">
@@ -170,6 +234,6 @@
 
   window.FurnitureView = {
     esc, money, timestamp, button, badge, icon, photo, specs, catalogueCard, facts, preferredItem, requestedItems, status,
-    thread, feedback, quote, requestPanel, messageField, errorSlot, showError
+    thread, feedback, quote, proposalDetails, requestPanel, messageField, errorSlot, showError
   };
 })();

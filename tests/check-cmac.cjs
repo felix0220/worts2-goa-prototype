@@ -148,11 +148,19 @@ async function flow(b) {
   check('FRC decision history uses the submitted name', (await staff.locator('goa-callout[heading="Changes requested"]').innerText()).includes('Alex R. · Proposal v1'));
   check('Activity credits the respondent', (await staff.locator('.activity-history').innerText()).includes('Alex R. · External response'));
   await staff.getByRole('heading', { name: 'Prepare proposal', exact: true }).waitFor();
-  await staff.getByLabel('Black mesh task chair quantity').fill('0'); await staff.getByLabel('Upholstered task chair quantity').fill('4'); await staff.getByRole('button', { name: 'Prepare proposal', exact: true }).click();
+  await staff.getByLabel('Black mesh task chair quantity').fill('0');
+  await staff.getByLabel('Upholstered task chair quantity').fill('4');
+  const matchNote = 'Fabric option differs from the original mesh preference.';
+  await staff.locator('[data-match-note="ST-CHR-123"] textarea').fill(matchNote);
+  await staff.getByRole('button', { name: 'Prepare proposal', exact: true }).click();
   check('An existing FRC action invalidates a stale CMAC form revision',await p.evaluate(revision=>{try{FurnitureFulfilment.act('PR-2026-1027','message',{revision,note:'stale form'});return false;}catch(e){return /changed/.test(e.message);}},beforeStaffRevision));
   await p.reload(); check('FRC and CMAC use independent links and sessions with shared work-order updates', await p.locator('html[data-demo-auth="in"]').count() === 1 && await staff.locator('html[data-demo-auth="in"]').count() === 1);
+  await p.locator('.f03-proposal').getByText(matchNote, { exact: false }).waitFor();
+  check('A revised proposal shows the coordinator’s matching note on the proposed item',
+    (await p.locator('.f03-proposal article').filter({ hasText: matchNote }).innerText()).includes('Upholstered task chair'));
   await client.goto(clientURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Old proposal link cannot act on a newer version', true);
   const v2URL = await share(p, 'proposal', 'Morgan Lee', 'morgan.lee@example.test'); await client.goto(v2URL);
+  check('The existing recipient view keeps its original proposal content', await client.getByText(matchNote, { exact: false }).count() === 0);
   check('A revised proposal uses its own recipient', await p.locator('.f02-next-actor').innerText() === 'Morgan Lee · Client');
   form = client.locator('form'); await input(form, 'external-person', 'Morgan Lee'); await select(form, 'external-choice', 'accepted'); await client.getByRole('button', { name: 'Submit response' }).click(); await client.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
   await p.reload(); check('Selection confirmation does not automatically deliver, pay or close', await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').stage==='accepted'&&!FurnitureFulfilment.data(FurnitureFulfilment.record('PR-2026-1027')).closure));
