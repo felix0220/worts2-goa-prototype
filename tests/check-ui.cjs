@@ -24,7 +24,7 @@ await p.evaluate(()=>location.hash='/request/PR-2026-1027/receipt');await p.wait
 });
 await p.locator('#furniture-coordination').waitFor();
 await p.getByRole('button',{name:'Request details',exact:true}).click();
-const dates=await p.locator('.f01-timing-summary').innerText();
+const dates=await p.getByRole('region', { name: 'Requested and delivery dates' }).innerText();
 ok('Coordinated detail displays saved native estimate and attributed confirmation',dates.includes('2026-10-10 · Sample estimate')&&dates.includes('2026-10-20 · Sample coordinator · Sample booking'));
 const otherTab = await c.newPage();
 await otherTab.goto(new URL('timing-policy.json', origin).href);
