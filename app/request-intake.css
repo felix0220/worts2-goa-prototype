@@ -1,0 +1,22 @@
+/* The radio, description and estimate share one text edge inside every card. */
+.intake-options {width:100%;min-width:0}
+.intake-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:var(--goa-space-s)}
+.intake-card {--text-indent:calc(1.5rem + var(--goa-space-s));display:flex;flex-direction:column;min-width:0;padding:var(--goa-space-m);border:1px solid var(--goa-color-greyscale-300);border-radius:var(--goa-border-radius-m);cursor:pointer}
+.intake-card:hover {background:var(--goa-color-greyscale-100)}
+.intake-card[data-selected] {border-color:var(--goa-color-interactive-default);box-shadow:inset 0 0 0 1px var(--goa-color-interactive-default)}
+.intake-card:focus-within {outline:2px solid var(--goa-color-interactive-default);outline-offset:2px}
+.intake-description,.intake-time {margin:var(--goa-space-2xs) 0 0 var(--text-indent);color:var(--goa-color-text-secondary);font:var(--goa-typography-body-s)}
+.intake-time {align-self:flex-start;margin-top:auto;padding-top:var(--goa-space-xs)}
+.intake-time[hidden] {display:none}
+.intake-filter {margin-bottom:var(--goa-space-m);max-width:28rem}
+.intake-filter label,.intake-filter goa-dropdown {display:block;margin-bottom:var(--goa-space-xs);max-width:100%}
+.intake-chips,#intake-recommendation:not(:empty) {display:flex;flex-wrap:wrap;align-items:center;gap:var(--goa-space-xs)}
+#intake-recommendation:not(:empty),#intake-prep:not(:empty) {margin-top:var(--goa-space-m);border-top:1px solid var(--goa-color-greyscale-200);padding-top:var(--goa-space-m)}
+#intake-prep p {max-width:68ch;margin:4px 0 12px}
+#intake-prep h3,#intake-prep h4 {margin:0}
+
+.file-purpose-field {display:block;max-width:24rem;margin-top:var(--goa-space-s)}
+.file-purpose-summary {display:flex;flex-wrap:wrap;gap:var(--goa-space-xs);margin:var(--goa-space-xs) 0 0;font:var(--goa-typography-body-s)}
+.file-purpose-summary dt {color:var(--goa-color-text-secondary)}
+.file-purpose-summary dd {margin:0;font-weight:600}
+.h-file-evidence {display:block;overflow-wrap:anywhere;margin-top:var(--goa-space-2xs);font:var(--goa-typography-body-s)}
