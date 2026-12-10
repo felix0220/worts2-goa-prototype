@@ -59,6 +59,9 @@ ok('Coordination status and next action override stale native proposal instructi
 ok('Last update uses chronological timestamps including UTC offsets',s.updatedAt==='2026-12-03T14:00:00-07:00');
 ok('Unknown case assignment remains Not assigned',read({owner:''},r).handler==='Not assigned');
 ok('The requester owns a required reply while the coordinator remains the handler',read({information:{status:'required',text:'Provide layout'}}).actionBy==='Kevin · CMAC');
+const queued={information:{status:'required',text:'Provide layout',queuedReplyId:'reply-1'},messages:[{id:'reply-1'}]};
+ok('A matching outbox reply awaits delivery without claiming FRC receipt',read(queued).status==='Reply saved · Awaiting delivery' && !read(queued).attention);
+ok('A missing or unrelated outbox reply leaves the clarification open',read({...queued,messages:[{id:'older'}]}).attention);
 const frozen=JSON.stringify({base,r});S.read(base,{record:r,now});ok('Projection never mutates the saved native or coordination object',JSON.stringify({base,r})===frozen);
 const late=S.read({...base,deliveryTiming:{confirmed:{...confirm.confirmed,date:'2026-12-03'}}},{record:null,now:new Date('2026-12-04T01:00:00Z')});ok('Overdue uses the configured Alberta day, not UTC midnight',late.overdueDays===0);
 fs.writeFileSync(path.join(out,'status-policy.json'),JSON.stringify({checks,scope:'Synthetic policy fixtures, not GOA thresholds'},null,2));})();

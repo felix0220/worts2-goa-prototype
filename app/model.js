@@ -15,7 +15,7 @@
     received: { label: 'Received', owner: 'FRC queue', next: 'FRC to review the request.' },
     reviewing: { label: 'In review', owner: 'Jordan Bennett · FRC', next: 'Check request details and assign a coordinator.' },
     information: { label: 'Waiting for information', owner: 'Kevin · CMAC', next: 'Kevin to respond in the work order.' },
-    response: { label: 'Response received', owner: 'Jordan Bennett · FRC', next: 'FRC to review Kevin’s response.' },
+    response: { label: 'Reply submitted · Awaiting FRC review', owner: 'Jordan Bennett · FRC', next: 'FRC will review your reply. No further action is needed from you right now.' },
     assigned: { label: 'Preparing proposal', owner: 'Joy · Furniture Coordinator', next: 'Prepare furniture options for review.' },
     ready: { label: 'Proposal ready', owner: 'Kevin · CMAC', next: 'Kevin to review and share the proposal.' },
     shared: { label: 'Awaiting client decision', owner: 'Client', next: 'Review the furniture proposal and confirm the selection or request changes.' },
@@ -32,6 +32,10 @@
 
   function stageFor(request) {
     const stage = stages[request.stage] || stages.received;
+    if (request.stage === 'information') {
+      const question = request.thread?.findLast(entry => entry.kind === 'question');
+      if (question?.text) return { ...stage, next: question.text };
+    }
     if (request.stage !== 'shared') return stage;
     const version = request.proposals?.at(-1)?.version;
     if (version == null) return stage;

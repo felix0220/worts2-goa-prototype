@@ -2141,7 +2141,7 @@ html[data-theme="dark"] .recharts-cartesian-axis-line,html[data-theme="dark"] .r
 <div id="workspace-modal-root"></div><div id="demo-account-modal-root"></div><div id="modal-root"></div><div id="announcer" class="sr-only" aria-live="polite"></div>
 <div id="product-confirmation-root"></div>
 <script src="product-goa.js"></script>
-<script src="inventory-data.js"></script><script src="timing.js"></script><script src="model.js"></script><script src="fulfilment.js"></script><script src="proposal-pricing.js"></script><script src="request-status.js"></script><script src="work-order-process.js"></script><script src="views.js"></script><script src="frc-workspace.js"></script>
+<script src="inventory-data.js"></script><script src="timing.js"></script><script src="request-intake.js"></script><link rel="stylesheet" href="request-intake.css"><script src="model.js"></script><script src="fulfilment.js"></script><script src="proposal-pricing.js"></script><script src="request-status.js"></script><script src="work-order-process.js"></script><script src="views.js"></script><script src="cmac.js"></script><script src="frc-workspace.js"></script>
 <script>
 window.WORTS_CONTENT = Object.freeze({
   version: '0.3-approved',
@@ -2431,7 +2431,8 @@ function decorate(html,record){
  for(const summary of template.content.querySelectorAll('.record-summary')){
   summary.classList.add('product-unified-summary');
   const fields=summary.querySelector('.record-summary-fields');
-  if(fields)fields.insertAdjacentHTML('afterend','<section class="product-summary-budget"><goa-text as="h3" size="heading-xs" mt="none" mb="none">Funding and budget</goa-text><dl class="product-summary-budget-fields">'+entries(record).map(([label,value])=>'<div data-budget-fact><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl></section>');
+  const budgetDetails=summary.querySelector('.request-budget-dates');
+  if(fields)(budgetDetails||fields).insertAdjacentHTML(budgetDetails?'afterbegin':'afterend','<section class="product-summary-budget"><goa-text as="h3" size="heading-xs" mt="none" mb="none">Funding and budget</goa-text><dl class="product-summary-budget-fields">'+entries(record).map(([label,value])=>'<div data-budget-fact><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl></section>');
  }
  for(const panel of template.content.querySelectorAll('[data-stage-panel="Submitted"]')){
   for(const term of panel.querySelectorAll('dt'))if(term.textContent==='Funding'){term.nextElementSibling?.remove();term.remove();}
@@ -2805,8 +2806,6 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
     for (const control of root.querySelectorAll('.work-column goa-input,.work-column goa-dropdown,.request-filters goa-input,.request-filters goa-dropdown')) {
       if (control.getAttribute('size') !== 'normal') control.setAttribute('size', 'normal');
     }
-    const tabs = root.querySelector('#request-tabs'), variant = small() ? 'default' : 'segmented';
-    if (tabs && tabs.getAttribute('variant') !== variant) tabs.setAttribute('variant', variant);
     const table = root.querySelector('.requests-table-region goa-table'), striped = matchMedia('(max-width:900px)').matches ? 'false' : 'true';
     if (table && table.getAttribute('striped') !== striped) table.setAttribute('striped', striped);
     requestView(root);
@@ -2938,18 +2937,68 @@ const total=p=>window.WORTS_PRICING?WORTS_PRICING.total(p)/100:p.items.reduce((s
 const priceLabel=p=>p.items?.length&&p.items.every(item=>item.type==='Recycled')?'No charge':money(total(p));
 function proposalCard(o){const p=projectedProposal(o);if(!p)return '';return `<goa-container type="info" accent="thin" padding="compact" class="product-proposal-card"><div class="product-proposal-layout"><goa-icon class="product-proposal-icon" type="document-text" size="large" ariahidden="true"></goa-icon><div class="product-proposal-copy">${text(typeof p.version==='number'?'Version '+p.version:p.version,'p','body-xs')}<h3 data-goa-size="heading-xs">${esc(p.title)}</h3>${text('Prepared by '+p.preparedBy,'p','body-xs')}</div><div class="product-proposal-action"><strong class="product-proposal-total">${priceLabel(p)}</strong>${button('View proposal','proposal')}</div></div></goa-container>`;}
 function proposal(data){const o=data.order,p=projectedProposal(o);if(!p)return text('No proposal is recorded for this work order.');return `<div class="proposal-layout"><section class="proposal-main"><h2 data-goa-size="heading-s">Furniture proposal</h2>${text(p.title+' · '+p.version+' · Prepared by '+p.preparedBy)}<div class="table-wrap" tabindex="0" aria-label="Proposal cost breakdown"><table><thead><tr><th>Item</th><th>Quantity</th><th>Furniture</th><th>Delivery</th><th>Expected timing</th></tr></thead><tbody>${p.items.map(item=>`<tr><td>${esc(item.description)}</td><td>${item.quantity}</td><td>${money(item.furniture)}</td><td>${money(item.delivery)}</td><td>${esc(item.timing)}</td></tr>`).join('')}</tbody></table></div>${text('Availability and delivery timing must be confirmed separately.','p','body-xs')}</section><aside class="proposal-side">${text('Proposed total','p','body-xs')}<strong class="total">${priceLabel(p)}</strong><dl><dt>Client decision</dt><dd>${esc(o.clientDecision?.status||'Pending')}</dd><dt>Confirmed delivery</dt><dd data-confirmed-ref="${esc(o.reference)}">${esc(WORTS_TIMING.confirmedLabel(WORTS_REQUEST_STATUS.forReference(o.reference).deliveryTiming))}</dd></dl>${o.stage==='Closed'?'':button('Share with client','share','primary')}</aside></div>`;}
-function activityEvents(data){return [...data.order.events].reverse().map(e=>`<article class="event">${text(fmt(e.time)+' · '+e.author,'p','body-xs')}<h3 data-goa-size="body-s">${esc(e.text)}</h3></article>`).join('');}
+function activityEvents(data,renderSent){
+ const o=data.order,inbound=o.inbound||[],outbound=o.messages||[];
+ const same=(a,b)=>a.time===b.time && a.author===b.author;
+ const notes=new Map(inbound.map(message=>[message,new Set()]));
+ const entries=[];
+ for(const event of o.events){
+   const related=event.kind==='information-requested' && inbound.filter(message=>same(event,message));
+   if(related && related.length===1){
+     if(event.text && event.text!==related[0].text)notes.get(related[0]).add(event.text);
+     continue;
+   }
+   if(event.kind==='reply' && outbound.some(message=>same(event,message) && (event.text==='Reply saved. Not sent.' || event.text===message.text)))continue;
+   entries.push({time:event.time,html:`<article class="event">${text(fmt(event.time)+' · '+event.author,'p','body-xs')}<p>${esc(event.text)}</p></article>`});
+ }
+ for(const [message,extra] of notes){
+   const paragraphs=[message.text,...extra].map(body=>`<p>${esc(body)}</p>`).join('');
+   entries.push({time:message.time,html:`<article class="message">${text(fmt(message.time)+' · '+message.author,'p','body-xs')}${paragraphs}</article>`});
+ }
+ for(const m of outbound)entries.push({time:m.time,html:renderSent([m])});
+ return entries.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).map(e=>e.html).join('');
+}
 function workspace(data,page,h){
  const o=data.order,m=meta(data),closed=m.stage==='Closed',detail=page.includes('proposal'),attachments=detail||page.includes('attachments');
  const summary=document.createElement('template');summary.innerHTML=WORTS_UI.recordSummary(o.snapshot,'Received '+fmt(o.submitted));
  const source=summary.content.querySelector('.record-metadata'),link=source.querySelector('goa-link');source.classList.add('product-summary-source');link.classList.add('product-original-submission');link.removeAttribute('size');link.setAttribute('leadingicon','document-text');link.setAttribute('trailingicon','arrow-forward');link.querySelector('a').href='#/'+route('receipt');
- if(![m.status,m.next].includes(m.pending))summary.content.querySelector('.record-summary').insertAdjacentHTML('beforeend',`<section class="record-pending"><h3 data-goa-size="heading-xs">What is pending</h3>${text(m.pending)}</section>`);
- const composerTemplate=document.createElement('template');composerTemplate.innerHTML=h.activity();const composer=composerTemplate.content.querySelector('.composer');if(composer){const label=composer.querySelector('goa-form-item');label?.setAttribute('label','Message to '+m.owner);const send=composer.querySelector('[data-action="send-reply"] .product-button-label');if(send)send.textContent='Save to outbox';}
- const activity=`<div class="record-content product-review-content">${summary.innerHTML}<section class="activity-history product-record-section"><h2 data-goa-size="heading-s">Activity</h2><div id="activity-events">${activityEvents(data)}</div></section><section class="conversation product-record-section"><div class="section-head"><h2 data-goa-size="heading-s">Messages</h2></div>${(o.inbound||[]).map(message=>`<article class="message"><div class="message-head"><div><h3 data-goa-size="heading-xs">${esc(message.author)}</h3>${text(fmt(message.time),'p','body-xs')}</div></div>${text(message.text)}</article>`).join('')}${o.proposal?proposalCard(o):''}${o.clientDecision?`<article class="message"><h3 data-goa-size="heading-xs">Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}<div id="sent-messages">${h.sentMessages()}</div>${closed?text('This work order is closed and read-only.'):composer?.outerHTML||text('Messaging becomes available when a reviewing team is assigned.')}</section></div>`;
- const files=`<section class="record-attachments"><h2 data-goa-size="heading-s">Attachments</h2>${proposalCard(o)}<h3 data-goa-size="heading-xs">Submitted files</h3>${h.filesList(o.snapshot.files,true)}</section>`;
- const shortcut=!attachments&&(o.information||o.proposal)?`<div class="notification-actions">${button(o.information?'View message':'View proposal',o.information?'record-jump:message':'record-jump:proposal')}</div>`:'';
- const content=WORTS_REQUEST_STATUS.nextAction(m,shortcut)+`<div id="feedback" class="notice" role="status"></div><goa-tabs id="request-tabs" initialtab="${attachments?2:1}" navigation="none"><goa-tab heading="Activity & Messages" data-request-route="request/activity">${activity}</goa-tab><goa-tab heading="Attachments" data-request-route="request/${detail?'proposal':'attachments'}">${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):files}</goa-tab></goa-tabs>`;
- const header=h.breadcrumb(attachments?'Attachments':'Activity & Messages')+`<header class="request-header product-review-header"><div class="header-row"><h1 data-goa-size="heading-l">${esc(o.reference)}</h1></div><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></header>`;
+ const composerTemplate=document.createElement('template');composerTemplate.innerHTML=h.activity();
+ const composer=composerTemplate.content.querySelector('.composer');
+ composer?.querySelector('goa-form-item')?.setAttribute('label','Message to '+m.owner);
+ if(composer && o.information?.status==='required' && m.actionLabel==='Provide information'){
+   const question=document.createElement('p');
+   question.className='clarification-question';
+   question.textContent=o.information.text;
+   composer.prepend(question);
+   composer.querySelector('[data-field="replyFiles"]')?.setAttribute('label','Attach a supporting file');
+ }
+ const thread=`<div class="process-thread">
+   <section class="conversation"><div id="activity-events">${activityEvents(data,h.sentMessages)}</div>
+   ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}
+   ${closed?text('This work order is closed and read-only.'):composer?.outerHTML||text('Messaging becomes available when a reviewing team is assigned.')}</section></div>`;
+ const files=`<goa-container class="request-files" type="non-interactive" padding="compact">
+   ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):proposalCard(o)+'<h3>Submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
+ const replyName=String(m.owner||'the team').split(' · ')[0];
+ const shortcut=!closed && m.actionLabel==='Provide information' && composer ? button('Reply to '+replyName,'record-jump:message','primary') :
+   o.proposal&&!detail ? button('View proposal','proposal') : '';
+ const summaryTitle=summary.content.querySelector('h2,goa-text[as="h2"]');
+ if(summaryTitle)summaryTitle.textContent='Request details';
+ if(m.pending && ![m.status,m.next].includes(m.pending)){
+   summary.content.querySelector('.record-summary').insertAdjacentHTML('beforeend',`<section class="record-pending"><h3 data-goa-size="heading-xs">What is pending</h3>${text(m.pending)}</section>`);
+ }
+ const fields=summary.content.querySelector('.record-summary-fields');
+ const more=document.createElement('goa-details');more.className='request-budget-dates';more.setAttribute('heading','Budget and delivery details');more.setAttribute('mt','none');more.setAttribute('mb','none');
+ const timing=summary.content.querySelector('.f01-timing-summary');
+ fields.after(more);
+ if(timing){
+   const dates=timing.querySelector('.f01-date-facts');
+   const requiredCount=WORTS_TIMING.requiredRows(o.snapshot).length;
+   fields.append(...[...dates.children].slice(0,requiredCount));
+   timing.querySelector('h3').textContent='Delivery timing';
+   more.append(timing);
+ }
+ const content={action:WORTS_REQUEST_STATUS.nextAction(m,shortcut),thread,summary:summary.innerHTML,files,openResource:attachments?'files':null,operations:'<div id="feedback" class="notice" role="status"></div>'};
+ const header=`<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(o.reference)}</span></nav><header class="request-header product-review-header"><h1 data-goa-size="heading-l">${esc(o.reference)}</h1><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></header>`;
  const demoNotice=o.submission?.mode==='demo'?'<goa-callout type="information" heading="Demo submission" mb="m">This request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.</goa-callout>':'';
  return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+fmt(o.submitted),events:o.events}),o.snapshot);
 }
@@ -3034,6 +3083,8 @@ window.WORTS_PRODUCT={enabled:true,connected:false,content:C,key:KEY,get ref(){r
 'use strict';
 // Ported from figma-handoff-2026-10-03/prototype/PRISM-Request.html.
 const PREP = {
+ other:{label:WORTS_INTAKE.filePurposes.other,go:[3,'files']},
+ held:{label:'Furniture and quantities',go:[2,'item']},
  requester:{label:'Requester details are correct',go:[2,'name']},
  facility:{label:'Receiving building (Facility ID) identified — the destination if two buildings are involved',go:[2,'facility']},
  contacts:{label:'Site contact and phone entered',go:[2,'site']},
@@ -3059,26 +3110,35 @@ function typeSpecificKeys(d){const keys=[];if(d.subtype==='Purchase New')keys.pu
 function model({draft:d,errors=[],planning}){
  const invalid=new Set(errors.map(([key])=>key)),valid=(...fields)=>fields.every(k=>String(d[k]??'').trim()&&!invalid.has(k));
  const ready=f=>f.state==='Simulated upload successful';
- const named={floorplan:/(floor[\s_-]*plan|floor[\s_-]*\d+.*plan|sample[\s_-]*plan)/i,photos:/(work[\s_-]*area|overall[\s_-]*view).*\.(jpe?g|png|webp)$/i,sketch:/sketch/i,ergo:/ergonomic.*assessment/i,sitstand:/sit[\s_-]*stand.*height/i,existing:/existing[\s_-]*furniture/i,labels:/(product[\s_-]*label|serial[\s_-]*tag)/i,ti:/tenant.*improvement.*authori[sz]/i};
- const matches=(f,key)=>f.docType===key||(!f.docType&&named[key]?.test(f.name||''));
+ const matches=(f,key)=>f.docType===key||(!Object.hasOwn(f,'docType')&&WORTS_INTAKE.matchesFileName(f.name,key));
  const file=key=>(d.files||[]).some(f=>ready(f)&&matches(f,key));
- const keys=[...new Set(GENERAL.concat(typeSpecificKeys(d),(d.files||[]).some(f=>matches(f,'labels'))?['labels']:[],d.tiSpaceChange==='yes'?['ti']:[]))];
+ const applicableKeys=GENERAL.concat(WORTS_INTAKE.inScope(d)?['held']:[],typeSpecificKeys(d),(d.files||[]).some(f=>matches(f,'labels'))?['labels']:[],d.tiSpaceChange==='yes'?['ti']:[]);
+ const taggedKeys=(d.files||[]).filter(f=>ready(f)&&Object.hasOwn(WORTS_INTAKE.filePurposes,f.docType)).map(f=>f.docType);
+ const keys=[...new Set([...applicableKeys,...taggedKeys])];
  const states={};
  for(const key of keys){let done=false,text='',counted=true;
   switch(key){
+   case'held':({done,text}=WORTS_INTAKE.furnitureState(d));break;
    case'type':done=d.category==='Furniture'&&!!d.subtype;break;
    case'requester':done=valid('ministry','name','email','phone');break;
    case'facility':done=valid('facility','building','city','address','postal','floor')&&(!d.twoBuildings||valid('origin'));break;
    case'contacts':done=valid('site','sitePhone')&&!invalid.has('alternatePhone');if(done&&!String(d.alternate||'').trim())text='Alternate contact recommended';break;
-   case'date':done=valid('date')&&(!planning||d.date>=planning.date);text='June 2019 planning guidance, not a delivery commitment.';break;
+   case'date':if(WORTS_INTAKE.inScope(d)){const timing=window.WORTS_TIMING;done=timing.active(d).every(k=>timing.validDate(timing.value(d,k))&&!invalid.has(k));text=WORTS_INTAKE.dates(timing.separate(d));break;}done=valid('date')&&(!planning||d.date>=planning.date);text='June 2019 planning guidance, not a delivery commitment.';break;
    case'title':done=valid('title');break;
    case'desc':done=valid('description');counted=false;break;
    case'floorplan':done=(d.files||[]).some(f=>ready(f)&&matches(f,key)&&(/pdf/i.test(f.type||'')||/\.pdf$/i.test(f.name||'')));break;
    case'existing':done=file(key);if(d.subtype!=='Moves'&&!done){counted=false;text='If moving or matching existing furniture';}break;
    default:done=file(key);if(CONDITIONAL[key]&&!done){counted=false;text=CONDITIONAL[key];}
   }
-  if(key==='floorplan'||key==='photos')text='Where applicable. Added file names are matched; check the document content.';
-  states[key]={done,counted,text};
+  if(key==='floorplan'||key==='photos')text='Where applicable. Choose a file purpose after uploading.';
+  if(WORTS_INTAKE.inScope(d) && ['floorplan','photos','sketch'].includes(key)){
+    counted=false;text=WORTS_INTAKE.documents[['floorplan','photos','sketch'].indexOf(key)][1];
+  }
+  const filenames=Object.hasOwn(WORTS_INTAKE.filePurposes,key)
+    ? (d.files||[]).filter(f=>ready(f)&&f.docType===key).map(f=>f.name) : [];
+  if(!applicableKeys.includes(key))counted=false;
+  if(key==='floorplan'&&filenames.length&&!done)text='Use a PDF for the marked-up floor plan.';
+  states[key]={done,counted,text,filenames};
  }
  const counted=keys.filter(k=>states[k].counted),doneN=counted.filter(k=>states[k].done).length;
  return{keys,states,doneN,total:counted.length,pct:counted.length?Math.round(doneN/counted.length*100):0};
@@ -3092,14 +3152,15 @@ function render(context){
   const link=s.done||!available?'':`<goa-link size="small"><a href="#/create/${step}" class="goto" data-action="checklist-goto:${step}:${field}">${label}<span class="sr-only">: ${esc(p.label)}</span></a></goa-link>`;
   const status=s.done?'entered':k==='desc'?'not required for completion':s.counted?'not entered':'if applicable';
   const marker=s.done?completionMark('h-status'):`<span class="h-status${k==='desc'?' h-optional-status':''}" aria-hidden="true"></span>`;
-  return `<div class="h-item ${s.done?'is-done':''} ${s.counted?'':'is-optional'}" data-checklist-item="${k}" data-complete="${s.done}">${marker}<span class="h-label">${esc(p.label)}${s.text?`<span class="h-state">${esc(s.text)}</span>`:''}<span class="sr-only"> — ${status}</span></span>${link}</div>`;
+  const files=s.filenames.map(name=>`<span class="h-file-evidence">${esc(WORTS_INTAKE.filePurposes[k])} · ${esc(name)}</span>`).join('');
+  return `<div class="h-item ${s.done?'is-done':''} ${s.counted?'':'is-optional'}" data-checklist-item="${k}" data-complete="${s.done}">${marker}<span class="h-label">${esc(p.label)}${files}${s.text?`<span class="h-state">${esc(s.text)}</span>`:''}<span class="sr-only"> — ${status}</span></span>${link}</div>`;
  };
  const group=st=>{const keys=m.keys.filter(k=>PREP[k].go[0]===st),counted=keys.filter(k=>m.states[k].counted),done=counted.filter(k=>m.states[k].done).length,all=counted.length&&done===counted.length,expanded=!!hgOpen[st];
   const typeGuidance=st===1?`<div class="checklist-context"><goa-text as="h3" size="body-s" mt="none" mb="none"><strong>Furniture request types</strong></goa-text><dl class="guide-type-explanations">${types.map(([name,,description])=>`<dt>${esc(name)}</dt><dd>${esc(description)}</dd>`).join('')}</dl></div>`:'';
   const topic=topics.find(t=>t.id===activeTopic)||topics[0];
   const detailGuidance=st===2?`<div class="checklist-context"><goa-text as="h3" size="body-s" mt="none" mb="none"><strong>${esc(topic.title)}</strong></goa-text><ul>${topic.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><nav class="checklist-sections" aria-label="Request details sections">${topics.map(t=>`<goa-link size="small"><a href="#/create/2" data-action="checklist-topic:${t.id}" ${t.id===activeTopic?'aria-current="location"':''}>${esc(t.title)}</a></goa-link>`).join('')}</nav></div>`:'';
   const attachmentGuidance=st===3?`<div class="checklist-context"><goa-text as="h3" size="body-s" mt="none" mb="none"><strong>Supporting attachments</strong></goa-text><ul>${attachmentTips.map(([t,v])=>`<li><strong>${esc(t)}</strong> ${esc(v)}</li>`).join('')}</ul></div>`:'';
-  return `<section class="h-group ${st===n?'is-current':''} ${all?'is-complete':''}"><button class="h-group-head" id="hg-${st}" data-action="checklist-group:${st}" aria-expanded="${expanded}" aria-controls="hgb-${st}">${all?completionMark('h-step'):`<span class="h-step" aria-hidden="true">${st}</span>`}<span class="h-gtitle">${HSTEPS[st]}<span class="h-gmeta" data-checklist-group-count="${st}">${all?'Complete':`${done} of ${counted.length}`}</span></span><goa-icon type="chevron-${expanded?'down':'forward'}" size="small" ariahidden="true"></goa-icon></button><div class="h-group-body" id="hgb-${st}" ${expanded?'':'hidden'}>${WORTS_COMPONENTS.insetDivider()}${keys.map(item).join('')}${typeGuidance}${detailGuidance}${attachmentGuidance}</div></section>`;
+  return `<section class="h-group ${st===n?'is-current':''} ${all?'is-complete':''}"><button class="h-group-head" id="hg-${st}" data-action="checklist-group:${st}" aria-expanded="${expanded}" aria-controls="hgb-${st}">${all?completionMark('h-step'):`<span class="h-step" aria-hidden="true">${st}</span>`}<span class="h-gtitle">${HSTEPS[st]}<span class="h-gmeta" data-checklist-group-count="${st}">${all?'Complete':counted.length?`${done} of ${counted.length}`:'If applicable'}</span></span><goa-icon type="chevron-${expanded?'down':'forward'}" size="small" ariahidden="true"></goa-icon></button><div class="h-group-body" id="hgb-${st}" ${expanded?'':'hidden'}>${WORTS_COMPONENTS.insetDivider()}${keys.map(item).join('')}${typeGuidance}${detailGuidance}${attachmentGuidance}</div></section>`;
  };
  const toggle=`<button class="hh-collapse" id="helper-toggle" data-action="guide" aria-label="${open?'Collapse':'Expand'} request checklist" aria-expanded="${open}" aria-controls="guide-body">${open?'Collapse':'Expand'} <goa-icon type="chevron-${open?'up':'down'}" size="small" ariahidden="true"></goa-icon></button>`;
  return `<aside class="guide product-legacy-checklist ${open?'':'is-collapsed'}" aria-label="Request checklist">
@@ -3133,8 +3194,8 @@ const detailGroups=[
  {id:'furniture',title:'Furniture requirement',keys:['title','desc'],topics:['classification','furniture']},
  {id:'date',title:'Timing',keys:['date'],topics:['timing']}
 ];
-const fields={requester:'name',facility:'facility',contacts:'site',title:'title',desc:'description',date:'date'};
-const labels={requester:'Requester details are correct',facility:'Receiving building, floor or room entered',contacts:'Site contact and phone entered',title:'Request title entered',desc:'Additional information (optional)',date:'Required on-site date checked against planning guidance'};
+const fields={held:'item',requester:'name',facility:'facility',contacts:'site',title:'title',desc:'description',date:'date'};
+const labels={held:'Furniture and quantities',requester:'Requester details are correct',facility:'Receiving building, floor or room entered',contacts:'Site contact and phone entered',title:'Request title entered',desc:'Additional information (optional)',date:'Required on-site date checked against planning guidance'};
 const state=new Map(),pendingPulses=new Set();
 let scope=null,currentStep=1,following=true,lastContext=null;
 const bodyNode=()=>document.querySelector('.product-legacy-checklist #guide-body');
@@ -3162,19 +3223,20 @@ function render(context){
  const active=detailGroups.find(group=>group.topics.includes(context.activeTopic))?.id||'requester';
  for(const step of [1,2,3]){
   const group=root.querySelector('.h-group:nth-child('+step+')'),head=group.querySelector('.h-group-head'),body=group.querySelector('.h-group-body');
-  const counted=m.keys.filter(key=>m.states[key].counted&&(step===1?key==='type':step===2?['requester','facility','contacts','title','desc','date'].includes(key):!['type','requester','facility','contacts','title','desc','date'].includes(key)));
+  const counted=m.keys.filter(key=>m.states[key].counted&&(step===1?key==='type':step===2?['requester','facility','contacts','held','title','desc','date'].includes(key):!['type','requester','facility','contacts','held','title','desc','date'].includes(key)));
   const done=counted.length>0&&counted.every(key=>m.states[key].done),item=sync('group-'+step,done,step===(n===4?3:n));
   head.setAttribute('aria-expanded',String(item.open));head.querySelector(':scope > goa-icon')?.setAttribute('type',item.open?'chevron-down':'chevron-forward');body.hidden=!item.open;
   group.dataset.collapseId='group-'+step;
   if(step!==2)continue;
-  const count=group.querySelector('[data-checklist-group-count]');count.textContent=done?'Complete':counted.filter(key=>m.states[key].done).length+' of 5';
+  const count=group.querySelector('[data-checklist-group-count]');count.textContent=done?'Complete':counted.filter(key=>m.states[key].done).length+' of '+counted.length;
   body.innerHTML=WORTS_COMPONENTS.insetDivider()+`<div class="h-detail-bars">${detailGroups.map((sub,index)=>{
-   const required=sub.keys.filter(key=>m.states[key]?.counted),complete=required.every(key=>m.states[key].done),substate=sync(sub.id,complete,true),isActive=sub.id===active;
+   const keys=sub.id==='furniture' && m.states.held?['held',...sub.keys]:sub.keys;
+   const required=keys.filter(key=>m.states[key]?.counted),complete=required.every(key=>m.states[key].done),substate=sync(sub.id,complete,true),isActive=sub.id===active;
    const topicContent=sub.topics.map(id=>{
     const topic=context.topics.find(row=>row.id===id);if(!topic)return'';
     return `<div class="h-subtopic"><goa-text as="h4" size="body-xs" mt="none" mb="none"><strong>${escape(topic.title)}</strong></goa-text><ul>${topic.tips.map(tip=>`<li>${escape(tip)}</li>`).join('')}</ul>${id==='classification'?'<p>Funding source and available budget are separate. An unknown budget can stay blank.</p>':''}</div>`;
    }).join('');
-   const items=sub.keys.map(key=>{
+   const items=keys.map(key=>{
     const entry=m.states[key],optional=key==='desc',status=entry.done?'Entered':optional?'Optional':'Not entered';
     return `<div class="h-item ${entry.done?'is-done':''} ${entry.counted?'':'is-optional'}" data-checklist-item="${key}" data-complete="${entry.done}">${marker(entry.done,'','h-status'+(optional&&!entry.done?' h-optional-status':''))}<span class="h-label">${escape(labels[key])}<span class="sr-only"> — ${status}</span>${entry.text?`<span class="h-state">${escape(entry.text)}</span>`:''}</span><goa-link size="small"><a class="goto" href="#/create/2" data-action="checklist-goto:2:${fields[key]}">${entry.done?'View':'Show'}<span class="sr-only">: ${escape(labels[key])}</span></a></goa-link></div>`;
    }).join('');
@@ -3523,7 +3585,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       const next=template.content.firstElementChild;row.replaceWith(next);ui.enhance(next);
       if(focused)requestAnimationFrame(()=>{
         if(document.activeElement!==document.body&&document.activeElement!==focused&&document.activeElement?.isConnected)return;
-        const target=action?[...next.querySelectorAll('[data-action]')].find(node=>node.dataset.action===action):null;
+        const target=focused.hasAttribute('data-purpose-for') ? next.querySelector('[data-purpose-for]') :
+          action?[...next.querySelectorAll('[data-action]')].find(node=>node.dataset.action===action):null;
         focusControl(target||next.querySelector('.file-availability'));
       });
     }
@@ -3675,6 +3738,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         const index = list.findIndex(r => r.id === replaced);
         if (index >= 0) {
           if (!savedDraft.files.some(r => r.id === replaced)) bytes.delete(replaced);
+          if (!reply && Object.hasOwn(list[index],'docType')) current.docType=list[index].docType;
           list.splice(index, 1);
         }
         delete current.replacesId;
@@ -3782,7 +3846,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
   }
   let activeTopic = 'requester',
-    sectionObserver = null,
+    stopTrackingSections = null,
     mobileGuideOpen = false,
     lastCreateStep = null,
     pendingField = null,
@@ -3944,8 +4008,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       narrow: narrowGuide(),
       activeTopic,
       types: C.types,
-      topics: C.guideTopics,
-      attachmentTips: C.attachmentTips,
+      topics: WORTS_INTAKE.inScope(db.draft)?C.guideTopics.map(t=>t.id==='furniture'?{...t,tips:[WORTS_INTAKE.warehouse,...(db.draft.subtype==='Combination'?['If you need new furniture, add its name and quantity.']:[])]}:t.id==='timing'?{...t,tips:[WORTS_INTAKE.dates(timing.separate(db.draft))]}:t):C.guideTopics,
+      attachmentTips: WORTS_INTAKE.inScope(db.draft)?WORTS_INTAKE.documents:C.attachmentTips,
       errors: detailErrors(),
       planning: Product.planning(db)
     });
@@ -3973,32 +4037,50 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   }
   document.addEventListener('worts:checklist-refresh', () => refreshGuide());
   function observeSections() {
-    sectionObserver?.disconnect();
-    if (db.draft.step !== 2 || !page.startsWith('create/')) return;
+    stopTrackingSections?.();
+    stopTrackingSections = null;
+    if (page !== 'create/2') return;
     const root = getScroller();
-    sectionObserver = new IntersectionObserver(entries => {
-      const focused = document.activeElement,
-        section = focused?.closest?.('[data-topic]'),
-        r = focused?.getBoundingClientRect(),
-        bounds = root.getBoundingClientRect();
-      if (section && r && r.bottom > bounds.top && r.top < bounds.bottom) {
-        if (activeTopic !== section.dataset.topic) {
-          activeTopic = section.dataset.topic;
-          refreshGuide();
-        }
-        return;
-      }
-      const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-      if (visible[0] && visible[0].target.dataset.topic !== activeTopic) {
-        activeTopic = visible[0].target.dataset.topic;
-        refreshGuide();
-      }
-    }, {
-      root,
-      rootMargin: '-8% 0px -55% 0px',
-      threshold: 0
-    });
-    document.querySelectorAll('[data-topic]').forEach(el => sectionObserver.observe(el));
+    const form = $('#main .work-column');
+    const sections = [...form.querySelectorAll('[data-topic]')];
+    if (!sections.length) return;
+    let frame = 0, scrollTopAtFocus = null;
+
+    function selectSection(section) {
+      if (activeTopic === section.dataset.topic) return;
+      activeTopic = section.dataset.topic;
+      refreshGuide();
+    }
+    function onFocus(event) {
+      const section = event.target.closest('[data-topic]');
+      if (!section) return;
+      scrollTopAtFocus = root.scrollTop;
+      selectSection(section);
+    }
+    function readPosition() {
+      frame = 0;
+      // Keyboard or pointer focus owns the topic until the form actually scrolls.
+      if (root.scrollTop === scrollTopAtFocus) return;
+      scrollTopAtFocus = null;
+      const line = root.getBoundingClientRect().top + root.clientHeight * 0.45;
+      const atEnd = root.scrollTop > 0 && root.scrollTop + root.clientHeight >= root.scrollHeight - 1;
+      const section = atEnd ? sections.at(-1) : sections.findLast(el => el.getBoundingClientRect().top <= line);
+      selectSection(section || sections[0]);
+    }
+    function scheduleRead() {
+      if (!frame) frame = requestAnimationFrame(readPosition);
+    }
+    form.addEventListener('focusin', onFocus);
+    root.addEventListener('scroll', scheduleRead, {passive:true});
+    const resize = new ResizeObserver(scheduleRead);
+    resize.observe(root);
+    sections.forEach(section => resize.observe(section));
+    stopTrackingSections = () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      root.removeEventListener('scroll', scheduleRead);
+      form.removeEventListener('focusin', onFocus);
+    };
   }
   function creation(step, body) {
     return `${pageHead(steps[step - 1])}${stepper(step)}<div id="feedback" class="notice"></div><div class="layout ${db.draft.category === 'Furniture' ? 'has-guide' : ''}"><div class="work-column">${body}</div>${guide()}</div>`;
@@ -4008,7 +4090,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   }
   function typePage() {
     const d = db.draft;
-    return creation(1, `<section class="choice-section"><goa-form-item id="field-category" data-field="category" type="radio-group" labelsize="large" label="Service category" requirement="required"><goa-radio-group name="category" value="${esc(d.category)}" arialabel="Service category">${C.categories.map(([v, desc]) => `<goa-radio-item class="choice-item ${d.category === v ? 'is-selected' : ''}" name="category" value="${esc(v)}" label="${esc(v)}" description="${esc(desc)}" maxwidth="100%"></goa-radio-item>`).join('')}</goa-radio-group></goa-form-item></section><div id="subtypes">${subtypes()}</div>${actions(1)}`);
+    return creation(1, `<section class="choice-section"><goa-form-item id="field-category" data-field="category" type="radio-group" labelsize="large" label="Service category" requirement="required">${WORTS_INTAKE.services(d,C.categories)}</goa-form-item></section><div id="subtypes">${subtypes()}</div>${actions(1)}`);
   }
   function syncTypeChoices() {
     const group = $('goa-radio-group[name="category"]'),
@@ -4017,6 +4099,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     group.setAttribute('value', db.draft.category);
     group.querySelectorAll('goa-radio-item').forEach(el => el.classList.toggle('is-selected', el.getAttribute('value') === db.draft.category));
     options.innerHTML = subtypes();
+    WORTS_INTAKE.sync(db.draft);
     ui.enhance(options);
     layout.classList.toggle('has-guide', db.draft.category === 'Furniture');
     const currentGuide = layout.querySelector(':scope > .guide');
@@ -4030,7 +4113,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   }
   function subtypes() {
     const d = db.draft;
-    return d.category === 'Furniture' ? `<section class="choice-section"><goa-form-item id="field-subtype" data-field="subtype" type="radio-group" labelsize="large" label="Furniture request type" requirement="required"><goa-radio-group name="subtype" value="${esc(d.subtype)}" arialabel="Furniture request type">${C.types.map(([v, w, desc]) => `<goa-radio-item class="choice-item ${d.subtype === v ? 'is-selected' : ''}" name="subtype" value="${v}" label="${esc(typeTimingLabel(v))}" description="${desc}" maxwidth="100%"></goa-radio-item>`).join('')}</goa-radio-group></goa-form-item><p class="section-note" data-goa-size="body-xs" data-goa-color="secondary">Lead times are configurable planning guidance, not promised delivery dates.</p></section>` : d.category ? callout('This service route is not available in this product version.') : '';
+    return d.category === 'Furniture' ? WORTS_INTAKE.types(d,C.types) : d.category ? callout('This service route is not available in this product version.') : '';
   }
   const timing = window.WORTS_TIMING;
   function typeTimingLabel(type) {
@@ -4138,7 +4221,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   }
   function refreshTimingPolicy() {
     const panel=$('#date-planning');if(panel){panel.outerHTML=planningGuidance();ui.enhance($('#date-planning'));}
-    for(const radio of document.querySelectorAll('goa-radio-group[name="subtype"] goa-radio-item'))radio.setAttribute('label',typeTimingLabel(radio.getAttribute('value')));
+    if(page==='create/1')WORTS_INTAKE.sync(db.draft);
     if(page.startsWith('create/'))syncProgress();
   }
   window.addEventListener('worts:timing-policy',()=>{if(typeof page==='string')refreshTimingPolicy();});
@@ -4165,7 +4248,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       wide: true,
       help: 'Add any requirements or project context not already covered above, such as material preferences, matching needs or the reason for the request.'
     })}</div></div>`);
-    return formSection('furniture', '05', 'Furniture requirement', '', `<goa-form-item id="field-item" data-field="item" label="Select furniture" requirement="required"><div id="inventory-primary-slot" tabindex="-1"></div></goa-form-item><div class="subsection inventory-request-notes"><goa-details heading="Request title and notes"><div class="fields">${field('title', 'Request title', {required:true,wide:true,help:'Suggested from the selected furniture and location. You can edit it.'})}${field('description', 'Additional information (optional)', {type:'textarea',wide:true,help:'Add project context or requirements not covered by the selected furniture specifications.'})}${field('preferenceNote', 'Recycled preference note (optional)', {wide:true,help:'Tell us whether you can accept a partial quantity of recycled items and consider new items for the remainder.'})}</div></goa-details></div>`);
+    return formSection('furniture', '05', 'Furniture requirement', '', `<goa-form-item id="field-item" data-field="item" label="Select furniture" requirement="required"><div id="inventory-primary-slot" tabindex="-1"></div></goa-form-item>${WORTS_INTAKE.inScope(db.draft) && db.draft.subtype==='Combination' ? `<div class="subsection"><h3>New furniture</h3><div class="fields">${field('newItem','Item to buy',{required:WORTS_INTAKE.buys(db.draft),help:'For example, a meeting table.'})}${field('newQuantity','Quantity to buy',{type:'number',required:WORTS_INTAKE.buys(db.draft)})}</div></div>` : ''}<div class="subsection inventory-request-notes"><goa-details heading="Request title and notes"><div class="fields">${field('title', 'Request title', {required:true,wide:true,help:'Suggested from the selected furniture and location. You can edit it.'})}${field('description', 'Additional information (optional)', {type:'textarea',wide:true,help:'Add project context or requirements not covered by the selected furniture specifications.'})}${field('preferenceNote', 'Recycled preference note (optional)', {wide:true,help:'Tell us whether you can accept a partial quantity of recycled items and consider new items for the remainder.'})}</div></goa-details></div>`);
   }
   function detailsPage() {
     return creation(2, `${formSection('requester', '01', 'Requester', '', `<div class="fields">${field('ministry', 'Ministry', {
@@ -4217,6 +4300,18 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   function fileSize(size) {
     return size<1024?size+' B':size<1024*1024?Math.round(size/1024)+' KB':Math.round(size/(1024*1024))+' MB';
   }
+  function filePurpose(f,readonly) {
+    const options=WORTS_INTAKE.filePurposes;
+    const value=Object.hasOwn(options,f.docType)?f.docType:'';
+    if(readonly){
+      if(!Object.hasOwn(f,'docType') && !['create/4','receipt'].includes(page))return '';
+      return `<dl class="file-purpose-summary"><dt>File purpose</dt><dd>${esc(options[value]||'Not specified')}</dd></dl>`;
+    }
+    if(page!=='create/3'||f.state!=='Simulated upload successful')return '';
+    const choices=Object.entries(options).map(([key,label])=>
+      `<goa-dropdown-item value="${key}" label="${esc(label)}"></goa-dropdown-item>`).join('');
+    return `<goa-form-item class="file-purpose-field" label="File purpose" requirement="optional"><goa-dropdown name="filePurpose" data-purpose-for="${esc(f.id)}" arialabel="File purpose for ${esc(f.name)}" width="100%" value="${esc(value||'none')}"><goa-dropdown-item value="none" label="Not specified"></goa-dropdown-item>${choices}</goa-dropdown></goa-form-item>`;
+  }
   function fileRow(f,readonly=false) {
     const available=bytes.has(f.id),recovery=Product.fileRecovery(f.id);
     if(!available&&recovery.state==='ready')recovery.state='idle';
@@ -4236,7 +4331,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
     const reserveActions=loading||adding;
     const pendingActions=reserveActions?`<span class="file-action-reserve" aria-hidden="true" inert>${(readonly?['Preview','Download']:['Preview','Download','Replace']).map(label=>`<goa-button type="text" size="compact" disabled="true">${label}</goa-button>`).join('')}</span><span class="file-action-current">${controls||skeleton}</span>`:controls;
-    return `<div class="file product-upload-card" role="group" aria-label="Attachment: ${esc(f.name)}" data-file-id="${esc(f.id)}" data-file-readonly="${readonly}" data-file-state="${state}" data-file-operation="${operation}"><div class="product-upload-card-frame"><goa-icon class="file-card-icon" type="${fileIcon(f)}" size="xlarge" ariahidden="true"></goa-icon><div class="file-info"><div class="file-card-name">${textHtml(f.name,'div','body-m')}</div><div class="file-card-meta">${textHtml(fileSize(f.size||0),'span','body-s','secondary')}${textHtml(savedLabel,'span','body-xs','secondary')}</div>${f.error?`<div class="file-card-error">${icon('warning')}<span>${esc(f.error)}</span></div>`:''}<div class="file-availability" tabindex="-1" role="status">${textHtml(availability,'span','body-xs','secondary')}</div>${f.replacesId?textHtml('Replacement candidate · the previous successful file is retained until this succeeds.','div','body-xs','secondary'):''}</div>${removal?`<div class="file-card-removal">${removal}</div>`:''}${controls||reserveActions?`<div class="actions file-actions ${reserveActions?'is-loading':''}" role="group" aria-label="File actions for ${esc(f.name)}">${pendingActions}</div>`:''}</div></div>`;
+    return `<div class="file product-upload-card" role="group" aria-label="Attachment: ${esc(f.name)}" data-file-id="${esc(f.id)}" data-file-readonly="${readonly}" data-file-state="${state}" data-file-operation="${operation}"><div class="product-upload-card-frame"><goa-icon class="file-card-icon" type="${fileIcon(f)}" size="xlarge" ariahidden="true"></goa-icon><div class="file-info"><div class="file-card-name">${textHtml(f.name,'div','body-m')}</div><div class="file-card-meta">${textHtml(fileSize(f.size||0),'span','body-s','secondary')}${textHtml(savedLabel,'span','body-xs','secondary')}</div>${f.error?`<div class="file-card-error">${icon('warning')}<span>${esc(f.error)}</span></div>`:''}<div class="file-availability" tabindex="-1" role="status">${textHtml(availability,'span','body-xs','secondary')}</div>${filePurpose(f,readonly)}${f.replacesId?textHtml('Replacement candidate · the previous successful file is retained until this succeeds.','div','body-xs','secondary'):''}</div>${removal?`<div class="file-card-removal">${removal}</div>`:''}${controls||reserveActions?`<div class="actions file-actions ${reserveActions?'is-loading':''}" role="group" aria-label="File actions for ${esc(f.name)}">${pendingActions}</div>`:''}</div></div>`;
   }
   function filesList(files,readonly=false) {
     return files.length?files.map(file=>fileRow(file,readonly)).join(''):`<div class="empty-files">${icon('document-outline')}<span>No files added.</span></div>`;
@@ -4250,7 +4345,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       const key = title === 'Requester' ? 'requester' : title === 'Request type and classification' ? 'classification' : title === 'Receiving location and contacts' ? 'location' : title === 'Included attachments' ? 'attachments' : 'furniture';
       return `<div class="section-head"><h2 id="review-${key}" tabindex="-1" data-goa-size="heading-s">${title}</h2>${readonly ? '' : compact('Edit', 'edit:' + n + ':' + key, 'text', `arialabel="Edit ${title}"`)}</div>`;
     };
-    return `<section>${head('Requester', 2)}${rows(d, [['Contact', 'name'], ['Ministry', 'ministry'], ['Email', 'email'], ['Phone', 'phone']])}</section><goa-divider></goa-divider><section>${head('Request type and classification', 1)}${rows(d, [['Service', 'category'], ['Furniture type', 'subtype'], ['Priority', 'priority'], ['Request Reason', 'reason'], ['Existing Furniture', 'existing'], ['Space Change', 'space']])}<div class="subsection product-budget-review"><div class="section-head"><h3 data-goa-size="heading-xs">Funding and budget</h3>${readonly ? '' : compact('Edit', 'edit:2:classification', 'text', 'arialabel="Edit funding and budget"')}</div>${budget.rows(d)}</div></section><goa-divider></goa-divider><section>${head('Receiving location and contacts', 2)}${rows(d, [['Facility ID', 'facility'], ['Facility', 'building'], ['City/Town', 'city'], ['Address', 'address'], ['Postal code', 'postal'], ['Floor / Room', 'floor'], ...(d.twoBuildings ? [['Origin', 'origin']] : []), ['Site Contact', 'site'], ['Site Contact phone', 'sitePhone'], ['Site Contact email', 'siteEmail'], ['Alternate Contact', 'alternate'], ['Alternate Contact phone', 'alternatePhone']])}</section><goa-divider></goa-divider><section>${head('Furniture requirement and timing', 2)}${rows(d, [['Title', 'title'], ...(!WORTS_INVENTORY.held(d) ? [['Item', 'item'], ['Quantity', 'quantity'], ['Manufacturer', 'manufacturer'], ['Recycled preference', 'preference']] : []), ['Preference note', 'preferenceNote'], ['Timing explanation', 'timingNote']])}${timing.summary(d)}${WORTS_INVENTORY.held(d) ? FurnitureView.requestedItems(WORTS_INVENTORY.held(d).map(l=>({...l.snapshot,quantity:l.quantity}))) : ''}${String(d.description || '').trim() ? `<p class="long-answer" data-goa-size="body-s">${esc(d.description)}</p>` : ''}</section><goa-divider></goa-divider><section>${head('Included attachments', 3)}${filesList(d.files.filter(f => f.state === 'Simulated upload successful'), true)}</section>`;
+    return `<section>${head('Requester', 2)}${rows(d, [['Contact', 'name'], ['Ministry', 'ministry'], ['Email', 'email'], ['Phone', 'phone']])}</section><goa-divider></goa-divider><section>${head('Request type and classification', 1)}${rows(d, [['Service', 'category'], ['Furniture type', 'subtype'], ['Priority', 'priority'], ['Request Reason', 'reason'], ['Existing Furniture', 'existing'], ['Space Change', 'space']])}<div class="subsection product-budget-review"><div class="section-head"><h3 data-goa-size="heading-xs">Funding and budget</h3>${readonly ? '' : compact('Edit', 'edit:2:classification', 'text', 'arialabel="Edit funding and budget"')}</div>${budget.rows(d)}</div></section><goa-divider></goa-divider><section>${head('Receiving location and contacts', 2)}${rows(d, [['Facility ID', 'facility'], ['Facility', 'building'], ['City/Town', 'city'], ['Address', 'address'], ['Postal code', 'postal'], ['Floor / Room', 'floor'], ...(d.twoBuildings ? [['Origin', 'origin']] : []), ['Site Contact', 'site'], ['Site Contact phone', 'sitePhone'], ['Site Contact email', 'siteEmail'], ['Alternate Contact', 'alternate'], ['Alternate Contact phone', 'alternatePhone']])}</section><goa-divider></goa-divider><section>${head('Furniture requirement and timing', 2)}${rows(d, [['Title', 'title'], ...(!WORTS_INVENTORY.held(d) ? [['Item', 'item'], ['Quantity', 'quantity'], ['Manufacturer', 'manufacturer'], ['Recycled preference', 'preference']] : []), ...(d.subtype==='Combination'&&d.newItem?[['New furniture','newItem'],['Quantity to buy','newQuantity']]:[]), ['Preference note', 'preferenceNote'], ['Timing explanation', 'timingNote']])}${timing.summary(d)}${WORTS_INVENTORY.held(d) ? FurnitureView.requestedItems(WORTS_INVENTORY.held(d).map(l=>({...l.snapshot,quantity:l.quantity}))) : ''}${String(d.description || '').trim() ? `<p class="long-answer" data-goa-size="body-s">${esc(d.description)}</p>` : ''}</section><goa-divider></goa-divider><section>${head('Included attachments', 3)}${filesList(d.files.filter(f => f.state === 'Simulated upload successful'), true)}</section>`;
   }
   function reviewPage() {
     return creation(4, `<div class="review-sections">${review(db.draft)}</div><p class="section-note" data-goa-size="body-xs" data-goa-color="secondary">Demo submission: this request will be submitted within this browser. It will not be sent to Infrastructure.</p>${actions(4)}`);
@@ -4356,6 +4451,10 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (d.siteEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.siteEmail)) errors.push(['siteEmail', 'Enter a valid Site Contact email.']);
     if (!held && d.quantity && (!Number.isInteger(+d.quantity) || +d.quantity < 1)) errors.push(['quantity', 'Quantity must be a positive whole number.']);
     if (!timing.separate(d) && d.date && !timing.validDate(d.date)) errors.push(['date', 'Enter a valid required on-site date.']);
+    if(WORTS_INTAKE.inScope(d) && d.subtype==='Combination' && (WORTS_INTAKE.buys(d)||d.newItem||d.newQuantity)){
+      if(!d.newItem?.trim())errors.push(['newItem','Enter the name of the furniture to buy.']);
+      if(!/^[1-9][0-9]*$/.test(String(d.newQuantity)))errors.push(['newQuantity','Enter a whole quantity of at least one.']);
+    }
     return errors.concat(timing.errors(d),budget.errors(d));
   }
   function fieldError(field, message) {
@@ -4497,6 +4596,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (name === 'budgetStatus') $('[name="budgetStatus"]')?.setAttribute('value', value || budget.statuses[0]);
     db.draft.completedSteps = (db.draft.completedSteps || []).filter(n => n !== (name === 'category' || name === 'subtype' ? 1 : 2));
     if (name === 'subtype') {
+      db.draft.guidedIntake=true;
+      WORTS_INTAKE.sync(db.draft);
       refreshTypeSummary();
       $('goa-radio-group[name="subtype"]')?.setAttribute('value', value);
       document.querySelectorAll('goa-radio-group[name="subtype"] goa-radio-item').forEach(el => el.classList.toggle('is-selected', el.getAttribute('value') === value));
@@ -4547,22 +4648,31 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       }
       return;
     }
-    if (e.detail?.tab && e.composedPath().some(el => el.id === 'request-tabs')) {
-      const tab = +e.detail.tab,
-        heading = tab === 2 ? 'Attachments' : 'Activity & Messages',
-        reference = false ? page.split('/')[1] : REF;
-      page = $('#request-tabs goa-tab[heading="' + heading + '"]')?.getAttribute('data-request-route') || (tab === 2 ? 'request/attachments' : 'request/activity');
-      history.replaceState(null, '', '#/' + Product.route(page));
-      if ($('.breadcrumb')) $('.breadcrumb').outerHTML = breadcrumb(heading, reference);
-      if (Product?.enabled) {}
-      Product.afterRender(db, page);
-    window.WORTS_WORKSPACE.afterRender(page);
-      return;
-    }
     const host = e.composedPath().find(el => el.tagName?.startsWith('GOA-') && el.getAttribute('name'));
     const name = e.detail?.name || host?.getAttribute('name');
     let value = timing.keys.includes(name) ? dateChangeValue(e.detail) : e.detail?.value;
     if(timing.keys.includes(name)&&host?.localName==='goa-input')dateMode='input';
+    if(name==='furnitureNeed'){
+      if(WORTS_INTAKE.needOptions.some(n=>n.chip===value))changeNeeds(value,true);
+      return;
+    }
+    if (name === 'filePurpose') {
+      if (e.type!=='_change'||busy||db.order||page!=='create/3'||!host?.hasAttribute('data-purpose-for'))return;
+      const id=host.dataset.purposeFor, file=db.draft.files.find(f=>f.id===id);
+      const choice=value==='none'?'':value;
+      if(!file||file.state!=='Simulated upload successful'||(choice!==''&&!Object.hasOwn(WORTS_INTAKE.filePurposes,choice)))return;
+      try {
+        commit(next=>{next.draft.files.find(f=>f.id===id).docType=choice;});
+      } catch(error) {
+        host.setAttribute('value',file.docType||'none');
+        notice(error.message,true);
+        return;
+      }
+      host.setAttribute('value',choice||'none');
+      refreshGuide();
+      $('#announcer').textContent='File purpose updated for '+file.name+'.';
+      return;
+    }
     if (name === 'guideJump') {
       if (value && value !== activeTopic) action('jump:' + value);
       return;
@@ -4710,6 +4820,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     $('#main').classList.toggle('dashboard-example', page === 'dashboard');
     const html = page === 'dashboard' ? dashboardPage() : page === 'requests' ? requestsPage() : page === 'admin' ? window.WORTS_WORKSPACE.adminPage() : page === 'help' ? helpPage() : page === 'receipt' ? receiptPage() : page.startsWith('request') ? recordPage() : page === 'create/1' ? typePage() : page === 'create/2' ? detailsPage() : page === 'create/3' ? attachmentsPage() : page === 'create/4' ? reviewPage() : pageHead('Request not found') + textHtml('This work order is not available. Your other records are unchanged.') + '<goa-link><a href="#/requests">Back to My Requests</a></goa-link>';
     ui.renderPage($('#main'), html);
+    if(page==='create/1') WORTS_INTAKE.sync(db.draft);
     requesterNotice();
     Product.afterRender(db, page);
     window.WORTS_WORKSPACE.afterRender(page);
@@ -4772,6 +4883,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       } : {})
     };
     bytes.set(f.id, file);
+    if (!reply) f.docType = Object.keys(WORTS_INTAKE.filePurposes).find(key=>WORTS_INTAKE.matchesFileName(f.name,key)) || '';
     if (!reply) db.draft.completedSteps = (db.draft.completedSteps || []).filter(n => n !== 3);
     (reply ? db.replyFiles : db.draft.files).push(f);
     simulateFile(f, reply);
@@ -4829,15 +4941,15 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
   }
   function activityEvents() {
-    return Product.activityEvents(db);
+    return Product.activityEvents(db,sentMessages);
   }
   function activity() {
     const owner = db.order.owner || 'FRC team';
     if (db.order.stage === 'Closed' || !db.order.information && !db.order.proposal && db.order.stage !== 'Fulfilling') return '';
     return '<div class="composer"><goa-form-item id="field-reply" data-field="reply" type="textarea" label="Message to ' + esc(owner) + '"><goa-textarea name="reply" value="' + esc(db.reply) + '" width="100%" maxwidth="100%" rows="4" arialabel="Message to ' + esc(owner) + '"></goa-textarea></goa-form-item><div class="reply-attachments"><goa-form-item id="field-replyFiles" data-field="replyFiles" helptext="5 MB per file. Files are stored in this browser."><goa-file-upload-input id="reply-upload" variant="button" maxfilesize="5MB"></goa-file-upload-input></goa-form-item></div><div id="reply-files">' + filesList(db.replyFiles) + '</div><div id="reply-feedback" role="status"></div><goa-button-group class="actions product-action-group" alignment="end" gap="relaxed">' + compact('Discard draft', 'discard-reply') + btn('Save draft', 'save-reply') + btn('Save to outbox', 'send-reply', 'primary') + '</goa-button-group></div>';
   }
-  function sentMessages() {
-    return db.order.messages.map(m => '<article class="message"><div class="message-head"><div><h3 data-goa-size="heading-xs">' + esc(m.author || db.order.snapshot.name) + ' <span class="optional">You</span></h3><small data-goa-size="body-xs" data-goa-color="secondary">' + esc(fmt(m.time)) + ' · Saved to outbox — not sent</small></div></div>' + textHtml(m.text) + (m.files?.length ? filesList(m.files, true) : '') + '</article>').join('');
+  function sentMessages(messages = db.order.messages) {
+    return messages.map(m => '<article class="message"><div class="message-head"><div><h3 data-goa-size="heading-xs">' + esc(m.author || db.order.snapshot.name) + ' <span class="optional">You</span></h3><small data-goa-size="body-xs" data-goa-color="secondary">' + esc(fmt(m.time)) + ' · Saved to outbox — not sent</small></div></div>' + textHtml(m.text) + (m.files?.length ? filesList(m.files, true) : '') + '</article>').join('');
   }
   function proposal() {
     return Product.proposal(db);
@@ -4929,8 +5041,12 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     try {
       commit(n => {
         const time = new Date().toISOString();
+        const id = crypto.randomUUID();
+        if (n.order.information?.status === 'required' && !n.order.messages.some(message => message.id && message.id === n.order.information.queuedReplyId)) {
+          n.order.information.queuedReplyId = id;
+        }
         n.order.messages.push({
-          id: crypto.randomUUID(),
+          id,
           author: n.order.snapshot.name,
           time,
           text,
@@ -4957,18 +5073,19 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           activity,
           proposal
         });
-        for (const selector of ['.request-header', '.f02-detail', '.record-pending']) {
+        for (const selector of ['.request-header', '.process-now', '.f02-detail', '.record-pending']) {
           const current = $('#main ' + selector),
             next = projection.content.querySelector(selector);
           if (current && next) current.replaceWith(next);
+          else if (current && !next) current.remove();
         }
       }
-      if ($('#sent-messages')) $('#sent-messages').innerHTML = sentMessages();
       if ($('#activity-events')) $('#activity-events').innerHTML = activityEvents();
       $('[name="reply"]')?.setAttribute('value', '');
       $('[name="reply"]')?.setAttribute('error', 'false');
       if ($('#reply-files')) $('#reply-files').innerHTML = filesList([]);
-      const result = 'Saved to outbox. Not sent: messaging service is not connected.';
+      const result = db.order.information?.queuedReplyId ? 'Your reply is saved in this browser. FRC can review it once delivered. The messaging service is offline.' : 'Saved to outbox. Not sent: messaging service is not connected.';
+      $('.composer .clarification-question')?.remove();
       const target = $('#reply-feedback') || $('#feedback');
       if (target) target.innerHTML = callout(result, 'success', 'Saved to outbox — not sent');
       $('#announcer').textContent = result;
@@ -5086,8 +5203,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     shareResult = null;
     if (success) {
       render(false);
-      const tabs = $('#request-tabs');
-      if (tabs) tabs.setAttribute('initialtab', '2');
+
     }
     restoreModalFocus($('[data-action="share"]'), closingFocus);
   }
@@ -5133,13 +5249,14 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           break;
         case 'record-jump':
           {
-            const target = $(arg === 'proposal' ? '.conversation .product-proposal-card' : '.conversation');
-            if (target) {
-              target.scrollIntoView({
-                block: 'start',
-                behavior: 'instant'
+            const thread=$('.process-thread');
+            if(thread){
+              WORTS_PROCESS.showResource(thread.closest('.work-order-process'),'messages');
+              requestAnimationFrame(()=>{
+                const reply=thread.querySelector('goa-textarea[name="reply"]');
+                (reply||thread).scrollIntoView({block:'center',behavior:'instant'});
+                if(reply)ui.focusControl(reply);
               });
-              ui.focusHeading(target.querySelector('h2,h3,goa-text[as="h2"],goa-text[as="h3"]') || target);
             }
             break;
           }
@@ -5373,13 +5490,6 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if(e.target.matches?.('goa-drawer#action-modal')&&dialog?.kind==='date-calendar'&&!busy)closeDialog();
     if(e.target.matches?.('goa-drawer#share-modal')&&!busy)closeShare();
   },true);
-  document.addEventListener('focusin', e => {
-    const section = e.target.closest?.('[data-topic]');
-    if (section && activeTopic !== section.dataset.topic) {
-      activeTopic = section.dataset.topic;
-      refreshGuide();
-    }
-  });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || busy) return;
     if (ui.dropdownOwnsEscape(e)) {
@@ -5435,6 +5545,25 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       picker.dispatchEvent(new CustomEvent('_change',{detail:event.detail,bubbles:true,composed:true}));
     }
   }, true);
+  function changeNeeds(key,add){
+    const selected=new Set(db.draft.intakeNeeds||[]);
+    if(add)selected.add(key);else selected.delete(key);
+    db.draft.intakeNeeds=[...selected];workingDirty=true;
+    $('#intake-picker').innerHTML=WORTS_INTAKE.picker(db.draft);
+    WORTS_INTAKE.sync(db.draft);
+    focusControl($('goa-dropdown[name="furnitureNeed"]'));
+  }
+  document.addEventListener('click',event=>{
+    const card=event.target.closest?.('[data-intake-card]');
+    if(!card || event.composedPath().includes(card.querySelector('goa-radio-item')))return;
+    card.querySelector('goa-radio-item').shadowRoot?.querySelector('input')?.click();
+  });
+  document.addEventListener('_click',event=>{
+    if(event.target.id==='intake-apply'){
+      const value=WORTS_INTAKE.recommendation(db.draft);
+      if(value){updateField('subtype',value);focusControl($('goa-radio-item[name="subtype"][value="'+CSS.escape(value)+'"]'));}
+    }else if(event.target.hasAttribute('data-intake-remove'))changeNeeds(event.target.dataset.intakeRemove,false);
+  });
   document.addEventListener('_change', handleChange);
   document.addEventListener('_input', e => {
     if (e.detail?.name) handleChange(e);
@@ -5567,5 +5696,5 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
 })();
 
 </script>
-<script src="cmac.js"></script><script src="requester-bridge.js"></script>
+<script src="requester-bridge.js"></script>
 </body></html>

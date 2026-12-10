@@ -89,7 +89,8 @@
     return '<section class="furniture-card conversation"><h2>Conversation</h2>' +
       (request.thread.length ? '<ol class="furniture-thread">' + request.thread.map(message =>
         '<li><div class="furniture-thread-head"><strong>' + esc(message.actor) + '</strong><time datetime="' +
-        esc(message.at) + '">' + timestamp(message.at) + '</time></div><p>' + esc(message.text) + '</p></li>').join('') +
+        esc(message.at) + '">' + timestamp(message.at) + '</time></div><p>' + esc(message.text) + '</p>' +
+        (message.files?.length ? window.FurnitureCmacUI.evidence(message.files, request.id) : '') + '</li>').join('') +
         '</ol>' : '<p class="furniture-meta">Messages about this request will appear here.</p>') + '</section>';
   }
 

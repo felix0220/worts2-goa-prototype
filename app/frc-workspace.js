@@ -165,6 +165,7 @@
     main.classList.toggle('dashboard-example', page === 'dashboard');
     main.classList.toggle('dashboard-pilot', page === 'dashboard');
     const ui = window.WORTS_UI;
+    window.FurnitureCmacUI.cleanup();
     main.innerHTML = page === 'dashboard' ? dashboard(records) : page === 'requests' ? queue() :
       page === 'admin' ? window.WORTS_WORKSPACE.adminPage() : page === 'help' ? helpPage() :
       request ? view.requestPanel(request, { queue: 'Request Queue', action: staffActions(request), after: activity(request) }) :
@@ -173,6 +174,7 @@
     if (!request) window.WORTS_WORKSPACE.afterRender(page);
     if (page === 'requests') filterQueue(records);
     ui.enhance(main);
+    if (request) window.FurnitureCmacUI.restore(main, request);
     updateEstimate();
     refresh = () => render({ top: false, getScroller, syncNavigation, helpPage });
     if (top) {
@@ -196,6 +198,10 @@
     });
   }
   main.addEventListener('_click', event => {
+    if (selectedRequest && event.target.closest('[data-cmac-action="retry"]')) {
+      window.FurnitureCmacUI.restore(main, requests().find(item => item.id === selectedRequest));
+      return;
+    }
     const control = event.target.closest('goa-button[data-demo-action]');
     if (!control || !selectedRequest) return;
     try {
