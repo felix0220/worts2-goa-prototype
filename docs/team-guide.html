@@ -45,6 +45,7 @@
   <div class="journey-header">
     <h3>Working together on GitHub</h3>
     <span class="text-small text-muted">Practice the team workflow. Review decisions here are simulated.</span>
+    <a href="#project-title">Follow a request through the prototype</a>
     <a href="#handbook-title">New to GitHub? Walk through a real PR.</a>
   </div>
   <div class="journey-controls">
@@ -151,6 +152,63 @@
   new ResizeObserver(graphic).observe(get('svg'));render();
 })();
 </script>
+
+<section class="handbook" aria-labelledby="project-title">
+<h2 id="project-title">Inside WORTS 2: follow one furniture request</h2>
+<p>Kevin requests four recycled chairs. A coordinator reviews them. Later, a client sees a proposal. Start with this question: <strong>when Kevin clicks Submit, where do the four chairs go?</strong></p>
+<details open><summary>What runs where?</summary>
+<p>GitHub holds the instructions for building the experience. When you open WORTS, your browser receives the pages, JavaScript, pictures and a small set of policy files. The browser draws the GOA controls, applies the furniture rules and saves the demonstration records. The local Node server in <code>scripts/serve.cjs</code> delivers files from <code>app/</code> using read requests. It has no endpoint for receiving a submitted work order.</p>
+<p>In a live service, a <strong>backend</strong> is the part running on a server that receives requests, verifies the caller and stores authoritative records for different people to use. In this prototype you can study the equivalent business decisions directly in the browser code. Clicking Submit creates an order that survives a page reload in that browser. The FRC queue shown on the receipt is a simulated destination.</p>
+<dl>
+<dt>GitHub repository</dt><dd>Shared code, example inventory, issues, reviews and automated checks. Your teammates receive these when they get the project.</dd>
+<dt>Browser memory</dt><dd>The current screen and temporary working values. Reloading starts the page code again.</dd>
+<dt>Browser storage</dt><dd>Drafts, orders, coordination history and uploaded file bytes can survive a reload. These belong to the browser profile and site address that created them. A new profile, domain or port gets a different store.</dd>
+</dl>
+<p><a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/scripts/serve.cjs">Read the file server</a> · <a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/docs/ARCHITECTURE.md">Read the project map</a></p>
+</details>
+<details><summary>1. From the address bar to the form</summary>
+<p>Opening <code>/</code> loads <code>app/index.html</code>. That small file directs the browser to <code>requester.html</code>. The larger page brings together the form, validation, draft handling, receipts and GOA controls. Opening <code>/frc.html</code> leads to the same underlying page with the staff role selected. This explains the family resemblance between the two workspaces.</p>
+<p>The GOA component bundle supplies controls such as the button. WORTS decides what a click means. For a question about a button’s appearance, start in <code>docs/DESIGN.md</code>. For a question about whether submitting an incomplete request is allowed, look for <code>submit()</code> in the requester page. The same visible button leads to two different places to investigate.</p>
+<p><a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/app/index.html">Requester entry</a> · <a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/app/frc.html">Coordinator entry</a></p>
+</details>
+<details><summary>2. From four recycled chairs to a saved draft</summary>
+<p>The catalogue in <code>app/inventory-data.js</code> holds illustrative items, including the information needed to show an image and dimensions. The request can hold multiple selections with quantities. Four chairs and two tables are two lines. Each selected item can carry a <strong>snapshot</strong>, a copy of the details at selection time. This lets the submitted record refer to what Kevin actually chose. The catalogue represents a possible inventory integration. It does not query or reserve real warehouse stock.</p>
+<p>A new draft gets its own identifier starting with <code>LOCAL-</code>. The requester store keeps records keyed by identifier. That is why resuming one draft can bring back its own details. Saving a draft preserves editable work. To understand who needs to act next, look at the order created at submission.</p>
+<p><a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/app/inventory-data.js">Read the sample catalogue</a> · <a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/app/requester-bridge.js">See how inventory selections enter a request</a></p>
+</details>
+<details><summary>3. Read what Submit actually does</summary>
+<ol>
+<li><strong>Validate.</strong> In <code>app/requester.html</code>, find <code>async function submit()</code>. It checks whether the form is ready, whether submission is already in progress and whether this record already has an order.</li>
+<li><strong>Check the evidence.</strong> It copies the working draft, waits for its attachments to load, and verifies the actual file data is available. A missing file stops submission and leaves the draft available for recovery.</li>
+<li><strong>Write the order.</strong> A successful submission records its reference, submission time, <code>Submitted</code> stage, <code>FRC queue</code> owner, <code>Initial review</code> pending step, submitted snapshot and first activity event. It then opens the receipt.</li>
+<li><strong>Make it available to coordination.</strong> <code>requester-bridge.js</code> recognizes locally submitted demo orders. It calls <code>importSubmission</code> in <code>model.js</code> with the same ID. That function copies the relevant facts into the coordination store and skips an ID already present. Reopening the page can therefore find the order without creating another copy in the queue.</li>
+</ol>
+<p>There are two related records because they answer different questions. The receipt answers “What did Kevin submit?” The coordination record answers “What has happened since?” A later proposal or delivery update can change the second answer while preserving the original request.</p>
+<p><a href="https://github.com/felix0220/worts2-goa-prototype/blob/1b3b366ab96cb2831ad5fbb5cbbc5b70de7954e5/app/requester.html#L4787">Read the submit handler</a> · <a href="https://github.com/felix0220/worts2-goa-prototype/blob/1b3b366ab96cb2831ad5fbb5cbbc5b70de7954e5/app/model.js#L103">Read the import function</a></p>
+</details>
+<details><summary>4. Find the record, the attachment and the status</summary>
+<p><strong>Record text.</strong> The browser’s <code>localStorage</code> holds structured text called JSON. <code>worts-furniture-demo-requester-v1</code> contains requester records. <code>worts-furniture-handoffs-v1</code> contains coordination records. Matching the reference joins the two stories.</p>
+<p><strong>Attachment contents.</strong> A record can contain the filename, size, ID and owning request. Uploaded file contents are saved separately in the <code>files</code> collection of the browser’s IndexedDB database, <code>worts-furniture-demo-files</code>. When restoring an uploaded coordination attachment, the code looks up the bytes by owner and file ID. Seeing a filename alone tells you the record has a reference to a file.</p>
+<p><strong>Status and cost.</strong> <code>request-status.js</code> reads the facts and produces the status for a screen. It distinguishes the handler from the person expected to act next. A real confirmation date with a named source can support an overdue alert. A requested date alone cannot. The rules for timing live in <code>timing-policy.json</code> and the inactivity threshold in <code>status-policy.json</code> is unset. <code>proposal-pricing.js</code> applies the no-charge rule for recycled furniture. A proposal can still be valuable for its photos, dimensions and condition.</p>
+<p><a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/app/request-status.js">Status logic</a> · <a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/app/proposal-pricing.js">Pricing logic</a> · <a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/app/work-order-process.js">Eight milestone records</a></p>
+</details>
+<details><summary>5. Follow a shared proposal and its reply</summary>
+<p>The <code>share</code> function in <code>fulfilment.js</code> checks the recipient and the work order’s eligibility. It creates a handoff with a token, a proposal version, an expiry and a snapshot. The token in <code>external.html#…</code> lets the external view find that handoff in this browser. The demo records preparation of the link. Live email delivery and verified recipient accounts would require connected services.</p>
+<p>When the recipient responds, the prototype checks whether the handoff is still valid and open. A response to an expired, revoked, superseded or already completed link is rejected. A valid response is attached to the corresponding request. For a fulfilment update, the code checks the record’s revision before saving. Think of a revision as the version you were looking at when you opened the form. This check catches a form that was already stale when the action began.</p>
+<p>Try the consequence mentally. If another teammate opens the public code on their own computer, which store contains Kevin’s proposal? Kevin’s browser store does. A real cross-device flow would need a shared database and a service that authenticates the caller, checks permission to access that record, validates the write and stores the files. Publishing the HTML alone provides the interface.</p>
+<p><a href="https://github.com/felix0220/worts2-goa-prototype/blob/1b3b366ab96cb2831ad5fbb5cbbc5b70de7954e5/app/fulfilment.js#L133">Read share, external and respond</a> · <a href="https://github.com/felix0220/worts2-goa-prototype/blob/main/app/external.js">Read the recipient view</a></p>
+</details>
+<details><summary>6. See the evidence yourself in five minutes</summary>
+<ol><li>Ask your agent to run this repo locally and give you the preview address. Open it in a fresh browser profile and use sample data. Sign in with the demo requester. Keep the same browser profile and address throughout.</li>
+<li>In Chrome, open <strong>More tools → Developer tools → Network</strong> and reload. Find <code>requester.html</code>, <code>product-goa.js</code> and <code>status-policy.json</code>. These requests deliver the interface and its rules. Click the policy file and inspect its response.</li>
+<li>Create and save a draft with a recognizable sample title. In Developer Tools open <strong>Application → Local Storage</strong> and select the preview address. Inspect the requester key and find that title in its value. Reload the page and resume the draft. This is persistence you can observe.</li>
+<li>Complete a demo submission and note the reference on the receipt. In the requester store, find that reference and its <code>order.snapshot</code>. Look for the same ID in the coordination store after returning to the workspace. Compare the original submitted facts with the mutable coordination data.</li>
+<li>If you attached a sample file, inspect <strong>Application → IndexedDB → worts-furniture-demo-files → files</strong>. Refresh the storage viewer if necessary. Compare the file entry with the metadata on the request. Use these panels for reading. Clearing storage removes records from that browser.</li>
+</ol>
+<p><strong>What we observed in a fresh browser.</strong> We submitted the built-in chair draft <code>LOCAL-CHAIR14</code>, opened coordination and reloaded. The requester record still showed <code>Submitted</code>, owner <code>FRC queue</code> and its snapshot. The coordination store held exactly one record with that reference. The browser fetched the status policy file and sent zero write requests to the local app server during the exercise.</p>
+<p>You can now predict the scope of an update. Changing the wording of a button affects the interface. Changing whether a confirmation can close a work order affects business rules and evidence. Look at <code>tests/check-cmac.cjs</code> for real test cases that distinguish an accepted delivery, a damaged item and an authorized closure.</p>
+</details>
+</section>
 
 <section class="handbook" aria-labelledby="handbook-title">
 <h2 id="handbook-title">Your first pull request</h2>
