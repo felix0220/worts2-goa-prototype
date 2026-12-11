@@ -2126,6 +2126,7 @@ html[data-theme="dark"] .recharts-cartesian-axis-line,html[data-theme="dark"] .r
 </style>
 <link rel="stylesheet" href="furniture.css">
 <link rel="stylesheet" href="request-status.css">
+<link rel="stylesheet" href="requester-guide.css">
 </head>
 <body class="product-workspace">
 <section id="demo-login" aria-label="Sign in"></section>
@@ -2138,6 +2139,24 @@ html[data-theme="dark"] .recharts-cartesian-axis-line,html[data-theme="dark"] .r
 </goa-work-side-menu>
 <div id="main" tabindex="-1"></div>
 </goa-workspace-layout>
+<section id="f17-home" hidden aria-labelledby="f17-home-title">
+<goa-app-header heading="PRISM" secondarytext="Government of Alberta"></goa-app-header>
+<main><h1 id="f17-home-title" tabindex="-1">PRISM home</h1>
+<goa-container type="non-interactive" accent="thin" padding="relaxed">
+<h2 slot="title">PRISM Requests</h2>
+<goa-text as="p" mt="none" mb="m">Create and track work orders.</goa-text>
+<goa-button type="primary" id="f17-enter">Open PRISM Requests</goa-button>
+</goa-container></main></section>
+<section id="f17-guide" role="dialog" aria-modal="false" tabindex="-1" aria-labelledby="f17-title" aria-describedby="f17-step f17-body" hidden>
+<p id="f17-step"></p>
+<h2 id="f17-title"></h2>
+<p id="f17-body"></p>
+<div id="f17-controls">
+<goa-button id="f17-skip" type="tertiary" size="compact">Skip tour</goa-button>
+<goa-button id="f17-back" type="secondary" size="compact">Back</goa-button>
+<goa-button id="f17-next" type="primary" size="compact">Next</goa-button>
+<goa-button id="f17-done" type="primary" size="compact" hidden>Done</goa-button>
+</div></section>
 <div id="workspace-modal-root"></div><div id="demo-account-modal-root"></div><div id="modal-root"></div><div id="announcer" class="sr-only" aria-live="polite"></div>
 <div id="product-confirmation-root"></div>
 <script src="product-goa.js"></script>
@@ -3303,7 +3322,9 @@ let bridge=null,busy=false,accountReturn=null;
 const root=document.querySelector('#demo-login'),workspace=document.querySelector('goa-workspace-layout');
 const sideMenu=document.querySelector('goa-work-side-menu');sideMenu.setAttribute('user-name',profile.name+' · '+profile.role);sideMenu.setAttribute('user-secondary-text','');
 const roleLabel=profile.role+' · '+profile.ministry;
-root.innerHTML=`<goa-app-header heading="WORTS 2" secondarytext="Work order requests" url="#/dashboard"></goa-app-header><main class="demo-login-main"><h1 id="demo-signin-heading" tabindex="-1">Sign in to WORTS 2</h1><p class="demo-intro">Continue with the sample ${escape(profile.role)} account.</p><goa-container type="non-interactive" accent="thin" padding="relaxed"><div class="demo-sample-label"><goa-icon type="person-circle" size="small" ariahidden="true"></goa-icon>Sample account</div><div class="demo-profile"><goa-icon type="person-circle" size="large" ariahidden="true"></goa-icon><div><h2>${escape(profile.name)}</h2><p class="demo-role">${escape(roleLabel)}</p>${profile.email?`<p>${escape(profile.email)}</p>`:''}</div></div><div class="demo-login-actions"><goa-button id="demo-signin" type="primary">Continue as ${escape(profile.name)}</goa-button></div><p class="demo-login-note">No password is needed for this local demo.</p><div id="demo-login-error" class="demo-login-error" role="alert" hidden></div></goa-container></main>`;
+const serviceName=staff?'WORTS 2':'PRISM';
+if(!staff)sideMenu.setAttribute('heading','PRISM Requests');
+root.innerHTML=`<goa-app-header heading="${serviceName}" secondarytext="Work order requests" url="#/dashboard"></goa-app-header><main class="demo-login-main"><h1 id="demo-signin-heading" tabindex="-1">Sign in to ${serviceName}</h1><p class="demo-intro">Continue with the sample ${escape(profile.role)} account.</p><goa-container type="non-interactive" accent="thin" padding="relaxed"><div class="demo-sample-label"><goa-icon type="person-circle" size="small" ariahidden="true"></goa-icon>Sample account</div><div class="demo-profile"><goa-icon type="person-circle" size="large" ariahidden="true"></goa-icon><div><h2>${escape(profile.name)}</h2><p class="demo-role">${escape(roleLabel)}</p>${profile.email?`<p>${escape(profile.email)}</p>`:''}</div></div><div class="demo-login-actions"><goa-button id="demo-signin" type="primary">Continue as ${escape(profile.name)}</goa-button></div><p class="demo-login-note">No password is needed for this local demo.</p><div id="demo-login-error" class="demo-login-error" role="alert" hidden></div></goa-container></main>`;
 document.querySelector('.demo-account-menu').innerHTML=`<p>${escape(profile.name)} · ${escape(profile.role)}</p><goa-button id="demo-account-details" type="tertiary" size="compact">Account details</goa-button><goa-button id="demo-signout" type="text" size="compact">Sign out</goa-button>`;
 function signedIn(){try{return JSON.parse(sessionStorage.getItem(SESSION)||'null')?.account===account;}catch{return false;}}
 function showSession(value,focus=false){
@@ -4451,7 +4472,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     return Product.dashboard(db);
   }
   function helpPage() {
-    return pageHead('Help') + '<section><h2 data-goa-size="heading-s">Furniture request checklist</h2>' + C.guide.map(([title, body]) => '<section><h3 data-goa-size="heading-xs">' + esc(title) + '</h3>' + textHtml(body) + '</section>').join('') + btn('Download checklist', 'checklist-pdf', 'secondary') + '</section><goa-divider></goa-divider><section><h2 data-goa-size="heading-s">Storage and connections</h2>' + textHtml('This local delivery uses prepared demonstration records and stores your work in this browser. New requests, messages and shares are recorded locally; government and email services are not connected. Existing sample history is not a live system response.') + '</section>';
+    const guide=window.WORTS_FRC?'':'<section><h2 data-goa-size="heading-s">Workspace guide</h2><goa-button id="f17-replay" type="secondary" size="compact">Replay five-step guide</goa-button></section><goa-divider></goa-divider>';
+    return pageHead('Help') + guide + '<section><h2 data-goa-size="heading-s">Furniture request checklist</h2>' + C.guide.map(([title, body]) => '<section><h3 data-goa-size="heading-xs">' + esc(title) + '</h3>' + textHtml(body) + '</section>').join('') + btn('Download checklist', 'checklist-pdf', 'secondary') + '</section><goa-divider></goa-divider><section><h2 data-goa-size="heading-s">Storage and connections</h2>' + textHtml('This local delivery uses prepared demonstration records and stores your work in this browser. New requests, messages and shares are recorded locally; government and email services are not connected. Existing sample history is not a live system response.') + '</section>';
   }
   const reportedFields = new Set();
   function detailErrors(d = db.draft) {
@@ -5713,4 +5735,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
 
 </script>
 <script src="requester-bridge.js"></script>
+<script src="vendor/floating-ui/core-1.8.0.min.js"></script>
+<script src="vendor/floating-ui/dom-1.8.0.min.js"></script>
+<script src="requester-guide.js"></script>
 </body></html>

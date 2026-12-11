@@ -8,7 +8,15 @@ const checks = [], errors = [];
 const origin = process.env.DEMO_URL || 'http://127.0.0.1:8911/';
 const check = (name, value) => { assert.ok(value, name); checks.push(name); console.log('PASS', name); };
 const listen = p => p.on('pageerror', e => errors.push(e.message));
-async function signIn(p, staff = false) { await p.goto(origin + (staff ? 'frc.html' : '')); await p.getByRole('button', { name: staff ? 'Continue as Jordan Bennett' : 'Continue as Kevin', exact: true }).click(); await p.locator('#main h1,#main goa-text[as="h1"]').first().waitFor(); }
+async function signIn(p, staff = false) {
+  await p.goto(origin + (staff ? 'frc.html' : ''));
+  await p.getByRole('button', {name: staff ? 'Continue as Jordan Bennett' : 'Continue as Kevin', exact: true}).click();
+  if (!staff) {
+    await p.getByRole('button', {name: 'Open PRISM Requests', exact: true}).click();
+    await p.getByRole('button', {name: 'Skip tour', exact: true}).click();
+  }
+  await p.locator('#main h1,#main goa-text[as="h1"]').first().waitFor();
+}
 async function open(p, id) { await p.evaluate(id => location.hash = '/request/' + id + '/activity', id); await p.locator('#furniture-coordination[data-ref="' + id + '"]').waitFor(); }
 async function input(form, name, value) { const host = form.locator('goa-input[name="' + name + '"],goa-textarea[name="' + name + '"]'); await host.locator('input,textarea').fill(String(value)); }
 async function select(form, name, value) { const host=form.locator('goa-dropdown[name="'+name+'"]'); const label=await host.locator('goa-dropdown-item[value="'+value+'"]').getAttribute('label'); await host.getByRole('combobox').click(); await host.getByText(label,{exact:true}).click(); }
