@@ -27,6 +27,8 @@ async function checkGuide(browser, width) {
       await guide.getByRole('heading', { name: title, exact: true }).waitFor();
       assert.equal(await guide.locator('#f17-step').innerText(), 'Step ' + (i + 1) + ' of 5');
       assert.ok((await guide.locator('#f17-body').innerText()).trim());
+      const bounds = await guide.boundingBox();
+      assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1, 'popover fits the viewport');
       if (i === 0) {
         await screenshot('first-visit');
         // Scroll the product's real overflow ancestor, including a slotted workspace.

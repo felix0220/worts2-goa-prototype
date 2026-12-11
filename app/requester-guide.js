@@ -69,8 +69,8 @@
     const request=++revision;
     const {x,y,middlewareData}=await computePosition(node,card,{
       strategy:'fixed',
-      placement:index===2?'right-start':'bottom-start',
-      middleware:[offset(10),flip({padding:12}),shift({padding:12}),hide()]
+      placement:index===2 && !matchMedia('(max-width: 623px)').matches?'right-start':'bottom-start',
+      middleware:[offset(10),flip({padding:12,fallbackAxisSideDirection:'end'}),shift({padding:12}),hide()]
     });
     if(request!==revision || !node.isConnected || node!==anchor)return;
     card.style.left=x+'px';
