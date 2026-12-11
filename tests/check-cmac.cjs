@@ -38,6 +38,50 @@ async function share(p, kind, name, email) {
   await p.locator('#cmac-external a[target="_blank"]').first().waitFor();
   return p.locator('#cmac-external a[target="_blank"]').last().getAttribute('href');
 }
+async function verifyProposalCoverage(requester, coordinator) {
+  const orders = await requester.evaluate(() => {
+    const records = JSON.parse(localStorage.getItem(WORTS_PRODUCT.key)).records;
+    return Object.values(records).flatMap(({ order }) => {
+      const proposal = WORTS_PRICING.forOrder(order);
+      if (!proposal) return [];
+      return [{
+        id: order.reference,
+        coordinated: !!FurnitureFulfilment.record(order.reference)?.proposals.length,
+        lines: proposal.lines.map(line => ({
+          title: line.quantity + ' × ' + line.name,
+          image: line.image?.src || (line.photo ? 'assets/' + line.photo + '.jpg' : null),
+          match: line.matchNote?.trim() || 'No matching or suitability note was supplied.'
+        }))
+      }];
+    });
+  });
+  assert.ok(orders.some(order => order.coordinated) && orders.some(order => !order.coordinated));
+  for (const { id, coordinated, lines } of orders) {
+    const tab = coordinated ? 'activity' : 'proposal';
+    await requester.goto(origin + 'requester.html#/request/' + id + '/' + tab);
+    await requester.waitForFunction(ref => WORTS_PRODUCT.ref === ref, id);
+    const region = requester.locator(coordinated ? '.cmac-record .f03-proposal' : '.proposal-layout .f03-proposal');
+    await region.waitFor({state:'attached'});
+    const cards = region.locator('article.furniture-line');
+    assert.equal(await cards.count(), lines.length, id);
+    for (const [i, expected] of lines.entries()) {
+      const card = cards.nth(i);
+      assert.equal(await card.getByRole('heading', { level: 3, includeHidden: true, name: expected.title, exact: true }).count(), 1, id);
+      assert.equal(await card.locator('img').evaluateAll(imgs => imgs[0]?.getAttribute('src') ?? null), expected.image, id);
+      assert.equal(await card.getByText('No image shown', { exact: true }).count(), expected.image ? 0 : 1, id);
+      assert.ok((await card.locator('.furniture-line-info .furniture-copy').textContent()).includes(expected.match), id);
+    }
+    if (coordinated) {
+      await open(coordinator, id);
+      const staffView = coordinator.locator('#furniture-coordination .f03-proposal');
+      await staffView.waitFor({state:'attached'});
+      const content = el => Array.from(el.querySelectorAll('dt,dd,.furniture-copy,img,h3,goa-text[as="h3"]'), node =>
+        node.getAttribute('src') || node.textContent.trim());
+      assert.deepEqual(await staffView.evaluate(content), await region.evaluate(content), id);
+    }
+    check('Shared F03 proposal uses the items and evidence for ' + id, true);
+  }
+}
 async function flow(b) {
   const c = await b.newContext({ viewport: { width: 1440, height: 1000 } }), p = await c.newPage(); listen(p);
   await signIn(p);
@@ -148,11 +192,22 @@ async function flow(b) {
   check('FRC decision history uses the submitted name', (await staff.locator('goa-callout[heading="Changes requested"]').innerText()).includes('Alex R. · Proposal v1'));
   check('Activity credits the respondent', (await staff.locator('.activity-history').innerText()).includes('Alex R. · External response'));
   await staff.getByRole('heading', { name: 'Prepare proposal', exact: true }).waitFor();
-  await staff.getByLabel('Black mesh task chair quantity').fill('0'); await staff.getByLabel('Upholstered task chair quantity').fill('4'); await staff.getByRole('button', { name: 'Prepare proposal', exact: true }).click();
+  await staff.getByLabel('Black mesh task chair quantity').fill('0');
+  await staff.getByLabel('Upholstered task chair quantity').fill('4');
+  const matchNote = 'Fabric option differs from the original mesh preference.';
+  await staff.locator('[data-match-note="ST-CHR-123"] textarea').fill(matchNote);
+  await staff.getByRole('button', { name: 'Prepare proposal', exact: true }).click();
   check('An existing FRC action invalidates a stale CMAC form revision',await p.evaluate(revision=>{try{FurnitureFulfilment.act('PR-2026-1027','message',{revision,note:'stale form'});return false;}catch(e){return /changed/.test(e.message);}},beforeStaffRevision));
   await p.reload(); check('FRC and CMAC use independent links and sessions with shared work-order updates', await p.locator('html[data-demo-auth="in"]').count() === 1 && await staff.locator('html[data-demo-auth="in"]').count() === 1);
+  await p.locator('.f03-proposal').getByText(matchNote, { exact: false }).waitFor();
+  check('A revised proposal shows the coordinator’s matching note on the proposed item',
+    (await p.locator('.f03-proposal article').filter({ hasText: matchNote }).innerText()).includes('Upholstered task chair'));
   await client.goto(clientURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Old proposal link cannot act on a newer version', true);
   const v2URL = await share(p, 'proposal', 'Morgan Lee', 'morgan.lee@example.test'); await client.goto(v2URL);
+  check('Shared item cards use the F03 layout and expose only recipient timing', await client.locator('.furniture-quote.f03-proposal article.furniture-line').count() === 2 &&
+    await client.locator('.f03-item-timing dt').allTextContents().then(rows => rows.length === 2 && rows.every(row => row === 'Estimated delivery')) &&
+    await client.getByText('Match to request', {exact:true}).count() === 0);
+  check('The existing recipient view keeps its original proposal content', await client.getByText(matchNote, { exact: false }).count() === 0);
   check('A revised proposal uses its own recipient', await p.locator('.f02-next-actor').innerText() === 'Morgan Lee · Client');
   form = client.locator('form'); await input(form, 'external-person', 'Morgan Lee'); await select(form, 'external-choice', 'accepted'); await client.getByRole('button', { name: 'Submit response' }).click(); await client.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
   await p.reload(); check('Selection confirmation does not automatically deliver, pay or close', await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').stage==='accepted'&&!FurnitureFulfilment.data(FurnitureFulfilment.record('PR-2026-1027')).closure));
@@ -166,6 +221,7 @@ async function flow(b) {
     const closed=F.record('CMAC-2026-2104');try{F.act(closed.id,'message',{revision:closed.revision||0,note:'edit closed'});result.closed=false;}catch{result.closed=true;}
     return result;
   });check('Stale saves and edits to closed work orders are rejected',guards.stale&&guards.closed);
+  await verifyProposalCoverage(p, staff);
   await c.close();
 }
 async function creation(b) {

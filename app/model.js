@@ -180,7 +180,10 @@
           requireValue(Number.isInteger(quantity) && quantity >= 0, 'Enter whole quantities of zero or more.');
           requireValue(!quantity || request.facts.subtype !== 'Recycle' || item.type === 'Recycled', 'A Recycle proposal can only include no-charge recycled furniture.');
           requireValue(item.stock === null || quantity <= item.stock, item.name + ' has ' + item.stock + ' sample units available.');
-          return quantity ? [itemSnapshot(item, quantity)] : [];
+          if (!quantity) return [];
+          const line = itemSnapshot(item, quantity);
+          const matchNote = String(input.matchNotes?.[item.id] || '').trim();
+          return [matchNote ? { ...line, matchNote } : line];
         });
         requireValue(lines.length && lines.reduce((total, line) => total + line.quantity, 0) === request.facts.quantity,
           'The proposal quantity must match the ' + request.facts.quantity + ' requested items.');

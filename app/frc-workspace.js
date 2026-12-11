@@ -31,7 +31,11 @@
         '<goa-details heading="Preview furniture">' + view.photo(item) + view.specs(item) + '</goa-details></div>' +
         '<label class="furniture-field"><span>Quantity</span><input type="number" inputmode="numeric" min="0" step="1" ' +
         'data-quantity="' + esc(item.id) + '" aria-label="' + esc(item.name + ' quantity') + '" value="' +
-        quantity + '"></label></div>';
+        quantity + '"></label>' +
+        '<div class="frc-proposal-match"><goa-form-item label="Match to request (optional)" helptext="Describe known similarities, differences or fit checks for this item.">' +
+        '<goa-textarea data-match-note="' + esc(item.id) + '" arialabel="' + esc('Match to request for ' + item.name) +
+        '" value="' + esc(previous.find(line => line.id === item.id)?.matchNote || '') +
+        '" width="100%" maxwidth="100%" rows="2"></goa-textarea></goa-form-item></div></div>';
     }).join('');
     return '<section class="furniture-card"><h2>Prepare proposal</h2><p>Choose ' + request.facts.quantity +
       (requested.length ? ' items, keeping each requested type and quantity. ' : ' items. ') + 'Warehouse recycled furniture is provided at no charge.</p><div class="furniture-estimator">' +
@@ -206,7 +210,9 @@
     if (!control || !selectedRequest) return;
     try {
       const request = demo.act(selectedRequest, control.dataset.demoAction, {
-        message: main.querySelector('#frc-question')?.value, quantities: readQuantities()
+        message: main.querySelector('#frc-question')?.value, quantities: readQuantities(),
+        matchNotes: Object.fromEntries([...main.querySelectorAll('[data-match-note]')].map(control =>
+          [control.dataset.matchNote, control.value]))
       });
       refresh();
       document.querySelector('#announcer').textContent = label(request);
