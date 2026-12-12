@@ -17,10 +17,16 @@
     const fields = U.input('external-person', 'Your name') + (h.kind === 'proposal' ? U.select('external-choice', 'Your decision', [['', 'Choose a decision'], ['accepted', 'Confirm selection'], ['changes', 'Request changes']]) : '') +
       (h.kind === 'delivery' ? U.input('external-date', 'Actual delivery date', '', 'date') + h.lines.map(l => U.input('external-quantity-' + l.id, l.name + ' · delivered quantity (up to ' + l.quantity + ')', '0', 'number')).join('') + U.input('external-source', 'Delivery reference') : '') +
       U.text('external-note', h.kind === 'proposal' ? 'Comments (required when requesting changes)' : 'Your update or requested information') + U.upload();
-    root.innerHTML = `<div class="furniture-stack"><header><p class="furniture-meta">${esc(h.snapshot.ref)} · For ${esc(h.recipient)}</p><h1>${h.kind === 'proposal' ? 'Review furniture proposal' : h.kind === 'delivery' ? 'Report a delivery' : 'Provide requested information'}</h1><p>${esc(h.snapshot.title)}</p></header><goa-callout type="information" heading="What is requested"><p>${esc(h.note || (h.kind === 'proposal' ? 'Review the dimensions, condition and quantities before confirming the selection.' : 'Provide the information requested by the sender.'))}</p></goa-callout>${h.kind === 'proposal' && h.snapshot.proposal ? V.quote(h.snapshot.proposal) : ''}<section class="furniture-card"><h2>Your response</h2><form class="cmac-form furniture-stack" onsubmit="return false">${fields}${U.feedback()}<goa-button type="primary" id="external-submit">Submit response</goa-button></form><p class="furniture-meta">Your response is for this task only. Selection confirmation is separate from purchasing authority, receiving-site confirmation and payment.</p></section>${h.kind === 'proposal' ? '<goa-button type="tertiary" id="external-print">Print / save proposal PDF</goa-button>' : ''}</div>`;
+    root.innerHTML = `<div class="furniture-stack">${h.kind === 'proposal' ? V.clientProposal(h.snapshot, h.recipient, h.note, 'h1') : `<header><p class="furniture-meta">${esc(h.snapshot.ref)} · For ${esc(h.recipient)}</p><h1>${h.kind === 'delivery' ? 'Report a delivery' : 'Provide requested information'}</h1><p>${esc(h.snapshot.title)}</p></header><goa-callout type="information" heading="What is requested"><p>${esc(h.note || 'Provide the information requested by the sender.')}</p></goa-callout>`}<section class="furniture-card"><h2>Your response</h2><form class="cmac-form furniture-stack" onsubmit="return false">${fields}${U.feedback()}<goa-button type="primary" id="external-submit">Submit response</goa-button></form><p class="furniture-meta">Your response is for this task only. Selection confirmation is separate from purchasing authority, receiving-site confirmation and payment.</p></section>${h.kind === 'proposal' ? '<goa-button type="tertiary" id="external-print">Print / save proposal PDF</goa-button>' : ''}</div>`;
   }
   document.addEventListener('_click', async e => {
-    if (e.target.id === 'external-print') return window.print();
+    if (e.target.id === 'external-print') {
+      const handoff = F.external(token);
+      if (!handoff || handoff.closed || handoff.unavailable || handoff.response) return;
+      try { V.openProposalPDF(handoff.snapshot, handoff.recipient); }
+      catch (err) { root.querySelector('.cmac-form-feedback').textContent = err.message; }
+      return;
+    }
     if (e.target.id !== 'external-submit' || saving) return;
     const form = e.target.closest('form'), h = F.external(token), target = e.target;
     saving = true; target.setAttribute('disabled', 'true');

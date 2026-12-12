@@ -2160,7 +2160,7 @@ html[data-theme="dark"] .recharts-cartesian-axis-line,html[data-theme="dark"] .r
 <div id="workspace-modal-root"></div><div id="demo-account-modal-root"></div><div id="modal-root"></div><div id="announcer" class="sr-only" aria-live="polite"></div>
 <div id="product-confirmation-root"></div>
 <script src="product-goa.js"></script>
-<script src="inventory-data.js"></script><script src="timing.js"></script><script src="request-intake.js"></script><link rel="stylesheet" href="request-intake.css"><script src="model.js"></script><script src="fulfilment.js"></script><script src="proposal-pricing.js"></script><script src="request-status.js"></script><script src="work-order-process.js"></script><script src="views.js"></script><script src="cmac.js"></script><script src="frc-workspace.js"></script>
+<script src="inventory-data.js"></script><script src="timing.js"></script><script src="request-intake.js"></script><link rel="stylesheet" href="request-intake.css"><script src="model.js"></script><script src="fulfilment.js"></script><script src="proposal-pricing.js"></script><script src="request-status.js"></script><script src="work-order-process.js"></script><script src="vendor/jspdf/jspdf.umd.min.js" defer></script><script src="views.js"></script><script src="cmac.js"></script><script src="frc-workspace.js"></script>
 <script>
 window.WORTS_CONTENT = Object.freeze({
   version: '0.3-approved',
@@ -2897,7 +2897,7 @@ const facilities=[
 ];
 const intakeOptions={priority:['Standard','Time-sensitive'],funding:['Client Funded','To be confirmed'],reason:['Additional seating','Replace existing furniture','Workplace reconfiguration','Other'],existing:['Existing chairs retained','Some furniture will be replaced','No existing furniture'],space:['No space change','Physical space change']};
 const furnitureItems=['Task chair','Meeting-room chair','Visitor chair','Ergonomic chair','Desk','Height-adjustable desk','Storage cabinet','Workstation','Other furniture'];
-const clients=[{id:'morgan',name:'Morgan Lee',email:'morganlee@goauat.ca'},{id:'alex',name:'Alex Rivera',email:'alex.rivera@example.test'},{id:'cameron',name:'Cameron Brooks',email:'cameron.brooks@example.test'}];
+const clients=FurnitureDemo.proposalRecipients;
 const empty=()=>({draft:{...C.profile,category:'',subtype:'',files:[],step:1,maxStep:1},order:null,reply:'',replyFiles:[],share:{recipient:'',message:''},saved:null});
 const event=(kind,author,time,value)=>({kind,author,time,text:value});
 function preparedRecord(ref,stage,overrides,options={}){
@@ -3037,7 +3037,23 @@ function workspace(data,page,h){
  const demoNotice=o.submission?.mode==='demo'?'<goa-callout type="information" heading="Demo submission" mb="m">This request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.</goa-callout>':'';
  return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+fmt(o.submitted),events:o.events}),o.snapshot);
 }
-function shareContents(data,result){const o=data.order,p=projectedProposal(o);if(!p)return text('No proposal is available for this work order.');if(result)return `<div class="share-success">${WORTS_COMPONENTS.completionMark('prominent')}${text('Not sent. The sharing service is not connected.')}</div><div class="modal-summary">${text(p.title+' · '+p.version)}${text('To: '+result.recipient.name+' · '+result.recipient.email)}${text(priceLabel(p))}</div>${result.message?text(result.message):''}<div slot="actions">${button('Done','done','primary')}</div>`;return `<div id="share-feedback" role="alert"></div><div class="modal-summary">${text(p.title+' · '+p.version)}${text(priceLabel(p))}</div><goa-form-item id="field-recipient" data-field="recipient" label="Client recipient" requirement="required" helptext="Select a recipient from the sample contacts available in this prototype."><goa-dropdown name="recipient" value="${esc(data.share.recipient)}" placeholder="Select a client" width="100%" filterable="true" arialabel="Client recipient">${clients.map(c=>`<goa-dropdown-item value="${c.id}" label="${esc(c.name+' — '+c.email)}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item><div id="selected-recipient"></div><goa-form-item label="Message (optional)"><goa-textarea name="shareMessage" value="${esc(data.share.message)}" rows="4" width="100%" maxwidth="100%" arialabel="Message (optional)"></goa-textarea></goa-form-item><goa-details heading="What will be shared">${text('Only this client-safe proposal version and your optional message. Internal messages and request files are excluded.')}</goa-details>${text('The sharing service is not connected. Your request will be saved to the outbox, not sent.','p','body-xs')}<goa-button-group slot="actions" class="modal-actions product-action-group" alignment="end" gap="relaxed">${button('Cancel','cancel-share')}${button('Save to outbox','send-share','primary')}</goa-button-group>`;}
+function shareContents(data, result) {
+  const order = data.order, proposal = projectedProposal(order);
+  if (!proposal) return text('No proposal is available for this work order.');
+  const view = window.FurnitureView;
+  if (result) {
+    return `<div class="share-success">${WORTS_COMPONENTS.completionMark('prominent')}${text('Not sent. The sharing service is not connected.')}</div>
+      ${view.shareConfirmation({ref: order.reference, version: result.proposal.version, recipient: result.recipients.map(client => client.name).join(', '),
+        email: result.recipients.map(client => client.email).join(', '), time: result.time, next: 'Follow up with the client through your usual channel.'})}
+      ${result.message ? text(result.message) : ''}<div slot="actions">${button('Done','done','primary')}</div>`;
+  }
+  return `<div id="share-feedback" role="alert"></div>
+    <div id="field-recipient" data-field="recipient">${view.proposalRecipients(clients, data.share.recipientIds ?? [data.share.recipient])}</div>
+    <goa-form-item label="Message (optional)"><goa-textarea name="shareMessage" value="${esc(data.share.message)}" rows="4" width="100%" maxwidth="100%" arialabel="Message (optional)"></goa-textarea></goa-form-item>
+    ${view.proposalAttachment(order.reference, 'data-action')}
+    ${text('The sharing service is not connected. Your request will be saved to the outbox, not sent.','p','body-xs')}
+    <goa-button-group slot="actions" class="modal-actions product-action-group" alignment="end" gap="relaxed">${button('Cancel','cancel-share')}${button('Save to outbox','send-share','primary')}</goa-button-group>`;
+}
 let filePromise,fileConnection;
 const unverified=new Set(),fileRecoveryStates=new Map(),fileCycles=new WeakMap();
 function fileDb(){
@@ -4733,14 +4749,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       revalidateReply();
       return;
     }
-    if (name === 'recipient' || name === 'shareMessage') {
+    if (name === 'shareMessage') {
       workingDirty = true;
-      db.share[name === 'recipient' ? 'recipient' : 'message'] = value || '';
-      if (name === 'recipient') {
-        const selected = $('#selected-recipient');
-        if (selected) selected.innerHTML = selectedRecipient();
-        if (reportedFields.has('recipient')) fieldError($('[data-field="recipient"]'), Product.clients.some(client => client.id === db.share.recipient) ? '' : 'Select a client.');
-      }
+      db.share.message = value || '';
       return;
     }
     if (name === 'twoBuildings') {
@@ -5015,9 +5026,10 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       proposal
     });
   }
-  function selectedRecipient() {
-    const client = Product.clients.find(row => row.id === db.share.recipient);
-    return client ? textHtml('To: ' + client.name + ' · ' + client.email, 'p', 'body-s', 'secondary') : '';
+  function shareRecipients() {
+    const modal = $('#share-modal');
+    const ids = modal ? window.FurnitureView.selectedRecipients(modal) : db.share.recipientIds ?? [db.share.recipient];
+    return Product.clients.filter(client => ids.includes(client.id));
   }
   function modalContents() {
     return Product.shareContents(db, shareResult);
@@ -5161,14 +5173,13 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   }
   async function sendShare() {
     if (busy) return;
-    const client = Product.clients.find(row => row.id === db.share.recipient);
-    if (!client) {
-      $('#share-feedback').replaceChildren();
-      reportedFields.add('recipient');
-      fieldError($('[data-field="recipient"]'), 'Select a client.');
-      focusControl($('[name="recipient"]'));
+    const recipients = shareRecipients();
+    if (!recipients.length) {
+      $('#share-feedback').textContent = 'Select at least one client.';
+      $('#share-modal .f04-recipient-picker summary')?.focus();
       return;
     }
+    const names = recipients.map(client => client.name).join(', ');
     const message = db.share.message.trim();
     setPending('share');
     $('#share-feedback').innerHTML = textHtml('Saving sharing request…');
@@ -5177,29 +5188,22 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     try {
       commit(n => {
         const time = new Date().toISOString();
-        const share = {
-          id: crypto.randomUUID(),
-          time,
-          recipient: {
-            ...client
-          },
-          message,
-          proposal: Product.shareSnapshot(db),
-          deliveryStatus: 'held'
-        };
-        n.order.shares.push(share);
+        const proposal = Product.shareSnapshot(db);
+        n.order.shares.push(...recipients.map(client => ({
+          id: crypto.randomUUID(), time, recipient: { ...client }, message, proposal, deliveryStatus: 'held'
+        })));
         n.order.events.push({
           kind: 'shared',
           author: n.order.snapshot.name,
           time,
-          text: 'Sharing request saved for ' + client.name + '. Not sent.'
+          text: 'Sharing request saved for ' + names + '. Not sent.'
         });
         n.share = {
           recipient: '',
           message: ''
         };
       }, true);
-      shareResult = db.order.shares.at(-1);
+      shareResult = { ...db.order.shares.at(-1), recipients };
       const m = $('#share-modal');
       if (m) {
         m.setAttribute('heading', 'Saved to outbox');
@@ -5211,9 +5215,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         shareResult = null;
         modal = false;
         render(false);
-        notice('Sharing request saved for ' + client.name + '. Not sent: sharing service is not connected.');
+        notice('Sharing request saved for ' + names + '. Not sent: sharing service is not connected.');
       }
-      $('#announcer').textContent = 'Saved to outbox for ' + client.name + '. Not sent.';
+      $('#announcer').textContent = 'Saved to outbox for ' + names + '. Not sent.';
     } catch (e) {
       const target = $('#share-feedback') || $('#feedback');
       if (target) target.innerHTML = callout(e.message, 'emergency');
@@ -5478,6 +5482,15 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         case 'done':
           closeShare();
           break;
+        case 'proposal-pdf-preview':
+        case 'proposal-pdf-download':
+        case 'proposal-pdf-print': {
+          const proposal = Product.shareSnapshot(db);
+          const names = shareRecipients().map(client => client.name).join(', ');
+          try { await window.FurnitureView.proposalPDFAction(cmd.slice('proposal-pdf-'.length), {ref: proposal.reference, title: proposal.title, proposal}, names); }
+          catch (err) { $('#share-feedback').textContent = err.message; }
+          break;
+        }
         case 'send-share':
           await sendShare();
           break;
@@ -5531,16 +5544,6 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || busy) return;
     if (ui.dropdownOwnsEscape(e)) {
-      if (e.composedPath().some(node => node instanceof Element && node.id === 'share-modal')) {
-        const control = e.composedPath().find(node => node instanceof Element && node.matches('goa-dropdown[name="recipient"]'));
-        if (control) {
-          const next = control.cloneNode(true);
-          next.setAttribute('value', db.share.recipient);
-          control.replaceWith(next);
-          ui.enhance($('#share-modal'));
-          requestAnimationFrame(() => { if (next.isConnected) focusControl(next); });
-        }
-      }
       e.stopPropagation();
       return;
     }
@@ -5601,6 +5604,11 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       const value=WORTS_INTAKE.recommendation(db.draft);
       if(value){updateField('subtype',value);focusControl($('goa-radio-item[name="subtype"][value="'+CSS.escape(value)+'"]'));}
     }else if(event.target.hasAttribute('data-intake-remove'))changeNeeds(event.target.dataset.intakeRemove,false);
+  });
+  document.addEventListener('change', event => {
+    if (!event.target.matches('#share-modal input[name="proposal-recipient"]')) return;
+    db.share.recipientIds = window.FurnitureView.selectedRecipients($('#share-modal'));
+    workingDirty = true;
   });
   document.addEventListener('_change', handleChange);
   document.addEventListener('_input', e => {
