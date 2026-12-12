@@ -611,6 +611,7 @@ goa-work-side-menu{--goa-work-side-menu-width-open:min(17.5rem,100vw)}
 .product-workspace .product-summary-budget-fields dt{color:var(--goa-color-text-secondary);margin-bottom:var(--goa-space-xs)}
 .product-workspace .product-summary-budget-fields dd{margin:0;overflow-wrap:anywhere}
 .product-workspace .conversation,.product-workspace .product-proposal-card{scroll-margin-top:var(--worts-sticky-clearance)}
+.product-workspace [data-request-action-destination]{scroll-margin-block-start:calc(var(--worts-sticky-clearance) + var(--goa-space-m))}
 .product-workspace .event goa-details{display:block}
 .product-workspace .request-filters goa-dropdown{--goa-dropdown-compact-height:44px}
 @media(max-width:623px){.product-workspace .product-unified-summary .record-summary-fields{gap:var(--goa-space-s)}
@@ -2094,17 +2095,25 @@ body.product-workspace goa-work-side-menu{--goa-space-xl:var(--goa-space-l)}
 .workspace-account-summary>div{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:var(--goa-space-m)}
 .workspace-account-summary dt{color:var(--goa-color-text-secondary);font:var(--goa-typography-body-xs)}
 .workspace-account-summary dd{margin:0;font:var(--goa-typography-body-s);overflow-wrap:anywhere}
-.workspace-search-count{margin:var(--goa-space-m) 0;font:var(--goa-typography-body-xs);color:var(--goa-color-text-secondary)}
-.workspace-search-list{display:grid;gap:var(--goa-space-s);list-style:none;margin:0;padding:0}
-.workspace-search-list li{margin:0;padding:0;min-width:0}
-.workspace-search-list goa-link{display:block}
-.workspace-search-list a{display:grid;gap:var(--goa-space-xs);min-width:0;padding:var(--goa-space-s) var(--goa-space-m);border:1px solid var(--goa-color-greyscale-200);border-radius:var(--goa-border-radius-m);text-decoration:none;color:var(--goa-color-text-default);background:var(--goa-color-surface-page)}
-.workspace-search-list a:hover{background:var(--goa-color-greyscale-50)}
-.workspace-search-list a:focus-visible{outline:var(--goa-border-width-l) solid var(--goa-color-interactive-focus);outline-offset:2px}
-.workspace-search-identity{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:var(--goa-space-s);font-weight:var(--goa-font-weight-bold);color:var(--goa-color-interactive-default)}
+.workspace-search-count{margin:var(--goa-space-s) 0;font:var(--goa-typography-body-xs);color:var(--goa-color-text-secondary)}
+.workspace-search-list{display:grid;gap:var(--goa-space-xs);list-style:none;margin:0;padding:0}
+.workspace-search-list li{position:relative;display:grid;gap:var(--goa-space-2xs);min-width:0;padding:var(--goa-space-s) var(--goa-space-m);border:1px solid var(--goa-color-greyscale-200);border-radius:var(--goa-border-radius-m);background:var(--goa-color-surface-page)}
+.workspace-search-list li:hover{background:var(--goa-color-greyscale-50)}
+.workspace-search-list li:focus-within{outline:var(--goa-border-width-m) solid var(--goa-color-interactive-focus);outline-offset:-2px}
+.workspace-search-list [data-workspace-result]::before{content:'';position:absolute;inset:0}
+.workspace-search-identity{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:var(--goa-space-xs)}
+.workspace-search-identity a{font-weight:var(--goa-font-weight-bold)}
 .workspace-search-location{font:var(--goa-typography-body-xs);color:var(--goa-color-text-secondary);overflow-wrap:anywhere}
-.workspace-search-list strong{font:var(--goa-typography-body-s);overflow-wrap:anywhere}
-.workspace-search-empty{padding-block:var(--goa-space-l);font:var(--goa-typography-body-s)}
+.workspace-search-title{font:var(--goa-typography-body-s);font-weight:var(--goa-font-weight-bold);overflow-wrap:anywhere}
+.workspace-search-empty{margin:0;padding-block:var(--goa-space-s);font:var(--goa-typography-body-s)}
+@media (max-width:623px){
+  goa-modal#workspace-search-modal{
+    --goa-modal-heading-padding-mobile:var(--goa-space-m);
+    --goa-modal-content-padding-mobile:var(--goa-space-xs) var(--goa-space-m) var(--goa-space-s);
+    --goa-modal-content-gap-small-screen:var(--goa-space-xs);
+  }
+  .workspace-search-list li{padding-inline:var(--goa-space-s)}
+}
 html[data-theme="dark"] .demo-login-main{color:var(--goa-color-text-default)}
 html[data-theme="dark"] .recharts-default-tooltip{background:var(--goa-color-surface-page)!important;border-color:var(--goa-color-greyscale-200)!important;color:var(--goa-color-text-default)!important}
 html[data-theme="dark"] .dashboard-stat-card--important{--goa-color-important-text-dark:var(--goa-color-important-text)}
@@ -2605,21 +2614,21 @@ Error generating stack: `+n.message+`
     const body=`<div class="request-card__badges">${badge('Draft')}${s.subtype ? `<span class="request-card__context">${esc(s.subtype)}</span>` : ''}</div>${location ? `<span class="request-card__location">${esc(location)}</span>` : ''}<span class="request-card__context request-card__identity">${esc(id)}</span>`;
     return frame('draft',id,primary,date(d.saved,'draft'),body);
   }
-  function order({id,d,m,time,action}) {
+  function order({id,d,shortTitle=cardTitle(d.order.snapshot),location}) {
     const o=d.order, status=window.WORTS_REQUEST_STATUS.read(d), unread=o.unread ? '<span class="unread-dot" aria-label="Unread update"></span>' : '';
-    const body=`<span class="request-card__description">${esc(cardTitle(o.snapshot))}</span>${WORTS_REQUEST_STATUS.badges(status)}<span class="request-card__location">${esc([o.snapshot.building,o.snapshot.city,o.snapshot.floor].filter(Boolean).join(' · '))}</span>${WORTS_REQUEST_STATUS.people(status,{includeNext:false})}`;
+    const body=`<span class="request-card__description">${esc(shortTitle)}</span>${WORTS_REQUEST_STATUS.badges(status)}<span class="request-card__location">${esc(location ?? [o.snapshot.building,o.snapshot.city,o.snapshot.floor].filter(Boolean).join(' · '))}</span>${WORTS_REQUEST_STATUS.people(status,{includeNext:false})}`;
     return frame('order',id,link(unread+esc(id),recordHref(id)),WORTS_REQUEST_STATUS.updated(status,true),body);
   }
   function activity(event) {
     const type={submitted:'document-text',completed:'checkmark-circle',reply:'chatbubble',shared:'share'}[event.kind] || 'time';
     const summary={review:'Initial review started',assigned:'Coordinator assigned',proposal:'Proposal prepared','information-requested':'Additional information requested','review-complete':'Review completed',fulfilling:'Fulfilment updated',completed:'Work order closed',reply:'Reply saved — not sent',shared:'Sharing request saved — not sent'}[event.kind] || event.text;
     const body=`<div class="request-card__event"><goa-icon type="${type}" size="small" fillcolor="var(--goa-color-text-secondary)" ariahidden="true"></goa-icon><span class="request-card__description">${esc(summary)}</span></div>${event.title ? `<span class="request-card__context">${esc(event.title)}</span>` : ''}`;
-    return frame('activity',event.id,link(esc(event.id),recordHref(event.id)),date(event.time,'activity'),body);
+    return frame('activity',event.id,link(esc(event.action ? event.id + ' — ' + event.action.label : event.id),event.action?.href || recordHref(event.id)),date(event.time,'activity'),body);
   }
   function drafts(rows,id) {
     return `<goa-container class="request-card-collection dashboard-panel" id="${esc(id)}" type="non-interactive" accent="thick" padding="compact" mb="none"><div slot="title"><goa-text as="h2" id="${esc(id)}-heading" size="heading-xs" mt="none" mb="none">Drafts</goa-text></div><div class="request-card-list">${rows.length ? rows.map(draft).join('') : '<goa-text as="p" size="body-s" mt="none" mb="none">No saved drafts.</goa-text>'}</div></goa-container>`;
   }
-  window.WORTS_REQUEST_CARD=Object.freeze({draft,order,activity,drafts});
+  window.WORTS_REQUEST_CARD=Object.freeze({cardTitle,draft,order,activity,drafts});
 })();
 
 </script><script>
@@ -2641,10 +2650,14 @@ function reportingRange(period,now){
  const year=today.slice(0,4),startLabel=short(start+'T18:00:00Z')+(start.slice(0,4)!==year?', '+start.slice(0,4):'');
  return {period,start,end:end.toISOString().slice(0,10),today,asOf:now.getTime(),label:period==='week'?'This week':'This month',dates:startLabel+'–'+short(today+'T18:00:00Z')+', '+year};
 }
-function model(records,meta,{period='month',now=new Date()}={}){
- const orders=Object.entries(records).filter(([,d])=>d.order).map(([id,d])=>({id,d,m:meta(d),time:d.order.events.at(-1)?.time||d.order.submitted}));
+function model(records,meta,{period='month',now=new Date(),describe}={}){
+ const orders=Object.entries(records).filter(([,d])=>d.order).map(([id,d])=>({id,d,...(describe?.(id,d) || {shortTitle:WORTS_REQUEST_CARD.cardTitle(d.order.snapshot),location:[d.order.snapshot.building,d.order.snapshot.city,d.order.snapshot.floor].filter(Boolean).join(' · ')}),m:meta(d),time:d.order.events.at(-1)?.time||d.order.submitted}));
  const drafts=Object.entries(records).filter(([,d])=>!d.order).map(([id,d])=>({id,d}));
- const events=orders.flatMap(row=>row.d.order.events.filter(e=>Number.isFinite(Date.parse(e.time))).map((e,index)=>({...e,id:row.id,index,title:row.d.order.snapshot.title}))).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
+ const events=orders.flatMap(row=>row.d.order.events.filter(e=>Number.isFinite(Date.parse(e.time))).map((e,index)=>{
+  const action=row.action;
+  const current=action && e.kind===action.event.kind && e.time===action.event.time && e.text===action.event.text;
+  return {...e,id:row.id,index,title:row.shortTitle,action:current ? action : null};
+ })).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
  const last=events[0]?.time||new Date().toISOString(),end=day(last),endDate=new Date(end+'T12:00:00Z');
  const series=Array.from({length:7},(_,i)=>{const dt=new Date(endDate);dt.setUTCDate(dt.getUTCDate()-6+i);return {key:dt.toISOString().slice(0,10),date:dt.toLocaleDateString('en-CA',{weekday:'short',timeZone:'UTC'}),newCases:0,completed:0,updated:0};});
  for(const event of events){const bucket=series.find(row=>row.key===day(event.time));if(bucket)bucket[event.kind==='submitted'?'newCases':event.kind==='completed'?'completed':'updated']++;}
@@ -2671,9 +2684,9 @@ function orderSelection(m){
  return {rows,title,note,empty};
 }
 function orders(m){const s=orderSelection(m);return widget(s.title,`<p class="dashboard-order-scope">${esc(s.note)}</p><div class="dashboard-queue">${s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`}</div>`,`<goa-button type="tertiary" size="compact" data-action="dashboard-filter:all">View all</goa-button>`,'dashboard-orders');}
-function render(records,{meta}){
- const now=new Date(),m=model(records,meta,{period,now}),hour=Number(new Intl.DateTimeFormat('en-CA',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(now)),greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
- view={records,meta};
+function render(records,{meta,describe}){
+ const now=new Date(),m=model(records,meta,{period,now,describe}),hour=Number(new Intl.DateTimeFormat('en-CA',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(now)),greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
+ view={records,meta,describe};
  const name=window.WORTS_CONTENT.profile.name||'CMAC',date=new Intl.DateTimeFormat('en-CA',{timeZone:zone,weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(now);
  const title=`${greeting}, ${name}`;
  const range=m.hasEvents?short(m.start+'T18:00:00Z')+'–'+short(m.end+'T18:00:00Z')+', '+m.end.slice(0,4):'No recorded activity';
@@ -2691,7 +2704,7 @@ function afterRender(root){
  page.addEventListener('click',event=>{const button=event.composedPath().find(node=>node.dataset?.dashboardJump);if(!button)return;event.preventDefault();event.stopPropagation();jump(page,button.dataset.dashboardJump,event.detail>0);});
  page.querySelector('[name="dashboardClosedPeriod"]')?.addEventListener('_change',event=>{event.stopPropagation();const value=event.detail?.value;if(!['month','week'].includes(value)||value===period)return;period=value;clearFlash();refresh(page);const m=current();announce(m.closedInPeriod.length+' work orders closed '+m.reporting.label.toLowerCase()+'.');});
 }
-function current(){return model(view.records,view.meta,{period});}
+function current(){return model(view.records,view.meta,{period,describe:view.describe});}
 function refresh(root){
  const m=current();for(const def of definitions(m))for(const button of root.querySelectorAll(`[data-dashboard-jump="${def.key}"]`)){button.querySelector('.dashboard-stat-card__value').textContent=def.value;button.querySelector('.dashboard-stat-card__period').textContent=def.context;button.setAttribute('aria-label',`${def.label}: ${def.value}. ${def.context}`);}
  const s=orderSelection(m),panel=root.querySelector('#dashboard-orders');panel.querySelector('#dashboard-orders-heading').textContent=s.title;panel.querySelector('.dashboard-order-scope').textContent=s.note;const queue=panel.querySelector('.dashboard-queue');queue.innerHTML=s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`;window.WORTS_UI.enhance(queue);
@@ -2942,14 +2955,125 @@ try{
 function currentStore(){const raw=localStorage.getItem(KEY);if(raw===null)throw new Error('Product data is unavailable. Keep this page open and retry.');const value=JSON.parse(raw);if(value.version!==1||!value.records||!Object.values(value.records).every(validState))throw new Error('Product data could not be read. Existing data is unchanged.');return value;}
 function persist(data,checkpoint=false){if(!validState(data))throw new Error('Changes could not be saved. The working record is retained.');const next=currentStore(),existing=next.records[selected];if(!existing)throw new Error('This record is no longer available. Keep this page open to recover your work.');if((existing.revision||0)!==(data.revision||0))throw new Error('This record changed in another tab. Keep this page open and download your working copy before reloading.');if(existing.order?.stage==='Closed'){const before=copy(existing.order),after=copy(data.order);delete before.unread;delete after.unread;if(JSON.stringify(before)!==JSON.stringify(after))throw new Error('This work order is closed and read-only.');}const saved=copy(data);saved.revision=(existing.revision||0)+1;next.records[selected]=saved;if(checkpoint)next.checkpoints[selected]=copy(data.draft);localStorage.setItem(KEY,JSON.stringify(next));data.revision=saved.revision;store=next;}
 function route(routeName){if(/^(request(?:\/|$)|receipt$)/.test(routeName))return 'request/'+encodeURIComponent(selected)+'/'+(routeName==='receipt'?'receipt':routeName.split('/').slice(1).join('/')||'activity');if(/^create\//.test(routeName))return 'draft/'+encodeURIComponent(selected)+'/'+routeName.split('/')[1];return routeName;}
-function resolveRoute(raw){const parts=raw.split('/');let id=null,page=raw;if(parts[0]==='request'&&parts.length>1&&!['activity','proposal','attachments','overview'].includes(parts[1])){id=decodeURIComponent(parts[1]);page=parts[2]==='receipt'?'receipt':'request/'+(parts[2]||'activity');}if(parts[0]==='draft'&&parts.length>1){id=decodeURIComponent(parts[1]);page='create/'+(parts[2]||'1');}if(id){store=currentStore();if(!store.records[id])return {page:'not-found',changed:false};const changed=selected!==id;selected=id;return {page,changed};}return {page,changed:false};}
+function resolveRoute(raw) {
+ const [section, reference, tab, actionKey, ...rest] = raw.split('/');
+ const request = section === 'request', draft = section === 'draft';
+ if (!request && !draft) return {page:raw,changed:false};
+ const tabs = ['activity','overview','attachments','receipt','proposal','reply'];
+ const legacy = request && tab === undefined && (!reference || tabs.includes(reference));
+ try {
+  const id = legacy ? selected : decodeURIComponent(reference || '');
+  const target = legacy ? reference || 'activity' : tab || (request ? 'activity' : '1');
+  store = currentStore();
+  const record = Object.hasOwn(store.records,id) && store.records[id];
+  if (request && (!record?.order || !tabs.includes(target) || rest.length || (actionKey !== undefined && !['reply','proposal'].includes(target)))) return {page:'not-found',changed:false};
+  if (draft && (!record || actionKey !== undefined)) return {page:'not-found',changed:false};
+  const key = decodeURIComponent(actionKey || '');
+  const changed = selected !== id;
+  selected = id;
+  const page = draft ? 'create/'+target : target === 'receipt' ? 'receipt' : 'request/'+target;
+  return {page,changed,actionKey:key};
+ } catch (error) {
+  if (!(error instanceof URIError)) throw error;
+  return {page:'not-found',changed:false};
+ }
+}
 function initial(ref=selected){if(failure)throw failure;const record=store.records[ref];return record && copy(record);}
 function startCreate(){const next=currentStore(),id='LOCAL-'+crypto.randomUUID().slice(0,8).toUpperCase();next.records[id]=empty();localStorage.setItem(KEY,JSON.stringify(next));store=next;location.hash='/draft/'+id+'/1';}
 function meta(data){if(!data.order)return {stage:'Draft',owner:'Not assigned',pending:'Request preparation',attention:false};return window.WORTS_REQUEST_STATUS.read(data);}
-function referencesFor(data){const latest=currentStore();return Object.entries(latest.records).filter(([id,d])=>id!==selected&&d.order).map(([id,d])=>{const m=meta(d),s=d.order.snapshot,last=m.updatedAt;return {reference:id,title:s.title,location:[s.building,s.city].filter(Boolean).join(', '),stage:m.stage,action:m.attention?'Action Required':'No action required',attention:m.attention&&m.stage!=='Closed',updated:last,updatedLabel:fmt(last)};});}
+function notificationAction(id,data,record,status) {
+ const order = data.order;
+ if (!order || !status.attention) return null;
+ if (status.actionLabel === 'Provide information') {
+  const question = record ? record.thread.findLast(entry => entry.kind === 'question') :
+   order.events.findLast(entry => entry.kind === 'information-requested' && entry.time === order.information?.requestedAt);
+  if (!question) return null;
+  const event = record ? {...question,time:question.at} : question;
+  return {kind:'reply',key:event.time,label:status.actionLabel,event,href:'#/request/'+encodeURIComponent(id)+'/reply/'+encodeURIComponent(event.time)};
+ }
+ if (status.actionLabel !== 'Review proposal' || (record && record.stage !== 'ready')) return null;
+ const version = record ? record.proposals.at(-1)?.version : order.proposal?.version;
+ if (version == null) return null;
+ // Older coordination records stored only the preparation message.
+ const prepared = record ? record.activity.findLast(entry => entry.proposalVersion === version ||
+  entry.text === 'Prepared proposal v'+version+' for Kevin.') :
+  order.events.findLast(entry => entry.kind === 'proposal' && entry.text === 'Proposal '+version+' prepared.');
+ if (!prepared) return null;
+ const event = record ? {...prepared,time:prepared.at} : prepared;
+ return {kind:'proposal',key:String(version),label:status.actionLabel,event,href:'#/request/'+encodeURIComponent(id)+'/proposal/'+encodeURIComponent(version)};
+}
+function describeRequest(id,data,includeAction=false) {
+ const draft = !data.order;
+ const snapshot = draft ? data.draft : data.order.snapshot;
+ const record = draft ? null : window.FurnitureFulfilment?.record(id);
+ const status = draft ? meta(data) : WORTS_REQUEST_STATUS.read(data,{record});
+ const originalTitle = snapshot.title || 'Untitled request';
+ const title = record?.facts.title || originalTitle;
+ const place = [...new Set([snapshot.building || record?.facts.building, snapshot.city, snapshot.floor || record?.facts.room].filter(Boolean))];
+ const shortTitle = WORTS_REQUEST_CARD.cardTitle({...snapshot,title});
+ const fields = [id,originalTitle,title,shortTitle,WORTS_REQUEST_CARD.cardTitle(snapshot),...place,record?.facts.building,record?.facts.room];
+ return {reference:id,draft,title,shortTitle,location:place.join(' · '),
+  stage:status.stage,statusLabel:status.status,attention:status.attention,updated:status.updatedAt,type:snapshot.subtype || '',
+  searchText:fields.filter(Boolean).join(' '),
+  href:draft ? '#/draft/'+encodeURIComponent(id)+'/'+(snapshot.step||1) : '#/request/'+encodeURIComponent(id)+'/activity',
+  action:includeAction ? notificationAction(id,data,record,status) : null};
+}
+function searchRecords() {
+ return Object.entries(currentStore().records).map(([id,data]) => describeRequest(id,data));
+}
+const normalizeSearch = value => value.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+function matchesRequest(row,query,includeContext=false) {
+ const fields = includeContext ? [row.searchText,row.type,row.stage,row.statusLabel].join(' ') : row.searchText;
+ const haystack = normalizeSearch(fields);
+ return normalizeSearch(query).split(' ').every(term => haystack.includes(term));
+}
+function prioritizeExactReference(rows,query) {
+ const reference = normalizeSearch(query);
+ const index = rows.findIndex(row => normalizeSearch(row.reference) === reference);
+ if (index > 0) rows.unshift(...rows.splice(index,1));
+}
+function destinationAvailable(id,data,tab,key) {
+ if (!key) return tab === 'proposal';
+ const record = window.FurnitureFulfilment?.record(id);
+ const current = notificationAction(id,data,record,WORTS_REQUEST_STATUS.read(data,{record}));
+ return current?.kind === tab && current.key === key;
+}
+function openRequestDestination(root,id,tab,key) {
+ if (!['reply','proposal'].includes(tab)) return;
+ const coordinated = root.querySelector('#furniture-coordination');
+ if (!destinationAvailable(id,initial(id),tab,key)) {
+  root.querySelector('.request-header')?.insertAdjacentHTML('afterend','<goa-callout type="information" heading="This action is no longer available" mb="m">You can review the current work order below.</goa-callout>');
+  return;
+ }
+ let target;
+ if (tab === 'reply') {
+  const thread = root.querySelector('.process-thread');
+  WORTS_PROCESS.showResource(thread?.closest('.work-order-process'),'messages');
+  thread?.querySelector('#cmac-messages goa-details')?.setAttribute('open','true');
+  const question = thread?.querySelector(coordinated ? '#cmac-messages form' : '.clarification-question');
+  if (question) {
+   target = document.createElement('goa-text');
+   target.setAttribute('as','h2');
+   target.setAttribute('size','heading-s');
+   target.setAttribute('mt','none');
+   target.textContent = 'Reply for ' + id;
+   question.before(target);
+  }
+ } else {
+  target = root.querySelector('[data-request-proposal] :is(h2,goa-text[as="h2"])');
+ }
+ if (!target) return;
+ target.setAttribute('data-request-action-destination','');
+ requestAnimationFrame(() => {
+  if (!target.isConnected) return;
+  target.tabIndex = -1;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start',behavior:'instant'});
+ });
+}
 function draftCards(){const rows=Object.entries(currentStore().records).filter(([,d])=>!d.order).map(([id,d])=>({id,d}));return rows.length?`<section class="product-drafts" aria-labelledby="product-drafts-heading">${WORTS_REQUEST_CARD.drafts(rows,'product-drafts')}</section>`:'';}
-function recordCards(rows){const records=currentStore().records;return rows.map(row=>{const d=records[row.reference];if(!d?.order)return '';return WORTS_REQUEST_CARD.order({id:row.reference,d,m:meta(d),time:meta(d).updatedAt});}).join('');}
-function dashboard(data){const records=currentStore().records;return WORTS_DASHBOARD.render(window.FurnitureFulfilment?FurnitureFulfilment.projectRecords(records):records,{meta});}
+function recordCards(rows){const records=currentStore().records;return rows.map(row=>WORTS_REQUEST_CARD.order({id:row.reference,d:records[row.reference],shortTitle:row.shortTitle,location:row.location})).join('');}
+function dashboard(data){const records=currentStore().records;return WORTS_DASHBOARD.render(window.FurnitureFulfilment?FurnitureFulfilment.projectRecords(records):records,{meta,describe:(id,d)=>describeRequest(id,d,true)});}
 function planning(data){return window.WORTS_TIMING.planning(data);}
 const projectedProposal=o=>!window.WORTS_FRC&&window.WORTS_PRICING?WORTS_PRICING.forOrder(o):o.proposal;
 const total=p=>window.WORTS_PRICING?WORTS_PRICING.total(p)/100:p.items.reduce((sum,item)=>sum+item.furniture+item.delivery,0);
@@ -2960,8 +3084,8 @@ function proposal(data) {
   if (!proposal) return text('No proposal is recorded for this work order.');
   const deliveryTiming = WORTS_REQUEST_STATUS.forReference(order.reference).deliveryTiming;
   return `<div class="proposal-layout">
-    <section class="proposal-main">
-      <h2 data-goa-size="heading-s">Furniture proposal</h2>
+    <section class="proposal-main" data-request-proposal>
+      <h2 data-goa-size="heading-s">Furniture proposal for ${esc(order.reference)}</h2>
       ${text(proposal.title + ' · ' + proposal.version + ' · Prepared by ' + proposal.preparedBy)}
       ${window.FurnitureView.proposalDetails(proposal, order.snapshot, deliveryTiming)}
     </section>
@@ -2994,7 +3118,9 @@ function activityEvents(data,renderSent){
  return entries.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).map(e=>e.html).join('');
 }
 function workspace(data,page,h){
- const o=data.order,m=meta(data),closed=m.stage==='Closed',detail=page.includes('proposal'),attachments=detail||page.includes('attachments');
+ const o=data.order,m=meta(data),closed=m.stage==='Closed';
+ const detail=page==='request/proposal' && destinationAvailable(o.reference,data,'proposal',h.actionKey);
+ const attachments=detail||page==='request/attachments';
  const summary=document.createElement('template');summary.innerHTML=WORTS_UI.recordSummary(o.snapshot,'Received '+fmt(o.submitted));
  const source=summary.content.querySelector('.record-metadata'),link=source.querySelector('goa-link');source.classList.add('product-summary-source');link.classList.add('product-original-submission');link.removeAttribute('size');link.setAttribute('leadingicon','document-text');link.setAttribute('trailingicon','arrow-forward');link.querySelector('a').href='#/'+route('receipt');
  const composerTemplate=document.createElement('template');composerTemplate.innerHTML=h.activity();
@@ -3110,7 +3236,7 @@ shortDialogQuery.addEventListener('change',()=>document.querySelectorAll('[data-
 function layoutModal(modal){if(!modal)return;modal=fitDialogSurface(modal);const small=matchMedia('(max-height:650px)').matches;modal.classList.toggle('product-short-modal',small);for(const actions of modal.querySelectorAll(':scope > [slot="actions"]')){if(actions.matches('goa-button-group.product-action-group'))actions.setAttribute('gap',small?'compact':'relaxed');for(const control of actions.querySelectorAll('goa-button')){if(!control.hasAttribute('data-modal-size'))control.setAttribute('data-modal-size',control.getAttribute('size')||'normal');control.setAttribute('size',small?'compact':control.getAttribute('data-modal-size'));}}}
 function focusModalIntro(modal){if(!modal?.classList.contains('product-short-modal'))return false;const intro=modal.querySelector(':scope > goa-text,:scope > p,:scope > .share-success');if(!intro)return false;intro.tabIndex=-1;requestAnimationFrame(()=>{if(intro.isConnected){intro.focus({preventScroll:true});intro.scrollIntoView({block:'nearest'});}});return true;}
 function afterRender(data,page){WORTS_DASHBOARD.afterRender(page==='dashboard'?document.querySelector('#main'):null);if(page==='requests'&&!document.querySelector('.product-drafts'))document.querySelector('.request-filters')?.insertAdjacentHTML('beforebegin',draftCards());document.querySelectorAll('#modal-root goa-modal,#modal-root goa-drawer[data-height-dialog]').forEach(layoutModal);WORTS_SURFACES.prepare(document.querySelector('#main'),page);}
-window.WORTS_PRODUCT={enabled:true,connected:false,content:C,key:KEY,get ref(){return selected;},get selected(){return selected;},get failure(){return failure;},fresh:empty,initial,resolveRoute,route,persist,checkpoint:()=>copy(store.checkpoints[selected]||empty().draft),startCreate,meta,referencesFor,facilities,intakeOptions,furnitureItems,requestTypes:C.types,clients,planning,storeFile,restoreFiles,fileRecovery,isUnverified:id=>unverified.has(selected+':'+id),dashboard,recordCards,workspace,shareContents,activityEvents,proposal,layoutModal,focusModalIntro,afterRender,shareSnapshot:data=>({reference:data.order.reference,...copy(projectedProposal(data.order)),total:total(projectedProposal(data.order))})};
+window.WORTS_PRODUCT={enabled:true,connected:false,content:C,key:KEY,get ref(){return selected;},get selected(){return selected;},get failure(){return failure;},fresh:empty,initial,resolveRoute,route,persist,checkpoint:()=>copy(store.checkpoints[selected]||empty().draft),startCreate,meta,searchRecords,matchesRequest,prioritizeExactReference,openRequestDestination,facilities,intakeOptions,furnitureItems,requestTypes:C.types,clients,planning,storeFile,restoreFiles,fileRecovery,isUnverified:id=>unverified.has(selected+':'+id),dashboard,recordCards,workspace,shareContents,activityEvents,proposal,layoutModal,focusModalIntro,afterRender,shareSnapshot:data=>({reference:data.order.reference,...copy(projectedProposal(data.order)),total:total(projectedProposal(data.order))})};
 })();
 
 </script><script>
@@ -3392,12 +3518,28 @@ function applyTheme(){const mode=resolvedTheme();document.documentElement.datase
 function setTheme(value){if(!['light','dark','system'].includes(value))return;themeChoice=value;applyTheme();try{localStorage.setItem(KEY,JSON.stringify({version:1,theme:value}));}catch{const feedback=$('#workspace-admin-feedback')||$('#workspace-preference-feedback');if(feedback)feedback.innerHTML='<goa-callout type="important" heading="Preference not saved">The theme is applied in this tab. This browser could not save it for your next visit.</goa-callout>';}}
 function focusTrigger(node){if(!node?.isConnected)return;window.WORTS_UI.focusControl(node);}
 function closeSearch(restore=true){const root=$('#workspace-modal-root');if(!root?.children.length)return;root.replaceChildren();if(restore)focusTrigger(dialogTrigger);dialogTrigger=null;}
-function records(){if(window.WORTS_FRC)return window.WORTS_FRC.searchRecords();const p=window.WORTS_PRODUCT;if(!p||p.failure)throw new Error('The workspace data could not be opened. Keep this page open and try again.');const saved=JSON.parse(localStorage.getItem(p.key)||'null');if(saved?.version!==1||!saved.records)throw new Error('The request list is unavailable. Try again without closing your current work.');return Object.entries(saved.records).map(([id,data])=>{const draft=!data.order,snapshot=draft?data.draft:data.order.snapshot,meta=p.meta(data);return{id,draft,title:snapshot.title||'Untitled request',location:[snapshot.building,snapshot.city,snapshot.floor].filter(Boolean).join(' · '),stage:meta.stage,type:snapshot.subtype||'',href:draft?'#/draft/'+encodeURIComponent(id)+'/'+(snapshot.step||1):'#/request/'+encodeURIComponent(id)+'/activity'};});}
-function search(query=''){const root=$('#workspace-search-results');if(!root)return;try{const q=query.trim().toLocaleLowerCase(),items=records().filter(r=>[r.id,r.title,r.location,r.type,r.stage].join(' ').toLocaleLowerCase().includes(q));$('#workspace-search-count').textContent=items.length+' matching '+(items.length===1?'result':'results');root.innerHTML=items.length?'<ul class="workspace-search-list">'+items.map(r=>`<li><goa-link><a href="${r.href}" data-workspace-result><span class="workspace-search-identity">${esc(r.id)}<goa-badge type="${r.draft?'light':r.stage==='Closed'?'success':'information'}" content="${esc(r.stage)}" emphasis="subtle"></goa-badge></span><strong>${esc(r.title)}</strong><span class="workspace-search-location">${esc(r.location||r.type||'Location not provided')}</span></a></goa-link></li>`).join('')+'</ul>':'<p class="workspace-search-empty">No work orders or drafts match this search.</p>'; }catch(error){$('#workspace-search-count').textContent='Search unavailable';root.innerHTML='<goa-callout type="emergency" heading="Could not search">'+esc(error.message)+'</goa-callout>';}}
-function openSearch(trigger){if(document.documentElement.dataset.demoAuth!=='in')return;if($('#modal-root')?.children.length||$('#demo-account-modal-root')?.children.length)return;dialogTrigger=trigger||$('#workspace-search');$('#workspace-modal-root').innerHTML='<goa-modal id="workspace-search-modal" data-height-dialog data-surface-closable="true" open="true" closable="true" heading="Search work orders" maxwidth="720px"><goa-form-item label="Search work orders and drafts"><goa-input name="workspaceSearch" type="search" leadingicon="search" placeholder="Reference, title, or location" arialabel="Search work orders and drafts" width="100%" debounce="0"></goa-input></goa-form-item><p id="workspace-search-count" class="workspace-search-count" role="status"></p><div id="workspace-search-results"></div><div slot="actions"><goa-button type="secondary" data-workspace-action="close-search">Close</goa-button></div></goa-modal>';window.WORTS_PRODUCT.layoutModal($('#workspace-search-modal'));search();requestAnimationFrame(()=>window.WORTS_UI.focusControl($('goa-input[name="workspaceSearch"]')));}
+function records(){return window.WORTS_FRC ? window.WORTS_FRC.searchRecords() : window.WORTS_PRODUCT.searchRecords();}
+function search(query=''){
+ const root=$('#workspace-search-results'),count=$('#workspace-search-count');
+ if(!root)return;
+ try{
+  const q=query.trim(), product=window.WORTS_PRODUCT, staff=window.WORTS_FRC;
+  const items=records().filter(r=>staff ? [r.id,r.title,r.location,r.type,r.stage].join(' ').toLocaleLowerCase().includes(q.toLocaleLowerCase()) : product.matchesRequest(r,q,true));
+  if(!staff)product.prioritizeExactReference(items,q);
+  count.textContent=items.length+' '+(items.length===1?'result':'results');
+  root.innerHTML=items.length ? '<ul class="workspace-search-list">'+items.map(r=>{
+   const reference=esc(r.reference || r.id), title=esc(r.shortTitle || r.title);
+   return `<li><div class="workspace-search-identity"><goa-link><a href="${r.href}" data-workspace-result aria-label="${reference} ${title}">${reference}</a></goa-link><goa-badge type="${r.draft?'light':r.stage==='Closed'?'success':'information'}" content="${esc(r.statusLabel || r.stage)}" emphasis="subtle"></goa-badge></div><span class="workspace-search-title">${title}</span><span class="workspace-search-location">${esc(r.location||r.type||'Location not provided')}</span></li>`;
+  }).join('')+'</ul>' : '<p class="workspace-search-empty">No work orders or drafts match this search.</p>';
+ }catch(error){
+  count.textContent='Search unavailable';
+  root.innerHTML='<goa-callout type="emergency" heading="Could not search">'+esc(error.message)+'</goa-callout>';
+ }
+}
+function openSearch(trigger){if(document.documentElement.dataset.demoAuth!=='in')return;if($('#modal-root')?.children.length||$('#demo-account-modal-root')?.children.length)return;dialogTrigger=trigger||$('#workspace-search');$('#workspace-modal-root').innerHTML='<goa-modal id="workspace-search-modal" data-height-dialog data-surface-closable="true" open="true" closable="true" heading="Search work orders and drafts" maxwidth="720px"><goa-input name="workspaceSearch" type="search" leadingicon="search" placeholder="Reference, title, or location" arialabel="Search by reference, title or location" width="100%" debounce="0"></goa-input><p id="workspace-search-count" class="workspace-search-count" role="status"></p><div id="workspace-search-results"></div></goa-modal>';window.WORTS_PRODUCT.layoutModal($('#workspace-search-modal'));search();requestAnimationFrame(()=>window.WORTS_UI.focusControl($('goa-input[name="workspaceSearch"]')));}
 function adminPage(){const p=window.WORTS_PRODUCT_AUTH.profile;return `<header class="page-head"><h1 data-goa-size="heading-l">Admin</h1></header><div id="feedback" class="notice" role="status"></div><div class="workspace-admin-grid"><goa-container type="non-interactive" accent="thick" padding="compact" mb="none"><h2 slot="title" data-goa-size="heading-xs">Workspace appearance</h2><div><goa-form-item label="Colour theme"><goa-dropdown name="workspaceTheme" value="${themeChoice}" width="100%" arialabel="Colour theme"><goa-dropdown-item value="system" label="Use system setting"></goa-dropdown-item><goa-dropdown-item value="light" label="Light"></goa-dropdown-item><goa-dropdown-item value="dark" label="Dark"></goa-dropdown-item></goa-dropdown></goa-form-item><div id="workspace-admin-feedback" role="status"></div></div></goa-container><goa-container type="non-interactive" accent="thick" padding="compact" mb="none"><h2 slot="title" data-goa-size="heading-xs">Account</h2><div><dl class="workspace-account-summary"><div><dt>Name</dt><dd>${esc(p.name)}</dd></div><div><dt>Role</dt><dd>${esc(p.role)}</dd></div><div><dt>Ministry</dt><dd>${esc(p.ministry)}</dd></div></dl><goa-button type="tertiary" size="compact" data-workspace-action="account">View account details</goa-button></div></goa-container></div>`;}
 function afterRender(page){const main=$('#main');if(!main)return;if(page==='dashboard'||page==='requests'){main.querySelectorAll('[data-workspace-breadcrumb]').forEach(node=>node.remove());applyTheme();return;}const old=main.querySelector(':scope > nav.breadcrumb');if(old){const roots=[...old.querySelectorAll('a[href="#/dashboard"]')].filter(link=>link.textContent.trim()==='WORTS 2');for(const duplicate of roots.slice(1)){const node=duplicate.closest('goa-link')||duplicate;const separator=node.nextElementSibling;if(separator?.textContent.trim()==='/')separator.remove();node.remove();}if(roots[0])(roots[0].closest('goa-link')||roots[0]).setAttribute('data-workspace-root','');if(!old.querySelector('[data-workspace-root]'))old.insertAdjacentHTML('afterbegin','<goa-link size="small" data-workspace-root><a href="#/dashboard">WORTS 2</a></goa-link><span aria-hidden="true">/</span>');}else{main.querySelector(':scope > [data-workspace-breadcrumb]')?.remove();let crumbs=[['WORTS 2','#/dashboard']];if(page==='dashboard')crumbs.push(['Dashboard']);else if(page==='requests')crumbs.push(['My Requests']);else if(page==='admin')crumbs.push(['Admin']);else if(page==='help')crumbs.push(['Get help']);else if(page.startsWith('create/'))crumbs.push(['My Requests','#/requests'],['Create Work Order']);else crumbs.push(['My Requests','#/requests'],[page==='receipt'?'Submission receipt':'Work order']);(page==='dashboard'?(main.querySelector('.dashboard-page')||main):main).insertAdjacentHTML('afterbegin','<nav class="breadcrumb workspace-breadcrumb" data-workspace-breadcrumb aria-label="Breadcrumb">'+crumbs.map(([label,url])=>url?'<goa-link size="small"><a href="'+url+'">'+label+'</a></goa-link>':'<span aria-current="page">'+label+'</span>').join('<span aria-hidden="true">/</span>')+'</nav>');}applyTheme();}
-document.addEventListener('click',event=>{const target=event.composedPath().find(n=>n instanceof Element&&n.hasAttribute('data-workspace-action'));if(target){const action=target.getAttribute('data-workspace-action');if(action==='search'){event.preventDefault();openSearch(target);}else if(action==='theme'){event.preventDefault();setTheme(resolvedTheme()==='dark'?'light':'dark');}else if(action==='close-search')closeSearch();else if(action==='account')window.WORTS_PRODUCT_AUTH.openAccount(target);}if(event.composedPath().some(n=>n instanceof Element&&n.hasAttribute('data-workspace-result')))closeSearch(false);});
+document.addEventListener('click',event=>{const target=event.composedPath().find(n=>n instanceof Element&&n.hasAttribute('data-workspace-action'));if(target){const action=target.getAttribute('data-workspace-action');if(action==='search'){event.preventDefault();openSearch(target);}else if(action==='theme'){event.preventDefault();setTheme(resolvedTheme()==='dark'?'light':'dark');}else if(action==='account')window.WORTS_PRODUCT_AUTH.openAccount(target);} if(event.composedPath().some(n=>n instanceof Element&&n.hasAttribute('data-workspace-result'))){if(overlayMenu.matches)document.querySelector('goa-work-side-menu').open=false;closeSearch(false);}});
 document.addEventListener('_input',event=>{if(event.detail?.name==='workspaceSearch'){event.stopImmediatePropagation();search(event.detail.value||'');}});document.addEventListener('_change',event=>{if(event.detail?.name==='workspaceSearch'){event.stopImmediatePropagation();search(event.detail.value||'');}else if(event.detail?.name==='workspaceTheme'){event.stopImmediatePropagation();setTheme(event.detail.value);}});
 document.addEventListener('_close',event=>{if(event.target.id==='workspace-search-modal')closeSearch();},true);document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'&&document.documentElement.dataset.demoAuth==='in'){event.preventDefault();openSearch($('#workspace-search'));}else if(event.key==='Escape'&&$('#workspace-search-modal')&&!window.WORTS_UI.dropdownOwnsEscape(event)){event.preventDefault();event.stopImmediatePropagation();closeSearch();}},true);
 window.addEventListener('hashchange',()=>closeSearch(false));window.addEventListener('storage',event=>{if(event.key===KEY){try{const saved=JSON.parse(event.newValue||'null');themeChoice=['light','dark','system'].includes(saved?.theme)?saved.theme:'system';applyTheme();}catch{}}});media.addEventListener('change',()=>{if(themeChoice==='system')applyTheme();});
@@ -3471,9 +3613,6 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   }
   const C = {
     ...Product.content,
-    get references() {
-      return Product.referencesFor(db);
-    },
     facilities: Product.facilities,
     intakeOptions: Product.intakeOptions,
     types: Product.requestTypes
@@ -3511,6 +3650,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     requestStage = 'all',
     requestScope = 'all',
     requestSort = 'updated',
+    requestSortExplicit = false,
     requestListPage = 1,
     workingDirty = false;
   try {
@@ -3520,6 +3660,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       requestScope = ['all','active','attention','closed'].includes(list.scope)?list.scope:'all';
       requestStage = ['all', 'Submitted', 'Reviewing', 'Fulfilling', 'Closed', 'Submission pending'].includes(list.stage) ? list.stage : 'all';
       requestSort = list.sort === 'reference' ? 'reference' : 'updated';
+      requestSortExplicit = requestSort === 'reference' || list.sortExplicit === true;
       requestListPage = Math.max(1, Number(list.page) || 1);
     }
   } catch {}
@@ -3591,7 +3732,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     $('#announcer').textContent = message;
   }
   function referenceDialog(reference) {
-    if (C.references.some(r => r.reference === reference)) go('request/' + reference + '/activity');
+    if (Product.searchRecords().some(r => !r.draft && r.reference === reference)) location.hash = '/request/' + encodeURIComponent(reference) + '/activity';
   }
   function leaveDialog() {
     openDialog('Leave this work order?', `<p data-goa-size="body-s">Your draft has not been submitted. Choose whether to save your latest changes.</p>`, [{
@@ -4010,7 +4151,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const target = Product.route(routeName);
     if (location.hash !== '#/' + target) location.hash = '/' + target;
   }
-  const requestHref = reference => reference === REF ? '#/request' : '#/request/' + encodeURIComponent(reference) + '/activity';
+  const requestHref = reference => '#/request/' + encodeURIComponent(reference) + '/activity';
   const requestLink = (reference, unread = false) => '<goa-link size="small"><a href="' + requestHref(reference) + '">' + (unread ? '<span class="unread-dot" aria-label="Unread update"></span>' : '') + esc(reference) + '</a></goa-link>';
   const breadcrumb = (t, reference = REF) => `<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span>${db.order || reference !== REF ? `<goa-link size="small"><a href="${requestHref(reference)}">${esc(reference)}</a></goa-link>` : '<span>Untitled</span>'}<span aria-hidden="true">/</span><span aria-current="page">${esc(t)}</span></nav>`;
   function stepper(step) {
@@ -4404,27 +4545,18 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }, [['Reference', 'ref'], [submitted ? 'Submitted' : 'Saved', 'time'], [submitted ? 'Stage at submission' : 'Stage when saved', 'status'], ['Owner', 'owner']])}<div class="actions">${btn('Back to Dashboard', 'dashboard', 'primary')}${btn('View in My Requests', 'requests', 'secondary')}${compact('Export request data (JSON)', 'download-snapshot')}</div></aside></div>${submitted ? `<section id="receipt-end" class="receipt-end" aria-label="End of submission receipt"><h2 data-goa-size="heading-s">${demo ? 'Request submitted' : 'Request received'}</h2><p data-goa-size="body-s">Reference ${esc(REF)}. Awaiting initial review.</p></section>` : ''}`;
   }
   function requestRows() {
-    const o = db.order;
-    return [...(o ? [{
-      reference: REF,
-      title: o.snapshot.title,
-      location: o.snapshot.building + ', ' + o.snapshot.city,
-      stage: Product?.enabled ? Product.meta(db).stage : o.later ? 'Reviewing' : 'Submission pending',
-      attention: Product.meta(db).attention && Product.meta(db).stage !== 'Closed',
-      updatedLabel: WORTS_REQUEST_STATUS.format(Product.meta(db).updatedAt),
-      updated: Product.meta(db).updatedAt,
-      real: true
-    }] : []), ...C.references];
+    return Product.searchRecords().filter(row => !row.draft);
   }
   function requestTableRows(items = requestRows()) {
-    return items.map(r => {const status=WORTS_REQUEST_STATUS.forReference(r.reference);return `<tr role="row" data-request-row data-grid="row" data-reference="${r.reference}" data-stage="${status.stage}" data-updated="${status.updatedAt}"><td role="cell" data-grid="cell">${requestLink(r.reference, r.real && db.order.unread)}${textHtml(r.title, 'div', 'body-xs', 'secondary')}<div class="f02-list-context">${WORTS_REQUEST_STATUS.context(status)}</div></td><td role="cell" data-grid="cell">${esc(r.location)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.badges(status)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.updated(status)}</td></tr>`;}).join('');
+    return items.map(r => {const status=WORTS_REQUEST_STATUS.forReference(r.reference);return `<tr role="row" data-request-row data-grid="row" data-reference="${esc(r.reference)}" data-stage="${status.stage}" data-updated="${status.updatedAt}"><td role="cell" data-grid="cell">${requestLink(r.reference, r.reference === REF && db.order?.unread)}${textHtml(r.shortTitle, 'div', 'body-xs', 'secondary')}<div class="f02-list-context">${WORTS_REQUEST_STATUS.context(status)}</div></td><td role="cell" data-grid="cell">${esc(r.location)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.badges(status)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.updated(status)}</td></tr>`;}).join('');
   }
   function requestsPage() {
     return `<div class="header-row">${pageHead('My Requests')}${btn('Create Work Order', 'create', 'primary')}</div><div id="feedback" class="notice" role="status"></div>${""}<section class="request-filters" aria-label="Find requests"><goa-form-item label="Search requests"><goa-input name="requestSearch" type="search" value="${esc(requestQuery)}" placeholder="Reference, title or location" width="100%" arialabel="Search requests" debounce="0"></goa-input></goa-form-item><goa-form-item label="Stage"><goa-dropdown name="requestStage" value="${requestStage}" width="100%" arialabel="Filter by stage"><goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${(Product?.enabled ? ['Submitted', 'Reviewing', 'Fulfilling', 'Closed'] : ['Submission pending', 'Reviewing', 'Closed']).map(v => `<goa-dropdown-item value="${v}" label="${v}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item><goa-form-item label="Sort"><goa-dropdown name="requestSort" value="${requestSort}" width="100%" arialabel="Sort requests"><goa-dropdown-item value="updated" label="Recently updated"></goa-dropdown-item><goa-dropdown-item value="reference" label="Reference number"></goa-dropdown-item></goa-dropdown></goa-form-item></section><div class="results-summary"><h2 data-goa-size="heading-s">Your requests</h2><p id="search-feedback" role="status" data-goa-size="body-s"></p>${compact('Clear filters', 'clear-filters')}</div><div class="table-wrap requests-table-region" tabindex="0" aria-label="Requests"><table><thead><tr><th>Work order</th><th>Location</th><th>Stage</th><th>Updated</th></tr></thead><tbody></tbody></table></div><goa-pagination id="request-pagination" pagenumber="1" itemcount="0" perpagecount="${requestPerPage}" variant="links-only" mt="l"></goa-pagination><div id="no-results" class="empty-results" hidden><h3 data-goa-size="heading-xs">No requests match these filters</h3><p data-goa-size="body-s">Try a different search or clear the filters.</p>${btn('Clear search and filters', 'clear-filters', 'secondary')}</div>`;
   }
   function filterRequests() {
     if (!Product?.enabled) for (const control of document.querySelectorAll('goa-dropdown[name="requestStage"],goa-dropdown[name="requestSort"]')) if (control.getAttribute('size') !== 'compact') control.setAttribute('size', 'compact');
-    const matches = requestRows().filter(row => (requestScope==='all'||requestScope==='active'&&row.stage!=='Closed'||requestScope==='attention'&&row.attention||requestScope==='closed'&&row.stage==='Closed')&& (row.reference + ' ' + row.title + ' ' + row.location).toLowerCase().includes(requestQuery.trim().toLowerCase()) && (requestStage === 'all' || row.stage === requestStage)).sort((a, b) => requestSort === 'reference' ? a.reference.localeCompare(b.reference) : Date.parse(b.updated) - Date.parse(a.updated) || a.reference.localeCompare(b.reference));
+    const matches = requestRows().filter(row => (requestScope==='all'||requestScope==='active'&&row.stage!=='Closed'||requestScope==='attention'&&row.attention||requestScope==='closed'&&row.stage==='Closed')&& Product.matchesRequest(row,requestQuery) && (requestStage === 'all' || row.stage === requestStage)).sort((a, b) => requestSort === 'reference' ? a.reference.localeCompare(b.reference) : Date.parse(b.updated) - Date.parse(a.updated) || a.reference.localeCompare(b.reference));
+    if (!requestSortExplicit) Product.prioritizeExactReference(matches,requestQuery);
     const scopeTitle = {all:'Your requests',active:'Active requests',attention:'Needs your attention',closed:'Closed requests'}[requestScope];
     const resultsHeading = document.querySelector('.results-summary goa-text[as="h2"],.results-summary h2');
     if(resultsHeading) resultsHeading.textContent=scopeTitle;
@@ -4464,6 +4596,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         scope: requestScope,
         stage: requestStage,
         sort: requestSort,
+        sortExplicit: requestSortExplicit,
         page: requestListPage
       }));
     } catch {}
@@ -4718,7 +4851,10 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (['requestSearch', 'requestStage', 'requestSort'].includes(name)) {
       if (name === 'requestSearch') requestQuery = String(value || '');
       if (name === 'requestStage') requestStage = value || 'all';
-      if (name === 'requestSort') requestSort = value || 'updated';
+      if (name === 'requestSort') {
+        requestSort = value || 'updated';
+        requestSortExplicit = true;
+      }
       requestListPage = 1;
       filterRequests();
       Product.afterRender(db, page);
@@ -4824,6 +4960,10 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       restoreAttachments();
     }
     page = resolved.page;
+    const main = $('#main');
+    main.dataset.routePage = page;
+    main.dataset.requestRef = page.startsWith('request/') || page === 'receipt' ? REF : '';
+    main.dataset.requestAction = resolved.actionKey || '';
     reportedFields.clear();
     if (dialog) closeDialog(false);
     if ($('#share-modal')) {
@@ -4833,6 +4973,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
     if (db.order && page.startsWith('create/')) {
       page = 'receipt';
+      main.dataset.routePage = page;
+      main.dataset.requestRef = REF;
       history.replaceState(null, '', '#/' + Product.route(page));
     }
     let step = Number(page.split('/')[1]);
@@ -4849,14 +4991,14 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       db.draft.maxStep = Math.max(db.draft.maxStep || 1, step);
     }
     syncNavigation();
-    const context = page === 'dashboard' ? 'Dashboard' : page === 'requests' ? 'My Requests' : page === 'admin' ? 'Admin' : page === 'help' ? 'Get help' : page === 'receipt' ? 'Submission receipt' : page.startsWith('request') ? REF : 'Create Work Order';
+    const context = page === 'dashboard' ? 'Dashboard' : page === 'requests' ? 'My Requests' : page === 'admin' ? 'Admin' : page === 'help' ? 'Get help' : page === 'receipt' ? 'Submission receipt' : page === 'not-found' ? 'Request unavailable' : page.startsWith('request') ? REF : 'Create Work Order';
     document.title = document.documentElement.dataset.demoAuth === 'out' ? 'WORTS 2 — Sign in' : 'WORTS 2 — ' + context;
     $('#main').classList.toggle('product-request-list', page === 'requests');
     $('#main').classList.add('product-foundations');
     $('#modal-root').classList.add('product-foundations', 'modal-foundations');
     $('#main').classList.toggle('dashboard-pilot', page === 'dashboard');
     $('#main').classList.toggle('dashboard-example', page === 'dashboard');
-    const html = page === 'dashboard' ? dashboardPage() : page === 'requests' ? requestsPage() : page === 'admin' ? window.WORTS_WORKSPACE.adminPage() : page === 'help' ? helpPage() : page === 'receipt' ? receiptPage() : page.startsWith('request') ? recordPage() : page === 'create/1' ? typePage() : page === 'create/2' ? detailsPage() : page === 'create/3' ? attachmentsPage() : page === 'create/4' ? reviewPage() : pageHead('Request not found') + textHtml('This work order is not available. Your other records are unchanged.') + '<goa-link><a href="#/requests">Back to My Requests</a></goa-link>';
+    const html = page === 'dashboard' ? dashboardPage() : page === 'requests' ? requestsPage() : page === 'admin' ? window.WORTS_WORKSPACE.adminPage() : page === 'help' ? helpPage() : page === 'receipt' ? receiptPage() : page.startsWith('request') ? recordPage() : page === 'create/1' ? typePage() : page === 'create/2' ? detailsPage() : page === 'create/3' ? attachmentsPage() : page === 'create/4' ? reviewPage() : pageHead('Request unavailable') + textHtml('This work order is unavailable in this workspace.') + '<goa-link><a href="#/requests">Back to My Requests</a></goa-link>';
     ui.renderPage($('#main'), html);
     if(page==='create/1') WORTS_INTAKE.sync(db.draft);
     requesterNotice();
@@ -4898,6 +5040,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         preventScroll: true
       });
       getScroller().scrollTop = 0;
+      if (page.startsWith('request/') && !window.FurnitureFulfilment?.record(REF)) {
+        Product.openRequestDestination(main,REF,page.split('/')[1],resolved.actionKey);
+      }
     } else requestAnimationFrame(() => {
       const selector = focusName ? '[name="' + CSS.escape(focusName) + '"]' : focusAction ? '[data-action="' + CSS.escape(focusAction) + '"]' : null;
       if (selector) focusControl($(selector));
@@ -5005,6 +5150,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       } catch {}
     }
     return Product.workspace(db, page, {
+      actionKey: $('#main').dataset.requestAction,
       breadcrumb,
       activityEvents,
       sentMessages,
@@ -5300,7 +5446,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           }
         case 'dashboard-filter':
           requestScope=['all','active','attention','closed'].includes(arg)?arg:'all';
-          requestQuery='';requestStage='all';requestSort='updated';requestListPage=1;
+          requestQuery='';requestStage='all';requestSort='updated';requestSortExplicit=false;requestListPage=1;
           go('requests');break;
         case 'dashboard-focus': {
           const target=$('#dashboard-drafts');
@@ -5458,12 +5604,10 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           requestQuery = '';
           requestStage = 'all';
           requestSort = 'updated';
+          requestSortExplicit = false;
           requestListPage = 1;
-          if ($('[name="requestSearch"]')) $('[name="requestSearch"]').value = '';
-          if ($('[name="requestStage"]')) $('[name="requestStage"]').value = 'all';
-          if ($('[name="requestSort"]')) $('[name="requestSort"]').value = 'updated';
-          filterRequests();
-          focusControl($('[name="requestSearch"]'));
+          render(false);
+          requestAnimationFrame(() => focusControl($('goa-input[name="requestSearch"]')));
           break;
         case 'guide-download':
           download('WORTS-2-Furniture-checklist.txt', C.source + '\n\n' + C.guide.map(([t, d]) => t + '\n' + d).join('\n\n'));

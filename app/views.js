@@ -217,7 +217,7 @@
   function coordinatedProposal(request, originalFacts, deliveryTiming) {
     const proposal = request.proposals.at(-1);
     if (!proposal) return '';
-    return `<section class="furniture-card"><h2>Furniture proposal for ${esc(request.id)}</h2><p class="furniture-meta">Version ${esc(proposal.version)}</p>${proposalDetails(proposal, originalFacts, deliveryTiming)}</section>`;
+    return `<section class="furniture-card" data-request-proposal><h2>Furniture proposal for ${esc(request.id)}</h2><p class="furniture-meta">Version ${esc(proposal.version)}</p>${proposalDetails(proposal, originalFacts, deliveryTiming)}</section>`;
   }
 
   function requestPanel(request, options) {
