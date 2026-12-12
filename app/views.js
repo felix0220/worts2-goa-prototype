@@ -125,22 +125,295 @@
       proposal.lines.map(item => proposalLine(item)).join('') + '</section>';
   }
 
+  function clientProposal({ ref, title, proposal }, recipient, note, heading = 'h2') {
+    return `<section class="furniture-stack f04-client-proposal" aria-label="Client-facing proposal">
+      <header><p class="furniture-meta">${esc(ref)}<span data-f04-recipient>${recipient ? ' · For ' + esc(recipient) : ''}</span></p>
+      <${heading}>Review furniture proposal</${heading}><p>${esc(title)}</p><p>Proposal version: ${esc(proposal.version)}</p></header>
+      <goa-callout type="information" heading="What is requested"><p data-f04-note>${esc(note || 'Review the dimensions, condition and quantities before confirming the selection.')}</p></goa-callout>
+      ${quote(proposal)}
+    </section>`;
+  }
+
+  function proposalDocument({ ref, title, proposal: source }, recipient) {
+    const proposal = window.WORTS_PRICING.normalize(source);
+    const { totals } = proposal;
+    return `<article class="f04-document">
+      <h1>Furniture proposal</h1>
+      <p class="f04-document-title">${esc(title)}</p>
+      <dl class="furniture-specs">
+        <div><dt>Work order</dt><dd>${esc(ref)}</dd></div>
+        <div><dt>Version</dt><dd>${esc(proposal.version)}</dd></div>
+        <div data-f04-prepared-for ${recipient ? '' : 'hidden'}><dt>Prepared for</dt><dd>${esc(recipient)}</dd></div>
+      </dl>
+      <table class="f04-line-items">
+        <thead><tr><th scope="col">Item and specifications</th><th scope="col">Qty</th><th scope="col">Furniture</th><th scope="col">Delivery</th><th scope="col">Estimated delivery</th></tr></thead>
+        <tbody>${proposal.lines.map(item => {
+          const recycled = item.type === 'Recycled';
+          const specs = itemSpecifications(item);
+          return `<tr><th scope="row"><strong>${esc(item.name)}</strong>
+            <p>${esc(item.type)}${!item.id.startsWith('proposal-line-') ? ' · ' + esc(item.id) : ''}</p>
+            ${specs.length ? rows(specs) : '<p>No specifications supplied.</p>'}
+            ${item.note ? `<p>${esc(item.note)}</p>` : ''}</th>
+            <td>${esc(item.quantity)}</td>
+            <td>${recycled ? 'No charge' : money(item.furnitureTotal)}</td>
+            <td>${recycled ? '—' : money(item.deliveryTotal)}</td>
+            <td>${esc(deliveryEstimate(item))}</td></tr>`;
+        }).join('')}</tbody>
+      </table>
+      <div class="f04-document-total">
+        ${rows(totals.newQuantity ? [['Furniture', money(totals.furniture)], ['Delivery', money(totals.delivery)],
+          ['Estimated total (CAD)', money(proposal.total)]] : [['Estimated total (CAD)', 'No charge']])}
+        <p>Availability and delivery dates are confirmed separately.${totals.newQuantity ? ' Tax treatment: ' + esc(proposal.taxBasis) + '.' : ''}</p>
+      </div>
+    </article>`;
+  }
+
+  function proposalPaper(snapshot, recipient) {
+    return `<div class="f04-paper" data-theme="light">
+      <header class="f04-pdf-header">
+        <img src="assets/goa-proposal-wordmark.svg" width="118" height="32" alt="Alberta">
+        <div><strong>PRISM</strong><span>Government of Alberta</span></div>
+      </header>
+      <div class="f04-paper-content">${proposalDocument(snapshot, recipient)}</div>
+      <footer class="f04-pdf-footer">
+        <goa-app-footer><div slot="meta" class="f04-pdf-footer-meta"><strong>Government of Alberta</strong>
+        <span>PRISM · Work order ${esc(snapshot.ref)}</span></div></goa-app-footer>
+      </footer>
+    </div>`;
+  }
+
+  function proposalHTML(snapshot, recipient) {
+    return `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Furniture proposal ${esc(snapshot.ref)}</title>
+      <base href="${esc(new URL('.', location.href).href)}">
+      <link rel="stylesheet" href="goa.css"><link rel="stylesheet" href="furniture.css"></head>
+      <body class="furniture-page f04-pdf">
+      <main class="furniture-wrap furniture-proposal">
+      <p class="f04-print-action"><button type="button">Print / save as PDF</button></p>
+      ${proposalPaper(snapshot, recipient)}</main><script src="product-goa.js"><\/script></body></html>`;
+  }
+
+  function proposalAttachment(ref, actionAttribute) {
+    return `<div class="f04-share-document">
+      <div class="f04-attachment-label"><goa-icon type="document-text" size="medium" aria-hidden="true"></goa-icon>
+        <div><strong>Furniture proposal</strong><p class="furniture-meta">${esc(ref)} · PDF</p></div></div>
+      <div class="f04-document-actions" role="group" aria-label="Proposal PDF actions">
+        ${[['eye', 'Preview', 'preview'], ['download', 'Download', 'download'], ['print', 'Print', 'print']].map(([icon, label, action]) =>
+          `<goa-icon-button icon="${icon}" size="medium" title="${label} proposal PDF"
+            arialabel="${label} proposal PDF" ${actionAttribute}="proposal-pdf-${action}"></goa-icon-button>`).join('')}
+      </div></div>`;
+  }
+
+  function proposalRecipients(contacts, selected = []) {
+    const summary = contacts.filter(contact => selected.includes(contact.id)).map(contact => contact.name).join(', ');
+    return `<div class="f04-recipient-options">
+      <p id="f04-recipient-label">Client recipients</p>
+      <details class="f04-recipient-picker">
+        <summary aria-labelledby="f04-recipient-label f04-recipient-selection">
+          <span id="f04-recipient-selection" data-recipient-selection>${esc(summary || 'Choose clients')}</span>
+          <goa-icon type="chevron-down" size="small" aria-hidden="true"></goa-icon>
+        </summary>
+        <div class="f04-recipient-menu" role="group" aria-labelledby="f04-recipient-label">
+          ${contacts.map(({ id, name, email }) => `<label><input type="checkbox" name="proposal-recipient" value="${esc(id)}"
+            data-recipient-name="${esc(name)}" ${selected.includes(id) ? 'checked' : ''}><span class="f04-contact">
+              <span class="f04-contact-name">${esc(name)}</span>
+              <span class="f04-contact-email">${esc(email)}</span>
+            </span></label>`).join('')}
+        </div>
+      </details>
+    </div>`;
+  }
+
+  document.addEventListener('change', event => {
+    const picker = event.target.closest?.('.f04-recipient-picker');
+    if (!picker || event.target.name !== 'proposal-recipient') return;
+    const names = Array.from(picker.querySelectorAll('input:checked'), input => input.dataset.recipientName);
+    picker.querySelector('[data-recipient-selection]').textContent = names.join(', ') || 'Choose clients';
+  });
+  document.addEventListener('click', event => {
+    for (const picker of document.querySelectorAll('.f04-recipient-picker[open]')) {
+      if (!event.composedPath().includes(picker)) picker.open = false;
+    }
+  });
+  document.addEventListener('keydown', event => {
+    const picker = event.target.closest?.('.f04-recipient-picker[open]');
+    if (picker && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      picker.open = false;
+      picker.querySelector('summary').focus();
+    }
+  }, true);
+
+  function selectedRecipients(root) {
+    return Array.from(root.querySelectorAll('input[name="proposal-recipient"]:checked'), input => input.value);
+  }
+
+  async function downloadProposalPDF(snapshot, recipient) {
+    const proposal = window.WORTS_PRICING.normalize(snapshot.proposal);
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
+    const logo = new Image();
+    logo.src = new URL('assets/goa-proposal-wordmark.svg', location.href);
+    await logo.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 472;
+    canvas.height = 128;
+    canvas.getContext('2d').drawImage(logo, 0, 0, canvas.width, canvas.height);
+    const left = 40, right = 572, bodyEnd = 728;
+    const widths = [266, 34, 65, 65, 102];
+    let y;
+
+    function header() {
+      pdf.setFillColor('#0081a2').rect(left, 33, right - left, 4, 'F');
+      pdf.addImage(canvas, 'PNG', left + 4, 47, 100, 27);
+      pdf.setTextColor('#005072').setFont('helvetica', 'bold').setFontSize(16);
+      pdf.text('PRISM', right, 57, { align: 'right' });
+      pdf.setFont('helvetica', 'normal').setFontSize(9);
+      pdf.text('Government of Alberta', right, 72, { align: 'right' });
+      y = 95;
+    }
+
+    function write(value, bold = false, size = 9) {
+      pdf.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size).setTextColor('#182b34');
+      const lines = pdf.splitTextToSize(String(value), right - left);
+      pdf.text(lines, left, y);
+      y += lines.length * (size + 3);
+    }
+
+    function tableCell(value, column, x) {
+      const width = widths[column];
+      const align = ['left', 'center', 'right', 'right', 'left'][column];
+      const offset = align === 'center' ? width / 2 : align === 'right' ? width - 6 : 6;
+      pdf.text(pdf.splitTextToSize(value, width - 12), x + offset, y + 14, { align });
+    }
+
+    function tableHeader() {
+      pdf.setFillColor('#005072').rect(left, y, right - left, 22, 'F');
+      pdf.setTextColor('#ffffff').setFont('helvetica', 'bold').setFontSize(9);
+      let x = left;
+      ['Item and specifications', 'Qty', 'Furniture', 'Delivery', 'Estimated delivery'].forEach((label, index) => {
+        tableCell(label, index, x);
+        x += widths[index];
+      });
+      y += 22;
+    }
+
+    header();
+    write('Furniture proposal', true, 17);
+    write(snapshot.title);
+    write('Work order: ' + snapshot.ref + '    Version: ' + proposal.version);
+    if (recipient) write('Prepared for: ' + recipient);
+    y += 12;
+    tableHeader();
+    for (const item of proposal.lines) {
+      pdf.setFont('helvetica', 'bold').setFontSize(10);
+      const title = pdf.splitTextToSize(item.name, widths[0] - 12);
+      pdf.setFont('helvetica', 'normal').setFontSize(9);
+      const itemId = item.id.startsWith('proposal-line-') ? '' : ' · ' + item.id;
+      const specs = itemSpecifications(item).map(([label, value]) => label + ': ' + value);
+      const details = [item.type + itemId, ...(specs.length ? specs : ['No specifications supplied.']), ...(item.note ? [item.note] : [])]
+        .flatMap(detail => pdf.splitTextToSize(detail, widths[0] - 12));
+      const recycled = item.type === 'Recycled';
+      const facts = [String(item.quantity), recycled ? 'No charge' : money(item.furnitureTotal),
+        recycled ? '—' : money(item.deliveryTotal), deliveryEstimate(item)];
+      if (y + 18 + title.length * 12 + details.length * 11 > bodyEnd) {
+        pdf.addPage();
+        header();
+        tableHeader();
+      }
+      pdf.setTextColor('#182b34').setFont('helvetica', 'bold').setFontSize(10);
+      pdf.text(title, left + 6, y + 14, { lineHeightFactor: 1.2 });
+      pdf.setFont('helvetica', 'normal').setFontSize(9);
+      let x = left + widths[0];
+      facts.forEach((fact, index) => {
+        tableCell(fact, index + 1, x);
+        x += widths[index + 1];
+      });
+      y += 14 + title.length * 12;
+      for (const line of details) {
+        if (y > bodyEnd - 12) {
+          pdf.addPage(); header(); tableHeader(); y += 12;
+          pdf.setTextColor('#182b34').setFont('helvetica', 'normal').setFontSize(9);
+        }
+        pdf.text(line, left + 6, y);
+        y += 11;
+      }
+      pdf.setDrawColor('#bbc9cd').line(left, y, right, y);
+    }
+    if (y + 58 > bodyEnd) { pdf.addPage(); header(); }
+    y += 19;
+    const { totals } = proposal;
+    if (totals.newQuantity) write('Furniture: ' + money(totals.furniture) + '     Delivery: ' + money(totals.delivery));
+    write('Estimated total (CAD): ' + (totals.newQuantity ? money(proposal.total) : 'No charge'), true, 12);
+    write('Availability and delivery dates are confirmed separately.' +
+      (totals.newQuantity ? ' Tax treatment: ' + proposal.taxBasis + '.' : ''));
+    const pages = pdf.getNumberOfPages();
+    for (let index = 1; index <= pages; index++) {
+      pdf.setPage(index).setTextColor('#005072').setFont('helvetica', 'normal').setFontSize(8);
+      pdf.setDrawColor('#0081a2').line(left, 741, right, 741);
+      pdf.text('Government of Alberta  ·  ' + snapshot.ref, left, 759);
+      pdf.text('Page ' + index + ' of ' + pages, right, 759, { align: 'right' });
+    }
+    pdf.save('Furniture proposal ' + snapshot.ref + '.pdf');
+  }
+
+  function proposalPDFAction(action, snapshot, recipient) {
+    if (action === 'download') return downloadProposalPDF(snapshot, recipient);
+    else openProposalPDF(snapshot, recipient, action === 'print');
+  }
+
+  function openProposalPDF(snapshot, recipient, printNow = false) {
+    const page = window.open('', '_blank');
+    if (!page) throw new Error('Allow pop-ups to open the proposal PDF view.');
+    page.opener = null;
+    const doc = page.document;
+    doc.open();
+    doc.write(proposalHTML(snapshot, recipient));
+    doc.close();
+    doc.querySelector('button').addEventListener('click', () => page.print());
+    if (printNow) {
+      const print = () => doc.fonts.ready.then(() => { if (!page.closed) page.print(); });
+      if (doc.readyState === 'complete') print();
+      else page.addEventListener('load', print, { once: true });
+    }
+  }
+
+  function shareConfirmation({ ref, version, recipient, email, time, next, decision = 'Pending' }) {
+    const date = new Intl.DateTimeFormat('en-CA', {
+      dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Edmonton'
+    }).format(new Date(time));
+    return `<div class="f04-share-confirmation">
+      ${rows([['Proposal', ref + ' · Version ' + version], ['Recipient', recipient + ' · ' + email],
+        ['Recorded (Alberta time)', date], ['Client decision', decision], ['Next step', next]])}
+      <p>Sharing does not record client approval or authorize purchasing.</p>
+    </div>`;
+  }
+
   function rows(entries) {
     return `<dl class="furniture-specs">${entries.map(([label, value]) =>
       `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
   }
 
-  function proposalLine(item, { matchText, requiredDate } = {}) {
-    const recycled = item.type === 'Recycled';
-    const expected = item.timing?.trim();
-    const hasEstimate = expected && !/^(to be confirmed|not confirmed|not recorded)$/i.test(expected);
-    const estimate = hasEstimate ? expected : 'No estimate recorded';
-    const dimensions = item.width && item.depth ? item.width + ' × ' + item.depth + ' mm' : '';
-    const specRows = [
+  function deliveryEstimate(item) {
+    const estimate = item.timing?.trim();
+    return estimate && !/^(to be confirmed|not confirmed|not recorded)$/i.test(estimate) ? estimate : 'No estimate recorded';
+  }
+
+  function itemSpecifications(item) {
+    return [
       ['Overall width', item.width && item.width + ' mm'], ['Overall depth', item.depth && item.depth + ' mm'],
       ['Overall height', item.height && item.height + ' mm'], ['Seat height', item.seat && item.seat + ' mm'],
       ['Materials', item.upholstery], ['Adjustments', item.adjustment], ['Condition', item.condition]
     ].filter(([, value]) => value);
+  }
+
+  function proposalLine(item, { matchText, requiredDate } = {}) {
+    const recycled = item.type === 'Recycled';
+    const estimate = deliveryEstimate(item);
+    const dimensions = item.width && item.depth ? item.width + ' × ' + item.depth + ' mm' : '';
+    const specRows = itemSpecifications(item);
     return `<article class="furniture-card furniture-line">
       <div class="furniture-card-heading"><div>${!item.id.startsWith('proposal-line-') ? `<p class="furniture-meta">${esc(item.id)}</p>` : ''}
       <h3>${esc(item.quantity)} × ${esc(item.name)}</h3></div>
@@ -186,13 +459,15 @@
           ...(totals.quantity > totals.newQuantity ? [['Recycled furniture', 'No charge']] : [])]) : ''}
       </section>
       ${totals.newQuantity ? `<p class="furniture-meta">Tax treatment: ${esc(proposal.taxBasis)}. ${esc(proposal.costSource)}</p>` : ''}
+      <div class="furniture-stack f03-proposed-items">
+      <h3>Proposed furniture</h3>
       ${proposal.lines.map(item => {
         const required = timing.value(facts, timing.separate(facts) ? (item.type === 'Recycled' ? 'dateRecycled' : 'dateNew') : 'date');
         return proposalLine(item, {
           matchText: item.matchNote?.trim() || 'No matching or suitability note was supplied.',
           requiredDate: timing.validDate(required) ? required : 'Not provided'
         });
-      }).join('')}
+      }).join('')}</div>
       <section class="f03-work-order-timing" aria-label="Work order delivery timing">
         <h3>Work order delivery timing</h3>
         ${rows([['Estimated date', timing.validDate(estimate?.date) ? [estimate.date, estimate.source].filter(Boolean).join(' · ') : 'No date recorded'],
@@ -214,10 +489,10 @@
     };
   }
 
-  function coordinatedProposal(request, originalFacts, deliveryTiming) {
+  function coordinatedProposal(request, originalFacts, deliveryTiming, actions = '') {
     const proposal = request.proposals.at(-1);
     if (!proposal) return '';
-    return `<section class="furniture-card"><h2>Furniture proposal for ${esc(request.id)}</h2><p class="furniture-meta">Version ${esc(proposal.version)}</p>${proposalDetails(proposal, originalFacts, deliveryTiming)}</section>`;
+    return `<section class="furniture-card f03-work-order-proposal"><header class="f03-proposal-heading"><h2>Furniture proposal for ${esc(request.id)}</h2><p class="furniture-meta">Version ${esc(proposal.version)}</p></header>${proposalDetails(proposal, originalFacts, deliveryTiming)}${actions}</section>`;
   }
 
   function requestPanel(request, options) {
@@ -255,6 +530,6 @@
 
   window.FurnitureView = {
     esc, money, timestamp, button, badge, icon, photo, specs, catalogueCard, facts, preferredItem, requestedItems, status,
-    thread, feedback, quote, proposalDetails, submittedFacts, coordinatedProposal, requestPanel, messageField, errorSlot, showError
+    thread, feedback, quote, clientProposal, openProposalPDF, proposalPDFAction, proposalAttachment, proposalRecipients, selectedRecipients, shareConfirmation, proposalDetails, submittedFacts, coordinatedProposal, requestPanel, messageField, errorSlot, showError
   };
 })();

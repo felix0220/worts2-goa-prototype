@@ -14,7 +14,7 @@
   const read = (form, name) => { const c = form.querySelector(`[name="${name}"]`); return c?.dataset.currentValue ?? c?.value ?? c?.getAttribute('value') ?? ''; };
   const error = (form, e) => { const node = form.querySelector('.cmac-form-feedback'); node.textContent = e.message || String(e); node.focus(); node.scrollIntoView({ block: 'nearest' }); };
   function form(r, heading, action, body, value = '', label = 'Save record') {
-    return `<form class="cmac-form furniture-stack" data-ref="${esc(r.id)}" data-revision="${r.revision || 0}" onsubmit="return false"><h3>${heading}</h3>${body}${feedback()}<div class="furniture-actions">${button(label, action, value, 'primary')}</div></form>`;
+    return `<form class="cmac-form furniture-stack" data-ref="${esc(r.id)}" data-revision="${r.revision || 0}" onsubmit="return false">${heading ? `<h3>${heading}</h3>` : ''}${body}${feedback()}<div class="furniture-actions">${value === 'proposal' ? button('Cancel', 'close-share') : ''}${button(label, action, value, 'primary')}</div></form>`;
   }
   function evidence(files, owner) {
     return files.length ? `<ul class="cmac-evidence">${files.map(f => `<li data-evidence-id="${esc(f.id || '')}" data-evidence-owner="${esc(f.owner || owner)}"><span>${esc(f.name)}</span><span class="furniture-meta" data-evidence-status>Loading saved file…</span><span data-evidence-controls></span></li>`).join('')}</ul>` : '';
@@ -63,13 +63,42 @@
     const f = F.data(r);
     return `<section class="furniture-card"><h2>Verification and closure</h2><dl class="furniture-specs"><div><dt>Receipt / verification record</dt><dd>${esc(f.verification?.source || f.verification?.note || 'Formal verification requirements are not confirmed. Receiving-site confirmation is recorded separately.')}</dd></div>${F.paid(r) ? `<div><dt>Invoice and settlement</dt><dd>${esc(f.payment?.status === 'confirmed' ? 'External payment confirmation recorded' : 'No payment confirmation recorded')}</dd></div><div><dt>Settlement source</dt><dd>${esc(f.payment?.source || 'Awaiting the coordinator’s external finance record')}</dd></div>${f.invoice ? `<div><dt>Invoice received</dt><dd>${esc(f.invoice.reference)} · ${timestamp(f.invoice.receivedAt)}</dd></div><div><dt>Actual invoiced amount · new items only</dt><dd>${money(f.invoice.amount)} CAD<br>${esc(f.invoice.source)}</dd></div>` : ''}${f.payment?.at ? `<div><dt>Payment confirmation date</dt><dd>${timestamp(f.payment.at)}</dd></div>` : ''}` : `<div><dt>Recycled furniture</dt><dd>No charge · No payment required</dd></div>`}<div><dt>Closure</dt><dd>${f.closure ? `${esc(f.closure.by)} · ${timestamp(f.closure.at)}<br>${esc(f.closure.note)}<br>${esc(f.closure.source)}` : 'Not closed. The furniture team records closure after checking the applicable requirements.'}</dd></div></dl></section>`;
   }
+  const permittedContacts = window.FurnitureDemo.proposalRecipients;
+  const proposalSnapshot = request => ({ ref: request.id, title: request.facts.title, proposal: request.proposals.at(-1) });
+  const contactsFor = form => V.selectedRecipients(form).map(id => permittedContacts.find(contact => contact.id === id));
+  function proposalSharing(r) {
+    if (!['ready', 'shared'].includes(r.stage) || !r.proposals.length || F.data(r).closure) return '';
+    const { ref } = proposalSnapshot(r);
+    const body = `
+      ${V.proposalRecipients(permittedContacts)}
+      ${text('handoff-note', 'Message to the client (optional)')}
+      ${V.proposalAttachment(ref, 'data-cmac-action')}
+      <p class="furniture-meta">Each recipient gets a demo link with your message. The first recorded decision closes the other links. No email is sent.</p>`;
+    return `<div class="f04-share-section">
+      ${button('Share with client', 'jump', 'share', 'primary')}
+      <goa-modal id="cmac-proposal-sharing" heading="Share proposal with client" maxwidth="540px" closable="true">
+        ${form(r, '', 'share', body, 'proposal', 'Create proposal links')}
+      </goa-modal></div>`;
+  }
+
+  function otherRequestForm(r) {
+    const choices = [['information', 'Client or vendor: provide information'],
+      ...(F.data(r).readiness?.confirmed ? [['delivery', 'Vendor: report a delivery']] : [])];
+    return form(r, 'Who needs to respond?', 'share', select('handoff-kind', 'Requested response', choices) +
+      input('handoff-recipient', 'Recipient name') + input('handoff-email', 'Recipient email', '', 'email') +
+      text('handoff-note', 'What do they need to review or provide?'), '', 'Create response link');
+  }
+
   function handoffs(r) {
     const list = r.handoffs || [], closed = !!F.data(r).closure;
-    return `<section class="furniture-card" id="cmac-external"><h2>External requests</h2><p>Share a task-specific link. The recipient sees only the shared proposal or requested response form.</p>${list.map(h => {
+    return `<div id="cmac-external" class="furniture-stack"><section class="furniture-card"><h2>Response links</h2>${list.map(h => {
       const decisionRecorded = F.decidedElsewhere(r, h);
       const href = new URL('external.html#' + h.token, location.href).href, ended = !!h.response || h.revoked || decisionRecorded || Date.parse(h.expires) <= Date.now();
-      return `<article class="cmac-delivery"><div class="furniture-card-heading"><h3>${esc(h.recipient)} · ${esc(h.kind)}</h3>${badge(h.response ? 'Response received' : h.revoked ? 'Revoked' : decisionRecorded ? 'Decision recorded' : ended ? 'Expired' : 'Awaiting response', h.response ? 'success' : 'information')}</div><p class="furniture-meta">${esc(h.email)} · Proposal v${h.version} · ${timestamp(h.at)}</p>${h.note ? `<p>${esc(h.note)}</p>` : ''}${h.response ? `<p><strong>${esc(h.response.person)}</strong> · ${timestamp(h.response.at)}</p><p>${esc(h.response.choice || '')} ${esc(h.response.note)}</p>${evidence(h.response.files || [], r.id)}` : !ended && !closed ? `<div class="cmac-link-row"><goa-link><a href="${esc(href)}" target="_blank" rel="noopener">Open response form</a></goa-link>${button('Copy link', 'copy', href, 'tertiary')}${button('Preview email', 'email', h.token, 'tertiary')}${button('Revoke link', 'revoke', h.token, 'tertiary')}</div><p class="furniture-meta">Local link · expires ${timestamp(h.expires)}. No live email sent.</p>` : ''}</article>`;
-    }).join('') || '<p class="furniture-meta">No external response links have been created.</p>'}${!closed ? `<goa-details heading="Create an external response link">${form(r, 'Who needs to respond?', 'share', select('handoff-kind', 'Requested response', [[...(r.stage === 'ready' || r.stage === 'shared' ? ['proposal', 'Client: review proposal'] : ['information', 'Client or vendor: provide information'])], ...(r.stage === 'ready' || r.stage === 'shared' ? [['information', 'Client or vendor: provide information']] : []), ...(F.data(r).readiness?.confirmed ? [['delivery', 'Vendor: report a delivery']] : [])]) + input('handoff-recipient', 'Recipient name') + input('handoff-email', 'Recipient email', '', 'email') + text('handoff-note', 'What do they need to review or provide?'), '', 'Create response link')}<p class="furniture-meta">This local prototype prepares the link and email content. It does not send a live email. Open the link in this browser to demonstrate the return flow.</p></goa-details>` : ''}<div class="cmac-email-preview" role="status"></div></section>`;
+      return `<article class="cmac-delivery" data-f04-handoff="${esc(h.token)}" tabindex="-1"><div class="furniture-card-heading"><h3>${esc(h.recipient)} · ${esc(h.kind)}</h3>${badge(h.response ? 'Response received' : h.revoked ? 'Revoked' : decisionRecorded ? 'Decision recorded' : ended ? 'Expired' : 'Awaiting response', h.response ? 'success' : 'information')}</div><p class="furniture-meta">${esc(h.email)} · Proposal v${h.version} · ${timestamp(h.at)}</p>${h.kind === 'proposal' && !ended && !closed ? `<h4>Proposal link created · no email sent</h4>${V.shareConfirmation({
+        ref: h.snapshot.ref, version: h.version, recipient: h.recipient, email: h.email, time: h.at,
+        next: 'Copy the local link so the recipient can open it in this demo browser and respond.'
+      })}` : ''}${h.note ? `<p>${esc(h.note)}</p>` : ''}${h.response ? `<p><strong>${esc(h.response.person)}</strong> · ${timestamp(h.response.at)}</p><p>${esc(h.response.choice || '')} ${esc(h.response.note)}</p>${evidence(h.response.files || [], r.id)}` : !ended && !closed ? `<div class="cmac-link-row"><goa-link><a href="${esc(href)}" target="_blank" rel="noopener">Open response form</a></goa-link>${button('Copy link', 'copy', href, 'tertiary')}${button('Preview email', 'email', h.token, 'tertiary')}${button('Revoke link', 'revoke', h.token, 'tertiary')}</div><p class="furniture-meta">Local link · expires ${timestamp(h.expires)}. No live email sent.</p>` : ''}</article>`;
+    }).join('') || '<p class="furniture-meta">No response links have been created.</p>'}${!closed ? `<goa-details heading="Request information or a delivery update">${otherRequestForm(r)}<p class="furniture-meta">This local prototype prepares the link and email content. It does not send a live email. Open the link in this browser to demonstrate the return flow.</p></goa-details>` : ''}<div class="cmac-email-preview" role="status"></div></section></div>`;
   }
   function request(r) {
     const s = F.state(r), f = F.data(r), status = WORTS_REQUEST_STATUS.forReference(r.id);
@@ -89,10 +118,10 @@
       summary: `<section class="furniture-card record-summary"><h2>Request Summary</h2>${V.facts(original, status.deliveryTiming)}${snapshot.subtype && snapshot.subtype !== r.facts.subtype ? `<p class="furniture-meta">Coordination record sourcing route: ${esc(r.facts.subtype)}. The original submitted request type is shown above; no saved record has been rewritten.</p>` : ''}<dl class="furniture-specs cmac-original-context">${[['Requester', snapshot.name], ['Facility reference', snapshot.facility], ['Site contact', [snapshot.site, snapshot.sitePhone].filter(Boolean).join(' · ')], ['Funding source', snapshot.funding], ['Available budget', snapshot.budgetAmount ? money(Number(snapshot.budgetAmount) * 100) + ' · ' + (snapshot.budgetStatus || 'Confirmation status unknown') : 'Not confirmed']].filter(([,value]) => value).map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><div class="furniture-actions"><goa-link leadingicon="document-text" trailingicon="arrow-forward"><a href="#/request/${encodeURIComponent(r.id)}/receipt">View original submission</a></goa-link></div></section>`,
       thread: `<div class="process-thread"><section class="furniture-card" id="cmac-messages"><h2>Messages</h2>${r.thread.length ? `<ol class="furniture-thread">${r.thread.map(e => `<li><div class="furniture-thread-head"><strong>${esc(e.actor)}</strong><time>${timestamp(e.at)}</time></div><p>${esc(e.text)}</p>${evidence(e.files || [], r.id)}</li>`).join('')}</ol>` : '<p>No messages about this work order.</p>'}${!f.closure ? `<goa-details heading="${question ? 'Reply to the information request' : 'Message the furniture team'}">${replyForm}</goa-details>` : ''}</section>${activity(r)}</div>`,
       files: `<section class="furniture-card"><h2>Documents and evidence</h2>${evidence([...(r.facts.attachments || []), ...F.evidence(r)], r.id) || '<p>No additional supporting files recorded.</p>'}<goa-link><a href="#/request/${encodeURIComponent(r.id)}/attachments">View original submitted files</a></goa-link></section>`,
-      operations: `<div class="furniture-stack cmac-record">${V.coordinatedProposal(r, original.facts, status.deliveryTiming)}${activeFulfilment ? arrangement(r) + deliveries(r) + issues(r) + settlement(r) : r.stage === 'accepted' ? arrangement(r) : ''}${handoffs(r)}${decisions(r)}</div>`
+      operations: `<div class="furniture-stack cmac-record">${V.coordinatedProposal(r, original.facts, status.deliveryTiming, proposalSharing(r))}${activeFulfilment ? arrangement(r) + deliveries(r) + issues(r) + settlement(r) : r.stage === 'accepted' ? arrangement(r) : ''}${handoffs(r)}${decisions(r)}</div>`
     };
     const journey = window.WORTS_UI.recordJourney(s.stage, content, { reference: r.id, snapshot, submitted: timestamp(r.createdAt), events });
-    return `<section id="furniture-coordination" class="furniture-bridge" data-ref="${esc(r.id)}"><nav class="breadcrumb" aria-label="Breadcrumb"><goa-link><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(r.id)}</span></nav><header class="request-header"><div class="furniture-card-heading"><div><p class="furniture-meta">${esc(r.id)}</p><h1 id="case-title" tabindex="-1">${esc(r.facts.title)}</h1></div>${button('Print / save PDF', 'print', '', 'tertiary')}</div></header>${journey}<div id="cmac-feedback" role="status"></div></section>`;
+    return `<section id="furniture-coordination" class="furniture-bridge cmac-work-order" data-ref="${esc(r.id)}"><nav class="breadcrumb" aria-label="Breadcrumb"><goa-link><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(r.id)}</span></nav><header class="request-header"><div class="furniture-card-heading"><div><p class="furniture-meta">${esc(r.id)}</p><h1 id="case-title" tabindex="-1">${esc(r.facts.title)}</h1></div>${button('Print / save PDF', 'print', '', 'tertiary')}</div></header>${journey}<div id="cmac-feedback" role="status"></div></section>`;
   }
   function enhance(root, r) {
     cleanup(); restore(root, r);
@@ -100,7 +129,8 @@
   }
   for (const type of ['_input', '_change']) document.addEventListener(type, e => {
     const c = e.target.closest('.cmac-form [name]');
-    if (c && e.detail?.value !== undefined) c.dataset.currentValue = String(e.detail.value);
+    if (!c || e.detail?.value === undefined) return;
+    c.dataset.currentValue = String(e.detail.value);
   });
   document.addEventListener('_selectFile', e => {
     const form = e.target.closest('.cmac-form');
@@ -113,6 +143,15 @@
       form.querySelector('.cmac-selected-files').textContent = list.map(f => f.name).join(' · ') + ' · ready to save with this record';
     } catch (err) { error(form, err); }
   }, true);
+  const shareTriggers = new WeakMap();
+  function closeProposalSharing(panel) {
+    panel.removeAttribute('open');
+    const trigger = shareTriggers.get(panel);
+    if (trigger?.isConnected) requestAnimationFrame(() => window.WORTS_UI.focusControl(trigger));
+  }
+  document.addEventListener('_close', e => {
+    if (e.target.id === 'cmac-proposal-sharing') closeProposalSharing(e.target);
+  }, true);
   document.addEventListener('_click', async e => {
     const c = e.target.closest('[data-cmac-action]');
     if (!c || window.WORTS_FRC || !window.WORTS_PRODUCT || document.documentElement.dataset.demoAuth !== 'in') return;
@@ -121,7 +160,21 @@
     const action = c.dataset.cmacAction, value = c.dataset.value, form = c.closest('.cmac-form');
     const r = F.record(id);
     if (action === 'print') return window.print();
-    if (action === 'jump') { const target = section.querySelector(value === 'receipt' ? '.cmac-delivery goa-details' : value === 'share' ? '#cmac-external goa-details' : '#cmac-messages goa-details'); if (target) { if (value === 'message') WORTS_PROCESS.showResource(target.closest('.work-order-process'),'messages'); target.setAttribute('open','true'); target.scrollIntoView({block:'start',behavior:'instant'}); if (value === 'message') window.WORTS_UI.focusControl(target.querySelector('[name="message-note"]')); } return; }
+    if (action === 'close-share') return closeProposalSharing(c.closest('goa-modal'));
+    if (action.startsWith('proposal-pdf-')) {
+      try { await V.proposalPDFAction(action.slice('proposal-pdf-'.length), proposalSnapshot(r), contactsFor(form).map(contact => contact.name).join(', ')); }
+      catch (err) { error(form, err); }
+      return;
+    }
+    if (action === 'jump' && value === 'share') {
+      const panel = section.querySelector('#cmac-proposal-sharing');
+      if (panel) {
+        shareTriggers.set(panel, c);
+        panel.setAttribute('open', 'true');
+      }
+      return;
+    }
+    if (action === 'jump') { const target = section.querySelector(value === 'receipt' ? '.cmac-delivery goa-details' : '#cmac-messages goa-details'); if (target) { if (value === 'message') WORTS_PROCESS.showResource(target.closest('.work-order-process'),'messages'); target.setAttribute('open','true'); target.scrollIntoView({block:'start',behavior:'instant'}); if (value === 'message') window.WORTS_UI.focusControl(target.querySelector('[name="message-note"]')); } return; }
     if (action === 'retry') return restore(section, r);
     if (action === 'copy') {
       try { await navigator.clipboard.writeText(value); document.querySelector('#announcer').textContent = 'Response link copied.'; }
@@ -139,7 +192,13 @@
     try {
       const revision = form ? Number(form.dataset.revision) : r.revision || 0;
       const inputData = form ? { revision, person: read(form, 'proof-person'), source: read(form, 'proof-source'), files: await F.storeFiles(id, filesFor.get(form) || []) } : { revision };
-      if (action === 'share') F.share(id, { revision, kind: read(form, 'handoff-kind'), recipient: read(form, 'handoff-recipient'), email: read(form, 'handoff-email'), note: read(form, 'handoff-note') });
+      let proposalTokens;
+      if (action === 'share') {
+        const kind = value === 'proposal' ? value : read(form, 'handoff-kind');
+        const tokens = F.share(id, { revision, kind, recipientIds: kind === 'proposal' ? V.selectedRecipients(form) : undefined,
+          recipient: read(form, 'handoff-recipient'), email: read(form, 'handoff-email'), note: read(form, 'handoff-note') });
+        if (kind === 'proposal') proposalTokens = tokens;
+      }
       else if (action === 'receipt') {
         const batch = F.data(r).deliveries.find(b => b.id === value);
         F.act(id, action, { ...inputData, batch: value, date: read(form, 'receipt-date'), note: read(form, 'receipt-note'), quantities: Object.fromEntries(batch.lines.map(l => [l.id, { accepted: read(form, 'accepted-' + l.id), damaged: read(form, 'damaged-' + l.id) }])) });
@@ -147,11 +206,12 @@
       else if (action === 'revoke') F.act(id, action, { ...inputData, token: value });
       else F.act(id, action, { ...inputData, issue: value, note: read(form, action + '-note') });
       if (section.isConnected) window.dispatchEvent(new Event('cmac-refresh'));
-      document.querySelector('#announcer').textContent = action === 'message' && r.stage === 'information'
+      if (proposalTokens) document.querySelector('[data-f04-handoff="' + CSS.escape(proposalTokens[0]) + '"]')?.focus();
+      document.querySelector('#announcer').textContent = proposalTokens ? proposalTokens.length + ' proposal link(s) created. No live email was sent.' : action === 'message' && r.stage === 'information'
         ? 'Reply submitted. FRC will review it.' : 'Record saved. Work order updated.';
     } catch (err) { if (form?.isConnected) error(form, err); else section.querySelector('#cmac-feedback').textContent = err.message; }
     finally { if (c.isConnected) { c.removeAttribute('disabled'); delete c.dataset.busy; } }
-  });
+  }, true);
   addEventListener('hashchange', cleanup);
   window.FurnitureCmacUI = { request, enhance, input, text, select, upload, read, error, feedback, filesFor, restore, evidence, cleanup };
 })();
