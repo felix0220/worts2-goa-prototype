@@ -111,7 +111,8 @@ async function search(page, phone) {
   await page.getByRole('button', { name: 'Clear search and filters', exact: true }).click();
   await feedback.getByText(/1–5 of 6 requests/).waitFor();
   assert.equal(await requests.inputValue(), '');
-  assert.equal(await requests.evaluate(input => input.getRootNode().activeElement === input), true);
+  // The new search field receives focus on the frame after the results render.
+  await requests.and(page.locator(':focus')).waitFor();
   assert.equal(await page.locator('goa-dropdown[name="requestStage"]').getAttribute('value'), 'all');
   assert.equal(await page.locator('goa-dropdown[name="requestSort"]').getAttribute('value'), 'updated');
   await shot(page, 'desktop-search-cleared');
@@ -159,22 +160,38 @@ async function exactReference(browser) {
   }
 }
 
+async function focusedQuestion(page, reference) {
+  const question = page.locator('.clarification-question:focus');
+  await question.waitFor();
+  assert.equal(await question.locator('.reply-reference').innerText(), reference);
+  await page.waitForFunction(() => {
+    const active = document.activeElement;
+    if (!active.matches('.clarification-question')) return false;
+    const bounds = active.getBoundingClientRect();
+    return active.contains(document.elementFromPoint(bounds.left + 5, bounds.top + 5));
+  });
+  return question;
+}
+
 async function notificationLinks(page, browser) {
   await go(page, '/dashboard');
   const recent = page.locator('.dashboard-activity');
   const reply = recent.getByRole('link', { name: 'PR-2026-1038 — Provide information', exact: true });
   await reply.waitFor();
-  const orderTitle = page.locator('.dashboard-queue [data-card-reference="PR-2026-1038"] .request-card__description');
-  const activityTitle = reply.locator('xpath=ancestor::*[@data-card-kind="activity"][1]').locator('.request-card__context');
-  assert.equal(await activityTitle.textContent(), 'Four workstation reconfigurations');
-  assert.equal(await activityTitle.textContent(), await orderTitle.textContent());
+  const order = page.locator('.dashboard-queue [data-card-reference="PR-2026-1038"]');
+  const activity = reply.locator('xpath=ancestor::*[@data-card-kind="activity"][1]');
+  const title = await activity.locator('.request-card__context').innerText();
+  assert.equal(title, 'Four workstation reconfigurations');
+  assert.equal(title, await order.locator('.request-card__description').innerText());
+  const location = await activity.locator('.request-card__location').innerText();
+  assert.match(location, /Twin Atria Building.*east office/);
+  assert.equal(location, await order.locator('.request-card__location').innerText());
   assert.match(await page.evaluate(() => WORTS_PRODUCT.initial('PR-2026-1038').order.snapshot.title), /east office/);
   await shot(recent.locator('xpath=..'), 'desktop-information-request-notification');
   const replyHref = await reply.getAttribute('href');
   await reply.focus();
   await page.keyboard.press('Enter');
-  const native = page.locator('.clarification-question');
-  await native.waitFor();
+  const native = await focusedQuestion(page, 'PR-2026-1038');
   assert.match(await native.textContent(), /number of workstations/);
   assert.match(await page.locator('.f02-overview').first().textContent(), /Jordan Bennett/);
   await shot(page, 'desktop-update-reply');
@@ -182,6 +199,8 @@ async function notificationLinks(page, browser) {
   await page.locator('goa-textarea[name="reply"] textarea').fill('Fictional reply: four workstations.');
   await page.getByRole('button', { name: 'Save to outbox', exact: true }).click();
   await page.getByText('Reply saved · Awaiting delivery', { exact: true }).first().waitFor();
+  assert.equal(await page.locator('.composer .clarification-question, .composer .reply-reference').count(), 0);
+  assert.doesNotMatch(await page.locator('.composer').innerText(), /PR-2026-1038/);
   await go(page, '/dashboard');
   await recent.waitFor();
   assert.equal(await reply.count(), 0);
@@ -196,13 +215,8 @@ async function notificationLinks(page, browser) {
     phone.on('pageerror', error => errors.push(error.message));
     await phone.goto(origin + 'requester.html' + replyHref, { waitUntil: 'domcontentloaded' });
     await phone.getByRole('button', { name: 'Continue as Kevin', exact: true }).click();
-    await phone.waitForFunction(() => {
-      const active = document.activeElement;
-      const bounds = active.getBoundingClientRect();
-      const atHeading = document.elementFromPoint(bounds.left + 5, bounds.top + 5);
-      return active.textContent === 'Reply for PR-2026-1038' && atHeading === active;
-    });
-    assert.equal(await phone.locator('.clarification-question').isVisible(), true);
+    const question = await focusedQuestion(phone, 'PR-2026-1038');
+    assert.match(await question.innerText(), /number of workstations/);
     assert.equal(new URL(phone.url()).hash, replyHref);
     await shot(phone, 'mobile-update-reply');
     await go(phone, '/request/PR-2026-1027/receipt');
@@ -267,18 +281,22 @@ async function notificationLinks(page, browser) {
   await go(page, '/dashboard');
   const coordinatedReply = recent.getByRole('link', { name: 'PR-2026-1060 — Provide information', exact: true });
   await coordinatedReply.click();
-  await page.getByRole('heading', { name: 'Reply for PR-2026-1060', exact: true }).waitFor();
+  const coordinatedQuestion = await focusedQuestion(page, 'PR-2026-1060');
+  assert.match(await coordinatedQuestion.innerText(), /confirm the fictional reception dimensions/);
   const coordinatedForm = page.locator('#cmac-messages form');
-  assert.match(await coordinatedForm.innerText(), /confirm the fictional reception dimensions/);
   assert.equal(await coordinatedForm.locator('goa-textarea[name="message-note"] textarea').isVisible(), true);
   await go(page, '/request/PR-2026-1027/activity');
   await page.locator('#furniture-coordination[data-ref="PR-2026-1027"]').waitFor();
   pass('A coordinator information request opens its question and reply form');
 
-  for (const route of ['/request/DEMO-UNAVAILABLE/activity', '/request/%ZZ/proposal', '/request//activity', '/request/DRAFT-2026-001/activity']) {
+  for (const route of ['/request/receipt', '/request/reply', '/request/DEMO-UNAVAILABLE/activity',
+    '/request/%ZZ/proposal', '/request//activity', '/request/DRAFT-2026-001/activity']) {
+    // Start each invalid link on a known record so the prior error screen cannot satisfy the check.
+    await go(page, '/request/PR-2026-1038/activity');
+    await page.locator('.work-order-process').waitFor();
     await go(page, route);
     await page.getByRole('heading', { name: 'Request unavailable', exact: true }).waitFor();
-    assert.equal(await page.locator('#furniture-coordination, .work-order-process').count(), 0);
+    assert.equal(await page.locator('#furniture-coordination, .work-order-process, .receipt-banner').count(), 0);
     assert.equal(await page.getByRole('link', { name: 'Back to My Requests', exact: true }).count(), 1);
   }
   await shot(page, 'desktop-request-unavailable');

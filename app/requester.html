@@ -612,6 +612,7 @@ goa-work-side-menu{--goa-work-side-menu-width-open:min(17.5rem,100vw)}
 .product-workspace .product-summary-budget-fields dd{margin:0;overflow-wrap:anywhere}
 .product-workspace .conversation,.product-workspace .product-proposal-card{scroll-margin-top:var(--worts-sticky-clearance)}
 .product-workspace [data-request-action-destination]{scroll-margin-block-start:calc(var(--worts-sticky-clearance) + var(--goa-space-m))}
+.clarification-question .reply-reference{display:block;margin-bottom:var(--goa-space-xs);font:var(--goa-typography-body-xs);color:var(--goa-color-text-secondary)}
 .product-workspace .event goa-details{display:block}
 .product-workspace .request-filters goa-dropdown{--goa-dropdown-compact-height:44px}
 @media(max-width:623px){.product-workspace .product-unified-summary .record-summary-fields{gap:var(--goa-space-s)}
@@ -2622,7 +2623,8 @@ Error generating stack: `+n.message+`
   function activity(event) {
     const type={submitted:'document-text',completed:'checkmark-circle',reply:'chatbubble',shared:'share'}[event.kind] || 'time';
     const summary={review:'Initial review started',assigned:'Coordinator assigned',proposal:'Proposal prepared','information-requested':'Additional information requested','review-complete':'Review completed',fulfilling:'Fulfilment updated',completed:'Work order closed',reply:'Reply saved — not sent',shared:'Sharing request saved — not sent'}[event.kind] || event.text;
-    const body=`<div class="request-card__event"><goa-icon type="${type}" size="small" fillcolor="var(--goa-color-text-secondary)" ariahidden="true"></goa-icon><span class="request-card__description">${esc(summary)}</span></div>${event.title ? `<span class="request-card__context">${esc(event.title)}</span>` : ''}`;
+    const location=event.location ? `<span class="request-card__location">${esc(event.location)}</span>` : '';
+    const body=`<div class="request-card__event"><goa-icon type="${type}" size="small" fillcolor="var(--goa-color-text-secondary)" ariahidden="true"></goa-icon><span class="request-card__description">${esc(summary)}</span></div>${event.title ? `<span class="request-card__context">${esc(event.title)}</span>` : ''}${location}`;
     return frame('activity',event.id,link(esc(event.action ? event.id + ' — ' + event.action.label : event.id),event.action?.href || recordHref(event.id)),date(event.time,'activity'),body);
   }
   function drafts(rows,id) {
@@ -2656,7 +2658,7 @@ function model(records,meta,{period='month',now=new Date(),describe}={}){
  const events=orders.flatMap(row=>row.d.order.events.filter(e=>Number.isFinite(Date.parse(e.time))).map((e,index)=>{
   const action=row.action;
   const current=action && e.kind===action.event.kind && e.time===action.event.time && e.text===action.event.text;
-  return {...e,id:row.id,index,title:row.shortTitle,action:current ? action : null};
+  return {...e,id:row.id,index,title:row.shortTitle,location:row.location,action:current ? action : null};
  })).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
  const last=events[0]?.time||new Date().toISOString(),end=day(last),endDate=new Date(end+'T12:00:00Z');
  const series=Array.from({length:7},(_,i)=>{const dt=new Date(endDate);dt.setUTCDate(dt.getUTCDate()-6+i);return {key:dt.toISOString().slice(0,10),date:dt.toLocaleDateString('en-CA',{weekday:'short',timeZone:'UTC'}),newCases:0,completed:0,updated:0};});
@@ -2960,7 +2962,9 @@ function resolveRoute(raw) {
  const request = section === 'request', draft = section === 'draft';
  if (!request && !draft) return {page:raw,changed:false};
  const tabs = ['activity','overview','attachments','receipt','proposal','reply'];
- const legacy = request && tab === undefined && (!reference || tabs.includes(reference));
+ // Only the original in-page shortcuts may reuse the selected work order.
+ const legacy = request && tab === undefined &&
+  (reference === undefined || ['activity','overview','attachments','proposal'].includes(reference));
  try {
   const id = legacy ? selected : decodeURIComponent(reference || '');
   const target = legacy ? reference || 'activity' : tab || (request ? 'activity' : '1');
@@ -3040,7 +3044,6 @@ function destinationAvailable(id,data,tab,key) {
 }
 function openRequestDestination(root,id,tab,key) {
  if (!['reply','proposal'].includes(tab)) return;
- const coordinated = root.querySelector('#furniture-coordination');
  if (!destinationAvailable(id,initial(id),tab,key)) {
   root.querySelector('.request-header')?.insertAdjacentHTML('afterend','<goa-callout type="information" heading="This action is no longer available" mb="m">You can review the current work order below.</goa-callout>');
   return;
@@ -3050,14 +3053,12 @@ function openRequestDestination(root,id,tab,key) {
   const thread = root.querySelector('.process-thread');
   WORTS_PROCESS.showResource(thread?.closest('.work-order-process'),'messages');
   thread?.querySelector('#cmac-messages goa-details')?.setAttribute('open','true');
-  const question = thread?.querySelector(coordinated ? '#cmac-messages form' : '.clarification-question');
-  if (question) {
-   target = document.createElement('goa-text');
-   target.setAttribute('as','h2');
-   target.setAttribute('size','heading-s');
-   target.setAttribute('mt','none');
-   target.textContent = 'Reply for ' + id;
-   question.before(target);
+  target = thread?.querySelector('.clarification-question');
+  if (target && !target.querySelector('.reply-reference')) {
+   const reference = document.createElement('span');
+   reference.className = 'reply-reference';
+   reference.textContent = id;
+   target.prepend(reference);
   }
  } else {
   target = root.querySelector('[data-request-proposal] :is(h2,goa-text[as="h2"])');
