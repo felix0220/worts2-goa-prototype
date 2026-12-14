@@ -198,7 +198,7 @@
         const version = (request.proposals.at(-1)?.version || 0) + 1;
         request.proposals.push(proposalRecord(version, lines));
         request.stage = 'ready';
-        request.activity.push(event('Joy · Furniture Coordinator', 'Prepared proposal v' + version + ' for Kevin.'));
+        request.activity.push({ ...event('Joy · Furniture Coordinator', 'Prepared proposal v' + version + ' for Kevin.', 'proposal'), proposalVersion: version });
         break;
       }
       case 'share': {

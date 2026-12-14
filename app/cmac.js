@@ -82,7 +82,7 @@
     const actions = s.attention ? `<div class="furniture-actions">${button(s.label === 'Confirm receipt' ? 'Confirm receipt' : shareNeeded ? 'Share proposal' : 'Respond to FRC', 'jump', s.label === 'Confirm receipt' ? 'receipt' : shareNeeded ? 'share' : 'message', 'primary')}</div>` : '';
     const question = r.stage === 'information' && r.thread.findLast(entry => entry.kind === 'question');
     const replyForm = form(r, question ? 'Reply to FRC' : 'Send a message', 'message',
-      (question ? `<p><strong>${esc(question.actor)}</strong></p><p>${esc(question.text)}</p>${evidence(question.files || [], r.id)}` : '') +
+      (question ? `<p><strong>${esc(question.actor)}</strong></p><p class="clarification-question">${esc(question.text)}</p>${evidence(question.files || [], r.id)}` : '') +
       text('message-note', question ? 'Your reply' : 'Message to the furniture team') + upload(), '', question ? 'Submit reply' : 'Send message');
     const content = {
       action: WORTS_REQUEST_STATUS.nextAction(status,actions),

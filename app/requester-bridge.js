@@ -413,10 +413,10 @@
       }
     }
     const state = demo.get();
-    const [page, , tab] = location.hash.slice(2).split('/');
-    const request = state.requests.find(item => item.id === product.ref);
-    const detail = page === 'request' && !['receipt', 'attachments'].includes(tab) &&
-      !location.hash.endsWith('/attachments') && !main.querySelector('.receipt-banner');
+    // Mount coordination only for the submitted record resolved by the CMAC router.
+    const route = main.dataset.routePage;
+    const request = state.requests.find(item => item.id === main.dataset.requestRef);
+    const detail = route?.startsWith('request/') && route !== 'request/attachments';
     if (request && detail) {
       const current = main.querySelector('#furniture-coordination');
       if (force || !current || current.dataset.ref !== request.id) {
@@ -426,10 +426,11 @@
         if (openResource) WORTS_PROCESS.showResource(main.querySelector('.work-order-process'),openResource);
         window.WORTS_SURFACES.prepare(main, 'request/activity');
         window.FurnitureCmacUI.enhance(main, request);
+        if (!current) product.openRequestDestination(main,request.id,route.split('/')[1],main.dataset.requestAction);
       }
       return;
     }
-    if (page === 'draft' || page === 'create') {
+    if (route?.startsWith('create/')) {
       addInventory(state);
       const review = main.querySelector('.review-sections');
       const draft = draftState();

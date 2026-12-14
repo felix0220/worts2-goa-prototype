@@ -120,6 +120,8 @@
     });
   }
   function sync(){
+    // A request action link already specifies where the requester wants to go.
+    if(signedIn() && !entered && main.dataset.requestAction){enterWorkspace();return}
     const showHome=signedIn()&&!entered;
     home.hidden=!showHome;document.documentElement.toggleAttribute('data-f17-home',showHome);
     if(!signedIn()){
