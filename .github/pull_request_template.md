@@ -1,15 +1,23 @@
-## What changes for the person using the product?
+<!-- Fill in the relevant sections. For docs-only changes, describe the text change and checks. Omit inapplicable UI sections. -->
+## What changes for the user?
 
-Describe the problem and what a person can now do. Link the related Issue, if any.
+<!-- Link the issue or feature. What was difficult, and what can someone do now? -->
 
-## Before / after
+## How does it fit the existing product?
 
-Attach useful screenshots or an accessible review preview. For file/document organisation, show the relevant structure or text instead. A personal localhost URL cannot be opened by teammates.
+<!-- Name the shared component or GOA pattern from docs/DESIGN.md. What did you reuse or keep local, and why? -->
+<!-- List other affected screens, roles and outputs. What still works, including existing data, files and Checklist where relevant? -->
 
-## What was checked?
+## Before and after
 
-State the commands/checks actually run, results and any unverified limits.
+<!-- Compare the same task and record using demo data. Attach desktop and phone screenshots or a comparison teammates can open. A localhost link only works on your machine. -->
 
-## What was preserved?
+## What did you verify?
 
-Confirm how the change preserves GOA components, Checklist, existing records/files and task flows. Identify any explicitly authorised contract change. Keep production publication separate.
+<!-- Describe the path into the feature, the action and the result on return. Include a second work order with different data when relevant. -->
+<!-- Report checks actually run, results and gaps. Include npm test, keyboard, touch and affected states where applicable. -->
+
+## Does anything need a design decision?
+
+<!-- If an approved design would change, show current vs proposed behaviour, impact and recommendation. Link the owner's decision or keep the PR in draft. For a small visual fix, a short note is enough. -->
+<!-- Keep product deployment separate from this review. -->
