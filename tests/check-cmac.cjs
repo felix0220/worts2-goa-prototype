@@ -22,7 +22,7 @@ async function input(form, name, value) { const host = form.locator('goa-input[n
 async function select(form, name, value) { const host=form.locator('goa-dropdown[name="'+name+'"]'); const label=await host.locator('goa-dropdown-item[value="'+value+'"]').getAttribute('label'); await host.getByRole('combobox').click(); await host.getByText(label,{exact:true}).click(); }
 
 async function shot(p, name) { await p.screenshot({ path: path.join(out, name + '.png') }); }
-async function expand(p, heading) { const host = p.locator('goa-details[heading="' + heading + '"]'); await host.locator('summary').click(); return host.locator('form'); }
+async function expand(p, heading) { const host = p.locator('goa-details[heading="' + heading + '"]'); await host.locator('summary').filter({ hasText: heading }).click(); return host.locator('form'); }
 async function receipt(p, accepted, damaged, file = false) {
   await p.locator('.cmac-next').getByRole('button', { name: 'Confirm receipt', exact: true }).click();
   const form = p.locator('.cmac-delivery form').first();
@@ -37,14 +37,23 @@ async function receipt(p, accepted, damaged, file = false) {
   await p.locator('.cmac-delivery goa-callout[heading="Receiving-site confirmation"]').last().waitFor();
 }
 async function share(p, kind, name, email) {
-  const form = await expand(p, 'Create an external response link');
-  await select(form, 'handoff-kind', kind);
-  await input(form, 'handoff-recipient', name);
-  await input(form, 'handoff-email', email);
+  let form;
+  if (kind === 'proposal') {
+    await p.getByRole('button', { name: 'Share with client', exact: true }).click();
+    form = p.locator('#cmac-proposal-sharing');
+    const contact = await p.evaluate(name => FurnitureDemo.proposalRecipients.find(item => item.name === name), name);
+    await form.locator('goa-checkbox[name="' + contact.id + '"] .f04-contact-name').click();
+  } else {
+    form = await expand(p, 'Request information or a delivery update');
+    await select(form, 'handoff-kind', kind);
+    await input(form, 'handoff-recipient', name);
+    await input(form, 'handoff-email', email);
+  }
   await input(form, 'handoff-note', 'Please provide the requested decision or update.');
-  await form.getByRole('button', { name: 'Create response link' }).click();
-  await p.locator('#cmac-external a[target="_blank"]').first().waitFor();
-  return p.locator('#cmac-external a[target="_blank"]').last().getAttribute('href');
+  await form.getByRole('button', { name: kind === 'proposal' ? 'Create proposal links' : 'Create response link' }).click();
+  const responseLinks = p.locator('#cmac-external [data-f04-handoff]').filter({ hasText: name }).getByRole('link', { name: 'Open response form', exact: true });
+  await responseLinks.last().waitFor();
+  return responseLinks.last().getAttribute('href');
 }
 async function verifyProposalCoverage(requester, coordinator) {
   const orders = await requester.evaluate(() => {
@@ -154,8 +163,95 @@ async function flow(b) {
   check('Closed example is read-only and retains closure source', await p.locator('.cmac-form').count() === 0 && (await p.locator('#main').innerText()).includes('Sample coordinator closure record'));
   await shot(p, 'after-closed');
   await open(p, 'PR-2026-1027');await shot(p,'after-original-detail-1440');
-  await share(p, 'proposal', 'First recipient', 'first@example.test');
-  await p.locator('[data-cmac-action="revoke"]').last().click();
+  const proposalForm = p.locator('#cmac-proposal-sharing');
+  const shareDialog = p.getByRole('dialog', { name: 'Share proposal with client' });
+  await shareDialog.waitFor({ state: 'hidden' });
+  await p.getByRole('button', { name: 'Share with client', exact: true }).click();
+  await shareDialog.waitFor();
+  await p.locator('#cmac-proposal-sharing').getByRole('button', { name: 'Close the modal' }).click();
+  await shareDialog.waitFor({ state: 'hidden' });
+  await p.getByRole('button', { name: 'Share with client', exact: true }).click();
+  await shareDialog.waitFor();
+  await p.keyboard.press('Escape');
+  await shareDialog.waitFor({ state: 'hidden' });
+  await p.getByRole('button', { name: 'Share with client', exact: true }).click();
+  await shareDialog.waitFor();
+  await proposalForm.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await shareDialog.waitFor({ state: 'hidden' });
+  await p.getByRole('button', { name: 'Share with client', exact: true }).click();
+  await shareDialog.waitFor();
+  for (const width of [1440, 390, 320]) {
+    await p.setViewportSize({ width, height: 1000 });
+    const recipients = proposalForm.locator('goa-checkbox');
+    check('Recipient names and emails have separate, spaced lines at ' + width,
+      await recipients.evaluateAll(labels => labels.length > 0 && labels.every(label => {
+        const name = label.querySelector('.f04-contact-name').getBoundingClientRect();
+        const email = label.querySelector('.f04-contact-email').getBoundingClientRect();
+        return name.height > 0 && email.height > 0 && email.top >= name.bottom + 3 &&
+          email.right <= document.documentElement.clientWidth &&
+          email.bottom <= label.closest('form').querySelector('.f04-share-document').getBoundingClientRect().top &&
+          email.bottom <= label.closest('form').querySelector('goa-textarea').getBoundingClientRect().top;
+      })));
+    await shareDialog.screenshot({ path: path.join(out, 'proposal-recipients-' + width + '.png') });
+  }
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await proposalForm.getByRole('button', { name: 'Create proposal links' }).click();
+  await proposalForm.getByRole('alert').getByText('Select a client from the permitted demo contacts.').waitFor();
+  check('Proposal links require selection from the permitted demo contacts', true);
+  await proposalForm.locator('goa-checkbox[name="cameron"]').getByRole('checkbox').press('Space');
+  check('Selecting a client clears the validation message', !await proposalForm.getByRole('alert').isVisible());
+  await input(proposalForm, 'handoff-note', 'Please review this proposal.');
+  const popupEvent = p.waitForEvent('popup');
+  await proposalForm.getByRole('button', { name: 'Preview proposal PDF' }).click();
+  const pdfView = await popupEvent;
+  await pdfView.getByRole('heading', { name: 'Furniture proposal', exact: true }).waitFor();
+  check('The preview icon opens the selected proposal PDF for the chosen recipient',
+    await pdfView.getByText('Cameron Brooks', { exact: true }).count() === 1 &&
+    await pdfView.getByText('PR-2026-1027', { exact: true }).count() >= 1 &&
+    await pdfView.getByText('Please review this proposal.', { exact: true }).count() === 0);
+  check('The print document itemizes the proposal without repeating the email message',
+    await pdfView.getByRole('table').getByText('Estimated delivery', { exact: true }).count() === 1 &&
+    await pdfView.getByText('What is requested', { exact: true }).count() === 0);
+  const proposalImages = p.locator('.cmac-record .f03-proposal .furniture-photo img');
+  const previewImages = pdfView.locator('.f04-line-items img');
+  await previewImages.first().waitFor();
+  await previewImages.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+  const sources = images => images.map(image => image.getAttribute('src'));
+  assert.deepEqual(await previewImages.evaluateAll(sources), await proposalImages.evaluateAll(sources));
+  check('Print preview uses the same furniture photos as the work order',
+    await previewImages.evaluateAll(images => images.length === 2 && images.every(image => image.naturalWidth > 0)));
+  await pdfView.getByRole('button', { name: 'Print / save as PDF' }).waitFor();
+  await pdfView.locator('.f04-pdf-header').getByRole('img', { name: 'Alberta' }).first().waitFor();
+  await pdfView.locator('.f04-pdf-footer').getByText('Government of Alberta', { exact: true }).waitFor();
+  await pdfView.pdf({path:path.join(out,'pre-share-proposal.pdf'),format:'A4',printBackground:true});
+  check('The client proposal can be printed to PDF before a link exists',
+    fs.statSync(path.join(out,'pre-share-proposal.pdf')).size > 1000 &&
+    await p.locator('#cmac-external [data-f04-handoff]').count() === 0);
+  await pdfView.close();
+  const downloadEvent = p.waitForEvent('download');
+  await proposalForm.getByRole('button', { name: 'Download proposal PDF' }).click();
+  const download = await downloadEvent;
+  await download.saveAs(path.join(out, 'downloaded-proposal.pdf'));
+  check('The download icon saves a PDF file', download.suggestedFilename() === 'Furniture proposal PR-2026-1027.pdf' &&
+    fs.readFileSync(await download.path()).subarray(0, 5).toString() === '%PDF-');
+  const printEvent = p.waitForEvent('popup');
+  await proposalForm.getByRole('button', { name: 'Print proposal PDF' }).click();
+  const printView = await printEvent;
+  await printView.getByRole('heading', { name: 'Furniture proposal', exact: true }).waitFor();
+  await printView.close();
+  await proposalForm.locator('goa-checkbox[name="morgan"] .f04-contact-name').click();
+  await proposalForm.getByRole('button', { name: 'Create proposal links' }).click();
+  const confirmations = p.locator('#cmac-external .f04-share-confirmation');
+  await confirmations.last().getByText('Pending', { exact: true }).waitFor();
+  const confirmationText = (await confirmations.allTextContents()).join(' ');
+  check('Sharing confirms separate proposal links and the message for both recipients',
+    await confirmations.count() === 2 &&
+    await p.locator('#cmac-external').getByText('Please review this proposal.', { exact: true }).count() === 2 &&
+    ['Morgan Lee', 'Cameron Brooks', 'Recorded (Alberta time)', 'Copy the local link', 'does not record client approval']
+      .every(fragment => confirmationText.includes(fragment)));
+  const revokeLinks = p.locator('#cmac-external [data-cmac-action="revoke"]');
+  await revokeLinks.last().click();
+  await revokeLinks.last().click();
   await p.locator('.cmac-next').getByRole('button', { name: 'Share proposal' }).waitFor();
   check('A revoked proposal needs a new link from CMAC', await p.locator('.f02-next-actor').innerText() === 'Kevin · CMAC');
   const clientURL = await share(p, 'proposal', 'Alex Rivera', 'alex@example.test');
@@ -217,8 +313,16 @@ async function flow(b) {
     await client.getByText('Match to request', {exact:true}).count() === 0);
   check('The existing recipient view keeps its original proposal content', await client.getByText(matchNote, { exact: false }).count() === 0);
   check('A revised proposal uses its own recipient', await p.locator('.f02-next-actor').innerText() === 'Morgan Lee · Client');
+  const siblingURL = await share(p, 'proposal', 'Cameron Brooks');
+  check('Multiple active links identify both clients', await p.locator('.f02-next-actor').innerText() === 'Morgan Lee, Cameron Brooks · Clients');
   form = client.locator('form'); await input(form, 'external-person', 'Morgan Lee'); await select(form, 'external-choice', 'accepted'); await client.getByRole('button', { name: 'Submit response' }).click(); await client.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
   await p.reload(); check('Selection confirmation does not automatically deliver, pay or close', await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').stage==='accepted'&&!FurnitureFulfilment.data(FurnitureFulfilment.record('PR-2026-1027')).closure));
+  await client.goto(siblingURL);
+  await client.getByRole('heading', { name: 'This response link is closed' }).waitFor();
+  const siblingHistory = p.locator('[data-milestone="costed"] .process-history li').filter({ hasText: 'Cameron Brooks' }).last();
+  check('A decision closes the other link in the milestone and response history',
+    (await siblingHistory.textContent()).includes('Decision recorded · link closed') &&
+    await p.locator('#cmac-external [data-f04-handoff]').last().locator('goa-badge[content="Decision recorded"]').count() === 1);
   check('Confirmation returns the next action to the coordinator', await p.locator('.f02-next-actor').innerText() === 'Joy · Furniture Coordinator');
   await open(p, 'CMAC-2026-2101');
   const revokeURL = await share(p, 'information', 'Supplier', 'supplier@example.test'); await p.locator('[data-cmac-action="revoke"]').last().click(); await client.goto(revokeURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Revoked links cannot submit', true);
@@ -230,6 +334,16 @@ async function flow(b) {
     return result;
   });check('Stale saves and edits to closed work orders are rejected',guards.stale&&guards.closed);
   await verifyProposalCoverage(p, staff);
+  await p.goto(origin + 'requester.html#/request/PR-2026-1011/proposal');
+  await p.getByRole('button', { name: 'Share with client', exact: true }).click();
+  const outbox = p.locator('#share-modal');
+  await outbox.locator('goa-checkbox[name="alex"] .f04-contact-name').click();
+  await outbox.locator('goa-checkbox[name="cameron"] .f04-contact-name').click();
+  await outbox.getByRole('button', { name: 'Save to outbox' }).click();
+  await outbox.getByRole('button', { name: 'Done' }).waitFor();
+  const saved = await outbox.locator('.f04-share-confirmation').innerText();
+  check('Saving to outbox keeps the approved decision and pairs each name with its address',
+    ['Approved', 'Alex Rivera · alex.rivera@example.test', 'Cameron Brooks · cameron.brooks@example.test'].every(value => saved.includes(value)));
   await c.close();
 }
 async function creation(b) {

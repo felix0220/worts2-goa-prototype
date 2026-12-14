@@ -130,27 +130,40 @@
     });
   }
   function share(id, input) {
-    const r = record(id), kind = input.kind;
+    const { kind } = input;
     need(['proposal', 'information', 'delivery'].includes(kind), 'Choose a response form.');
-    need(clean(input.recipient, 160) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email || ''), 'Enter a recipient name and a valid email address.');
-    const token = uid(), at = now();
-    update(id, input.revision, { actor: 'Kevin · CMAC', text: 'Prepared an external ' + kind + ' link for ' + clean(input.recipient, 160) + '. No live email was sent.' }, current => {
+    const recipientIds = input.recipientIds ?? [input.recipientId];
+    const contacts = kind === 'proposal'
+      ? [...new Set(recipientIds)].map(id => D.proposalRecipients.find(person => person.id === id))
+      : [{ name: clean(input.recipient, 160), email: clean(input.email, 200) }];
+    if (kind === 'proposal') need(contacts.length && contacts.every(Boolean), 'Select a client from the permitted demo contacts.');
+    else need(contacts[0].name && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contacts[0].email), 'Enter a recipient name and a valid email address.');
+    const tokens = contacts.map(uid), at = now(), note = clean(input.note);
+    const names = contacts.map(person => person.name).join(', ');
+    update(id, input.revision, { actor: 'Kevin · CMAC', text: 'Prepared external ' + kind + ' ' +
+      (contacts.length === 1 ? 'link' : 'links') + ' for ' + names + '. No live email was sent.' }, current => {
       need(kind !== 'proposal' || ['ready', 'shared'].includes(current.stage), 'This proposal is not open for sharing.');
       need(kind !== 'delivery' || data(current).readiness?.confirmed, 'Delivery arrangements must be confirmed before requesting a delivery report.');
       const proposal = latest(current);
       need(kind !== 'proposal' || proposal, 'No proposal is available.');
       if (kind === 'proposal') {
-        need(!(current.handoffs || []).some(h => h.kind === kind && h.version === proposal.version && !h.response && !h.revoked && h.expires > at), 'An open link already exists for this proposal. Copy it or revoke it first.');
+        const duplicates = contacts.filter(contact => (current.handoffs || []).some(h => h.kind === kind &&
+          h.version === proposal.version && h.email.toLowerCase() === contact.email.toLowerCase() &&
+          !h.response && !h.revoked && Date.parse(h.expires) > Date.parse(at)));
+        need(!duplicates.length, 'An open link already exists for ' + duplicates.map(contact => contact.name).join(', ') + '. Copy or revoke that link first.');
         if (current.stage === 'ready') {
-          current.emails.push({ id: current.id + '-v' + proposal.version, ref: current.id, title: current.facts.title, to: clean(input.recipient, 160), address: clean(input.email, 200), note: clean(input.note), sentAt: at, proposal: copy(proposal), decision: null });
+          current.emails.push({ id: current.id + '-v' + proposal.version, ref: current.id, title: current.facts.title,
+            to: names, address: contacts.map(person => person.email).join(', '), note, sentAt: at, proposal: copy(proposal), decision: null });
           current.stage = 'shared';
         }
       }
-      (current.handoffs ||= []).push({ token, kind, recipient: clean(input.recipient, 160), email: clean(input.email, 200), note: clean(input.note), at,
-        expires: new Date(Date.now() + 7 * 86400000).toISOString(), version: proposal?.version,
-        snapshot: { ref: current.id, title: current.facts.title, proposal: proposal ? copy(proposal) : null }, response: null });
+      const expires = new Date(Date.parse(at) + 7 * 86400000).toISOString();
+      const handoffs = current.handoffs ||= [];
+      contacts.forEach((contact, index) => handoffs.push({ token: tokens[index], kind, recipient: contact.name, email: contact.email, note, at,
+        expires, version: proposal?.version,
+        snapshot: { ref: current.id, title: current.facts.title, proposal: proposal ? copy(proposal) : null }, response: null }));
     });
-    return token;
+    return input.recipientIds ? tokens : tokens[0];
   }
   function decidedElsewhere(r, handoff) {
     return handoff.kind === 'proposal' && !handoff.response &&
@@ -175,7 +188,7 @@
         need(r.stage === 'shared' && !r.emails.at(-1)?.decision, 'This proposal already has a decision or has changed.');
         need(['accepted', 'changes'].includes(input.choice), 'Choose a decision.');
         need(input.choice !== 'changes' || clean(input.note), 'Describe the changes you need.');
-        r.emails.at(-1).decision = { choice: input.choice, note: clean(input.note), at: now(), person: clean(input.person), source: 'External response form', files };
+        r.emails.at(-1).decision = { choice: input.choice, note: clean(input.note), at: now(), person: clean(input.person), recipient: h.recipient, source: 'External response form', files };
         r.stage = input.choice;
       }
       if (h.kind === 'delivery') {

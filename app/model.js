@@ -8,6 +8,11 @@
     fc: { name: 'Joy', label: 'Furniture Coordinator' },
     client: { name: 'Morgan Lee', label: 'Client', email: 'morgan.lee@example.test' }
   };
+  const proposalRecipients = Object.freeze([
+    { id: 'morgan', name: 'Morgan Lee', email: 'morganlee@goauat.ca' },
+    { id: 'alex', name: 'Alex Rivera', email: 'alex.rivera@example.test' },
+    { id: 'cameron', name: 'Cameron Brooks', email: 'cameron.brooks@example.test' }
+  ].map(Object.freeze));
   const catalogue = window.WORTS_INVENTORY;
   if (!catalogue) throw new Error('The furniture inventory has not loaded.');
   const inventory = catalogue.items;
@@ -39,14 +44,15 @@
     if (request.stage !== 'shared') return stage;
     const version = request.proposals?.at(-1)?.version;
     if (version == null) return stage;
-    const handoff = request.handoffs?.findLast(h => h.kind === 'proposal' && h.version === version);
-    if (handoff && (handoff.revoked || Date.parse(handoff.expires) <= Date.now())) {
+    const handoffs = (request.handoffs || []).filter(h => h.kind === 'proposal' && h.version === version);
+    const active = handoffs.filter(h => !h.revoked && !h.response && Date.parse(h.expires) > Date.now());
+    if (handoffs.length && !active.length) {
       return { ...stage, owner: stages.ready.owner, needsProposalLink: true,
         next: 'Create a new proposal link for the client, or record their decision if it arrived by email.' };
     }
-    const recipient = handoff ? handoff.recipient : request.emails?.findLast(e => e.proposal?.version === version)?.to;
-    return { ...stage, owner: recipient ? recipient + ' · Client' : stage.owner,
-      next: handoff ? 'Open the shared proposal link and confirm the selection or request changes.' : stage.next };
+    const recipients = active.map(h => h.recipient).join(', ') || request.emails?.findLast(e => e.proposal?.version === version)?.to;
+    return { ...stage, owner: recipients ? recipients + (active.length > 1 ? ' · Clients' : ' · Client') : stage.owner,
+      next: active.length ? 'Open the shared proposal link and confirm the selection or request changes.' : stage.next };
   }
 
   function itemSnapshot(item, quantity) {
@@ -245,5 +251,5 @@
     }, { furniture: 0, delivery: 0, quantity: 0, newQuantity: 0 });
   }
 
-  window.FurnitureDemo = { key, people, inventory, stages, stageFor, get, asset, act, preference, importSubmission, totals };
+  window.FurnitureDemo = { key, people, proposalRecipients, inventory, stages, stageFor, get, asset, act, preference, importSubmission, totals };
 })();
