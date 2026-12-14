@@ -3043,15 +3043,15 @@ function shareContents(data, result) {
   const view = window.FurnitureView;
   if (result) {
     return `<div class="share-success">${WORTS_COMPONENTS.completionMark('prominent')}${text('Not sent. The sharing service is not connected.')}</div>
-      ${view.shareConfirmation({ref: order.reference, version: result.proposal.version, recipient: result.recipients.map(client => client.name).join(', '),
-        email: result.recipients.map(client => client.email).join(', '), time: result.time, next: 'Follow up with the client through your usual channel.'})}
+      ${view.shareConfirmation({ref: order.reference, version: result.proposal.version, recipients: result.recipients,
+        time: result.time, decision: order.clientDecision?.status, next: 'Follow up with the client through your usual channel.'})}
       ${result.message ? text(result.message) : ''}<div slot="actions">${button('Done','done','primary')}</div>`;
   }
-  return `<div id="share-feedback" role="alert"></div>
-    <div id="field-recipient" data-field="recipient">${view.proposalRecipients(clients, data.share.recipientIds ?? [data.share.recipient])}</div>
-    <goa-form-item label="Message (optional)"><goa-textarea name="shareMessage" value="${esc(data.share.message)}" rows="4" width="100%" maxwidth="100%" arialabel="Message (optional)"></goa-textarea></goa-form-item>
+  return `${text('No email is sent. This demo saves your sharing request to the outbox.', 'p', 'body-xs')}
+    <div id="share-feedback" role="alert"></div>
+    ${view.proposalRecipients(clients)}
     ${view.proposalAttachment(order.reference, 'data-action')}
-    ${text('The sharing service is not connected. Your request will be saved to the outbox, not sent.','p','body-xs')}
+    ${view.proposalMessage('shareMessage', data.share.message)}
     <goa-button-group slot="actions" class="modal-actions product-action-group" alignment="end" gap="relaxed">${button('Cancel','cancel-share')}${button('Save to outbox','send-share','primary')}</goa-button-group>`;
 }
 let filePromise,fileConnection;
@@ -4687,6 +4687,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
   }
   function handleChange(e) {
+    if (e.target.closest?.('#cmac-proposal-sharing')) return;
     if (e.composedPath().some(el => el.id === 'request-pagination')) {
       const next = Number(e.detail?.page);
       if (Number.isInteger(next) && next > 0) {
@@ -4747,6 +4748,12 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       workingDirty = true;
       db.reply = value || '';
       revalidateReply();
+      return;
+    }
+    if (name === 'proposal-recipient' && host?.closest('#share-modal')) {
+      db.share.recipientIds = value;
+      workingDirty = true;
+      $('#share-feedback').textContent = '';
       return;
     }
     if (name === 'shareMessage') {
@@ -5026,9 +5033,12 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       proposal
     });
   }
+  function shareRecipientsFromDraft() {
+    return db.share.recipientIds ?? (db.share.recipient ? [db.share.recipient] : []);
+  }
   function shareRecipients() {
     const modal = $('#share-modal');
-    const ids = modal ? window.FurnitureView.selectedRecipients(modal) : db.share.recipientIds ?? [db.share.recipient];
+    const ids = modal ? window.FurnitureView.selectedRecipients(modal) : shareRecipientsFromDraft();
     return Product.clients.filter(client => ids.includes(client.id));
   }
   function modalContents() {
@@ -5038,7 +5048,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (shareResult && Product.focusModalIntro($('#share-modal'))) return;
     setTimeout(() => {
       const m = $('#share-modal');
-      const c = m?.querySelector('goa-dropdown,goa-button');
+      const c = m?.querySelector('goa-checkbox,goa-button');
       if (m?.contains(document.activeElement) && document.activeElement !== m) return;
       (c?.shadowRoot?.querySelector('button,input,[tabindex="0"]') || m?.shadowRoot?.querySelector('[role="dialog"]'))?.focus();
     }, 100);
@@ -5050,6 +5060,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     $('#modal-root').innerHTML = `<goa-modal id="share-modal" data-height-dialog data-surface-closable="false" heading="Share proposal with client" open="true" closable="false" maxwidth="640px">${modalContents()}</goa-modal>`;
     ui.enhance($('#modal-root'));
     Product.layoutModal($('#share-modal'));
+    const recipients = $('#share-modal goa-checkbox-list');
+    if (recipients) recipients.value = shareRecipientsFromDraft();
     focusModal();
   }
   async function sendReply() {
@@ -5176,7 +5188,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const recipients = shareRecipients();
     if (!recipients.length) {
       $('#share-feedback').textContent = 'Select at least one client.';
-      $('#share-modal .f04-recipient-picker summary')?.focus();
+      const first = $('#share-modal goa-checkbox');
+      $('#share-feedback').scrollIntoView({block: 'start'});
+      focusControl(first);
       return;
     }
     const names = recipients.map(client => client.name).join(', ');
@@ -5604,11 +5618,6 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       const value=WORTS_INTAKE.recommendation(db.draft);
       if(value){updateField('subtype',value);focusControl($('goa-radio-item[name="subtype"][value="'+CSS.escape(value)+'"]'));}
     }else if(event.target.hasAttribute('data-intake-remove'))changeNeeds(event.target.dataset.intakeRemove,false);
-  });
-  document.addEventListener('change', event => {
-    if (!event.target.matches('#share-modal input[name="proposal-recipient"]')) return;
-    db.share.recipientIds = window.FurnitureView.selectedRecipients($('#share-modal'));
-    workingDirty = true;
   });
   document.addEventListener('_change', handleChange);
   document.addEventListener('_input', e => {
