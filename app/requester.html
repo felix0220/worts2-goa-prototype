@@ -611,8 +611,6 @@ goa-work-side-menu{--goa-work-side-menu-width-open:min(17.5rem,100vw)}
 .product-workspace .product-summary-budget-fields dt{color:var(--goa-color-text-secondary);margin-bottom:var(--goa-space-xs)}
 .product-workspace .product-summary-budget-fields dd{margin:0;overflow-wrap:anywhere}
 .product-workspace .conversation,.product-workspace .product-proposal-card{scroll-margin-top:var(--worts-sticky-clearance)}
-.product-workspace [data-request-action-destination]{scroll-margin-block-start:calc(var(--worts-sticky-clearance) + var(--goa-space-m))}
-.clarification-question .reply-reference{display:block;margin-bottom:var(--goa-space-xs);font:var(--goa-typography-body-xs);color:var(--goa-color-text-secondary)}
 .product-workspace .event goa-details{display:block}
 .product-workspace .request-filters goa-dropdown{--goa-dropdown-compact-height:44px}
 @media(max-width:623px){.product-workspace .product-unified-summary .record-summary-fields{gap:var(--goa-space-s)}
@@ -2615,14 +2613,15 @@ Error generating stack: `+n.message+`
     const body=`<div class="request-card__badges">${badge('Draft')}${s.subtype ? `<span class="request-card__context">${esc(s.subtype)}</span>` : ''}</div>${location ? `<span class="request-card__location">${esc(location)}</span>` : ''}<span class="request-card__context request-card__identity">${esc(id)}</span>`;
     return frame('draft',id,primary,date(d.saved,'draft'),body);
   }
-  function order({id,d,shortTitle=cardTitle(d.order.snapshot),location}) {
+  function order({id,d,shortTitle=cardTitle(d.order.snapshot),location},action) {
     const o=d.order, status=window.WORTS_REQUEST_STATUS.read(d), unread=o.unread ? '<span class="unread-dot" aria-label="Unread update"></span>' : '';
     const body=`<span class="request-card__description">${esc(shortTitle)}</span>${WORTS_REQUEST_STATUS.badges(status)}<span class="request-card__location">${esc(location ?? [o.snapshot.building,o.snapshot.city,o.snapshot.floor].filter(Boolean).join(' · '))}</span>${WORTS_REQUEST_STATUS.people(status,{includeNext:false})}`;
-    return frame('order',id,link(unread+esc(id),recordHref(id)),WORTS_REQUEST_STATUS.updated(status,true),body);
+    const label=action ? `<span class="request-card__reference">${esc(id)}<span class="request-card__task">${esc(action.label)}</span></span>` : esc(id);
+    return frame('order',id,link(unread+label,action?.href || recordHref(id)),WORTS_REQUEST_STATUS.updated(status,true),body);
   }
   function activity(event) {
-    const type={submitted:'document-text',completed:'checkmark-circle',reply:'chatbubble',shared:'share'}[event.kind] || 'time';
-    const summary={review:'Initial review started',assigned:'Coordinator assigned',proposal:'Proposal prepared','information-requested':'Additional information requested','review-complete':'Review completed',fulfilling:'Fulfilment updated',completed:'Work order closed',reply:'Reply saved — not sent',shared:'Sharing request saved — not sent'}[event.kind] || event.text;
+    const type={submitted:'document-text',completed:'checkmark-circle',reply:'chatbubble',message:'chatbubble',shared:'share'}[event.kind] || 'time';
+    const summary={review:'Initial review started',assigned:'Coordinator assigned',proposal:'Proposal prepared','information-requested':'Additional information requested','review-complete':'Review completed',fulfilling:'Fulfilment updated',completed:'Work order closed',reply:'Reply saved — not sent',message:'Message sent · Demo',shared:'Sharing request saved — not sent'}[event.kind] || event.text;
     const location=event.location ? `<span class="request-card__location">${esc(event.location)}</span>` : '';
     const body=`<div class="request-card__event"><goa-icon type="${type}" size="small" fillcolor="var(--goa-color-text-secondary)" ariahidden="true"></goa-icon><span class="request-card__description">${esc(summary)}</span></div>${event.title ? `<span class="request-card__context">${esc(event.title)}</span>` : ''}${location}`;
     return frame('activity',event.id,link(esc(event.action ? event.id + ' — ' + event.action.label : event.id),event.action?.href || recordHref(event.id)),date(event.time,'activity'),body);
@@ -2676,16 +2675,16 @@ function stat({key,value,label,type,tint,context}){
 function widget(title,body,action='',id=''){
  return `<goa-container class="dashboard-panel" type="non-interactive" accent="thick" padding="compact" mb="none" ${id?`id="${id}"`:''}><div slot="title" class="dashboard-target-title"><goa-text as="h2" size="heading-xs" mt="none" mb="none"${id?` id="${id}-heading"`:''}>${esc(title)}</goa-text></div>${action?`<div slot="actions">${action}</div>`:''}${body}</goa-container>`;
 }
-function queueCard(row){return WORTS_REQUEST_CARD.order(row);}
+function queueCard(row){return WORTS_REQUEST_CARD.order(row,scope==='attention' ? row.action : null);}
 function activityItem(event){return WORTS_REQUEST_CARD.activity(event);}
 function orderSelection(m){
  const rows=scope==='closed'?m.closedInPeriod:scope==='active'?m.queue.filter(r=>r.m.stage!=='Closed'):scope==='attention'?m.queue.filter(r=>r.m.attention&&r.m.stage!=='Closed'):m.queue;
  const title={all:'Your work orders',active:'Active requests',attention:'Needs your attention',closed:'Closed '+m.reporting.label.toLowerCase()}[scope];
- const note=scope==='closed'?m.reporting.dates:scope==='all'?'All stages':'Current';
+ const note=scope==='closed'?m.reporting.dates:scope==='all'?'All stages':scope==='attention'?rows.length+' waiting for you':'Current';
  const empty=scope==='closed'?'No work orders were closed '+m.reporting.label.toLowerCase()+'.':scope==='attention'?'No requests currently need your attention.':scope==='active'?'No active requests.':'No work orders yet.';
  return {rows,title,note,empty};
 }
-function orders(m){const s=orderSelection(m);return widget(s.title,`<p class="dashboard-order-scope">${esc(s.note)}</p><div class="dashboard-queue">${s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`}</div>`,`<goa-button type="tertiary" size="compact" data-action="dashboard-filter:all">View all</goa-button>`,'dashboard-orders');}
+function orders(m){const s=orderSelection(m);return widget(s.title,`<p class="dashboard-order-scope">${esc(s.note)}</p><div class="dashboard-queue">${s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`}</div>`,`<goa-button type="tertiary" size="compact" data-action="dashboard-filter:${scope==='attention'?'attention':'all'}">View all</goa-button>`,'dashboard-orders');}
 function render(records,{meta,describe}){
  const now=new Date(),m=model(records,meta,{period,now,describe}),hour=Number(new Intl.DateTimeFormat('en-CA',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(now)),greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
  view={records,meta,describe};
@@ -2709,7 +2708,9 @@ function afterRender(root){
 function current(){return model(view.records,view.meta,{period,describe:view.describe});}
 function refresh(root){
  const m=current();for(const def of definitions(m))for(const button of root.querySelectorAll(`[data-dashboard-jump="${def.key}"]`)){button.querySelector('.dashboard-stat-card__value').textContent=def.value;button.querySelector('.dashboard-stat-card__period').textContent=def.context;button.setAttribute('aria-label',`${def.label}: ${def.value}. ${def.context}`);}
- const s=orderSelection(m),panel=root.querySelector('#dashboard-orders');panel.querySelector('#dashboard-orders-heading').textContent=s.title;panel.querySelector('.dashboard-order-scope').textContent=s.note;const queue=panel.querySelector('.dashboard-queue');queue.innerHTML=s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`;window.WORTS_UI.enhance(queue);
+ const s=orderSelection(m),panel=root.querySelector('#dashboard-orders');panel.querySelector('#dashboard-orders-heading').textContent=s.title;
+ panel.querySelector('[slot="actions"] goa-button').dataset.action=scope==='attention'?'dashboard-filter:attention':'dashboard-filter:all';
+ panel.querySelector('.dashboard-order-scope').textContent=s.note;const queue=panel.querySelector('.dashboard-queue');queue.innerHTML=s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`;window.WORTS_UI.enhance(queue);
 }
 function announce(value){const target=document.querySelector('#announcer');if(target)target.textContent=value;}
 function clearFlash(){if(!flash)return;const old=flash;flash=null;clearTimeout(old.timer);old.animation?.cancel();old.wash.remove();delete old.title.dataset.jumpTone;}
@@ -2934,6 +2935,11 @@ function seeds(){
  const put=(ref,stage,fields,options)=>records[ref]=preparedRecord(ref,stage,fields,options);
  put('PR-2026-1060','Submitted',{...facilities[0],floor:'Floor 1, reception',title:'Eight visitor chairs – Camrose reception',subtype:'Purchase New',item:'Visitor chair',quantity:'8',date:'2027-01-29',site:'Alex Rivera',sitePhone:'780-555-0144',alternate:'Cameron Brooks',alternatePhone:'780-555-0145',description:'Eight additional visitor chairs are requested for the reception on Floor 1. Confirm suitability and costs before purchase.',budgetAmount:'4800.00'}, {owner:'FRC queue',submitted:'2026-10-12T15:00:00Z',pending:'Initial review has not started',next:'The FRC team will check the request and confirm its next steps.',message:'Your request has been received. No action is required while it waits for initial review.'});
  put('PR-2026-1038','Reviewing',{...facilities[6],floor:'Floor 7, east office',title:'Four workstation reconfigurations – east office',subtype:'Reconfiguration',item:'Workstation',quantity:'4',date:'2027-01-22',site:'Avery Chen',sitePhone:'780-555-0118',alternate:'',alternatePhone:'',description:'Reconfigure four workstations for the east office team. The marked-up layout still needs confirmation.',budgetAmount:'6000.00'}, {owner:'Jordan Bennett · FRC',pending:'Workstation count and marked-up layout',information:'Please confirm the number of workstations affected and attach a marked-up layout, or explain what layout information is available.',message:'We need the workstation count and layout information before we can complete initial review.',next:'Provide the requested information. The FRC team will review your response.'});
+ const layoutNotes = 'East office · Floor 7\nConfirm the number of workstations. Mark the affected desks on a floor plan or describe their locations in your reply.';
+ records['PR-2026-1038'].order.information.files = [{
+   id:'PR-2026-1038-frc-notes', name:'East-office-layout-notes.txt', type:'text/plain',
+   size:new Blob([layoutNotes]).size, assetText:layoutNotes, state:'Attached by FRC'
+ }];
  put('PR-2026-1027','Reviewing',{subtype:'Combination',budgetAmount:'9000.00',budgetStatus:'Confirmed'}, {owner:'Joy · Furniture Coordinator',submitted:'2026-10-02T03:24:00Z',pending:'Client decision on proposal version 1',message:C.joy,next:'Review the proposal and share the client-safe version with the intended client.',proposal:{version:'Version 1',preparedBy:'Joy',title:'14 task chairs',items:[{description:'Recycled task chairs',quantity:4,furniture:600,delivery:240,timing:'3–5 weeks, estimate only'},{description:'New task chairs',quantity:10,furniture:6500,delivery:780,timing:'10–14 weeks, estimate only'}]}});
  put('PR-2026-1016','Reviewing',{...facilities[6],floor:'Floor 3, north office',title:'Two height-adjustable desks – north office',subtype:'Ergonomics',item:'Height-adjustable desk',quantity:'2',date:'2027-01-29',site:'Cameron Brooks',sitePhone:'780-555-0132',alternate:'Alex Rivera',alternatePhone:'780-555-0144',description:'Two height-adjustable desks are requested for the north office. Review the supplied ergonomic specifications with the proposed desks.',budgetAmount:'4000.00'}, {owner:'Casey Patel · Furniture Coordinator',pending:'Client decision on desk proposal',message:'I have prepared a proposal for two height-adjustable desks. Please review the costs with your client. Delivery timing is not confirmed.',proposal:{version:'Desks v1',preparedBy:'Casey Patel',title:'2 height-adjustable desks',items:[{description:'Height-adjustable desks',quantity:2,furniture:2800,delivery:350,timing:'6–8 weeks, estimate only'}]},next:'Review and share the desk proposal with the intended client.'});
  put('PR-2026-1011','Fulfilling',{...facilities[5],floor:'Floor 2, records room',title:'Two storage cabinets – records room',subtype:'Recycle',item:'Storage cabinet',quantity:'2',date:'2026-12-18',site:'Alex Rivera',sitePhone:'403-555-0162',alternate:'Cameron Brooks',alternatePhone:'403-555-0163',description:'Two recycled storage cabinets are being prepared for the records room.',budgetAmount:'1000.00',budgetStatus:'Confirmed'}, {owner:'Riley Chen · Furniture Coordinator',pending:'Moving arrangements and confirmed delivery date',message:'The two cabinets are being prepared for the move. The moving arrangements and delivery date have not yet been confirmed.',next:'Riley Chen will confirm moving arrangements and the delivery date.',progress:'Two cabinets reserved. Preparation is in progress; transport has not been confirmed.',clientDecision:{status:'Approved',by:'Alex Rivera',time:'2026-10-03T14:00:00Z'},proposal:{version:'Cabinets v1',preparedBy:'Riley Chen',title:'2 recycled storage cabinets',items:[{description:'Recycled storage cabinets',quantity:2,furniture:600,delivery:200,timing:'To be confirmed'}]}});
@@ -3022,8 +3028,8 @@ function describeRequest(id,data,includeAction=false) {
   href:draft ? '#/draft/'+encodeURIComponent(id)+'/'+(snapshot.step||1) : '#/request/'+encodeURIComponent(id)+'/activity',
   action:includeAction ? notificationAction(id,data,record,status) : null};
 }
-function searchRecords() {
- return Object.entries(currentStore().records).map(([id,data]) => describeRequest(id,data));
+function searchRecords(includeAction=false) {
+ return Object.entries(currentStore().records).map(([id,data]) => describeRequest(id,data,includeAction));
 }
 const normalizeSearch = value => value.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
 function matchesRequest(row,query,includeContext=false) {
@@ -3073,7 +3079,7 @@ function openRequestDestination(root,id,tab,key) {
  });
 }
 function draftCards(){const rows=Object.entries(currentStore().records).filter(([,d])=>!d.order).map(([id,d])=>({id,d}));return rows.length?`<section class="product-drafts" aria-labelledby="product-drafts-heading">${WORTS_REQUEST_CARD.drafts(rows,'product-drafts')}</section>`:'';}
-function recordCards(rows){const records=currentStore().records;return rows.map(row=>WORTS_REQUEST_CARD.order({id:row.reference,d:records[row.reference],shortTitle:row.shortTitle,location:row.location})).join('');}
+function recordCards(rows){const records=currentStore().records;return rows.map(row=>WORTS_REQUEST_CARD.order({id:row.reference,d:records[row.reference],shortTitle:row.shortTitle,location:row.location},row.action)).join('');}
 function dashboard(data){const records=currentStore().records;return WORTS_DASHBOARD.render(window.FurnitureFulfilment?FurnitureFulfilment.projectRecords(records):records,{meta,describe:(id,d)=>describeRequest(id,d,true)});}
 function planning(data){return window.WORTS_TIMING.planning(data);}
 const projectedProposal=o=>!window.WORTS_FRC&&window.WORTS_PRICING?WORTS_PRICING.forOrder(o):o.proposal;
@@ -3097,11 +3103,27 @@ function proposal(data) {
     </aside>
   </div>`;
 }
-function activityEvents(data,renderSent){
+// Attach only files supplied with this question. The original submission has its own Files panel.
+function questionFiles(order) {
+ const question=order?.information;
+ if (!question) return [];
+ const related=(order.inbound || []).filter(m=>m.time===question.requestedAt && m.author===question.requestedBy);
+ const files=[...(question.files || []),...related.flatMap(m=>m.files || [])];
+ return [...new Map(files.filter(file=>file.id).map(file=>[file.id,file])).values()];
+}
+function activityEvents(data,renderSent,renderFiles){
  const o=data.order,inbound=o.inbound||[],outbound=o.messages||[];
  const same=(a,b)=>a.time===b.time && a.author===b.author;
  const notes=new Map(inbound.map(message=>[message,new Set()]));
  const entries=[];
+ const attached=meta(data).actionLabel==='Provide information' ? [] : questionFiles(o);
+ const queued=outbound.find(m=>m.id && m.id===o.information?.queuedReplyId);
+ let grouped=false;
+ function responseTo(entry) {
+   if(grouped || !o.information || entry.time!==o.information.requestedAt || entry.author!==o.information.requestedBy)return '';
+   grouped=true;
+   return (attached.length ? WORTS_PROCESS.referenceFiles(renderFiles(attached,true)) : '') + (queued ? renderSent([queued]) : '');
+ }
  for(const event of o.events){
    const related=event.kind==='information-requested' && inbound.filter(message=>same(event,message));
    if(related && related.length===1){
@@ -3109,13 +3131,15 @@ function activityEvents(data,renderSent){
      continue;
    }
    if(event.kind==='reply' && outbound.some(message=>same(event,message) && (event.text==='Reply saved. Not sent.' || event.text===message.text)))continue;
-   entries.push({time:event.time,html:`<article class="event">${text(fmt(event.time)+' · '+event.author,'p','body-xs')}<p>${esc(event.text)}</p></article>`});
+   const isQuestion=event.kind==='information-requested';
+   const kind=isQuestion ? 'Message' : 'Record update';
+   entries.push({time:event.time,html:`<article class="event">${WORTS_PROCESS.messageHeader(event.author,event.time,kind)}<p>${esc(event.text)}</p>${isQuestion ? responseTo(event) : ''}</article>`});
  }
  for(const [message,extra] of notes){
    const paragraphs=[message.text,...extra].map(body=>`<p>${esc(body)}</p>`).join('');
-   entries.push({time:message.time,html:`<article class="message">${text(fmt(message.time)+' · '+message.author,'p','body-xs')}${paragraphs}</article>`});
+   entries.push({time:message.time,html:`<article class="message">${WORTS_PROCESS.messageHeader(message.author,message.time,'Message')}${paragraphs}${responseTo(message)}</article>`});
  }
- for(const m of outbound)entries.push({time:m.time,html:renderSent([m])});
+ for(const m of outbound)if(!grouped || m!==queued)entries.push({time:m.time,html:renderSent([m])});
  return entries.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).map(e=>e.html).join('');
 }
 function workspace(data,page,h){
@@ -3126,18 +3150,20 @@ function workspace(data,page,h){
  const source=summary.content.querySelector('.record-metadata'),link=source.querySelector('goa-link');source.classList.add('product-summary-source');link.classList.add('product-original-submission');link.removeAttribute('size');link.setAttribute('leadingicon','document-text');link.setAttribute('trailingicon','arrow-forward');link.querySelector('a').href='#/'+route('receipt');
  const composerTemplate=document.createElement('template');composerTemplate.innerHTML=h.activity();
  const composer=composerTemplate.content.querySelector('.composer');
- composer?.querySelector('goa-form-item')?.setAttribute('label','Message to '+m.owner);
- if(composer && o.information?.status==='required' && m.actionLabel==='Provide information'){
-   const question=document.createElement('p');
-   question.className='clarification-question';
-   question.textContent=o.information.text;
-   composer.prepend(question);
-   composer.querySelector('[data-field="replyFiles"]')?.setAttribute('label','Attach a supporting file');
+ const needsReply=composer && m.actionLabel==='Provide information';
+ const linkedFiles=needsReply ? questionFiles(o) : [];
+ const referenceFiles=linkedFiles.length ? WORTS_PROCESS.referenceFiles(h.filesList(linkedFiles,true)) : '';
+ if(needsReply){
+   const info=o.information;
+   composer.insertAdjacentHTML('afterbegin',WORTS_PROCESS.question(info.requestedBy || m.owner,info.requestedAt,info.text,referenceFiles));
+   composer.querySelector('[data-field="reply"]').setAttribute('label','Your reply');
+   composer.querySelector('[name="reply"]').setAttribute('arialabel','Your reply');
  }
- const thread=`<div class="process-thread">
-   <section class="conversation"><div id="activity-events">${activityEvents(data,h.sentMessages)}</div>
-   ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}
-   ${closed?text('This work order is closed and read-only.'):composer?.outerHTML||text('Messaging becomes available when a reviewing team is assigned.')}</section></div>`;
+ const editor=closed ? text('This work order is closed and read-only.') : composer?.outerHTML || text('Messaging becomes available when a reviewing team is assigned.');
+ const history=`<div class="message-history">${text('Messages and activity','h3','heading-xs')}
+   <div id="activity-events">${activityEvents(data,h.sentMessages,h.filesList)}</div>
+   ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}</div>`;
+ const thread=`<div class="process-thread"><section class="conversation">${needsReply ? editor+history : history+editor}</section></div>`;
  const files=`<goa-container class="request-files" type="non-interactive" padding="compact">
    ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):proposalCard(o)+'<h3>Submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
  const replyName=String(m.owner||'the team').split(' · ')[0];
@@ -3159,7 +3185,7 @@ function workspace(data,page,h){
    timing.querySelector('h3').textContent='Delivery timing';
    more.append(timing);
  }
- const content={action:WORTS_REQUEST_STATUS.nextAction(m,shortcut),thread,summary:summary.innerHTML,files,openResource:attachments?'files':null,operations:'<div id="feedback" class="notice" role="status"></div>'};
+ const content={action:WORTS_REQUEST_STATUS.nextAction(m,referenceFiles+shortcut),thread,summary:summary.innerHTML,files,openResource:attachments?'files':null,operations:'<div id="feedback" class="notice" role="status"></div>'};
  const header=`<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(o.reference)}</span></nav><header class="request-header product-review-header"><h1 data-goa-size="heading-l">${esc(o.reference)}</h1><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></header>`;
  const demoNotice=o.submission?.mode==='demo'?'<goa-callout type="information" heading="Demo submission" mb="m">This request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.</goa-callout>':'';
  return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+fmt(o.submitted),events:o.events}),o.snapshot);
@@ -3205,7 +3231,7 @@ async function storeFile(id,blob,verified=true){
 function fileRecovery(id){const entry=fileRecoveryStates.get(selected+':'+id);return {state:entry?.state||'idle',delayed:!!entry?.delayed};}
 async function restoreFiles(map,data,{ids=null,onChange=()=>{}}={}){
  const owner=selected,previous=fileCycles.get(map),cycle=ids&&previous?.owner===owner?previous:{owner};fileCycles.set(map,cycle);
- const sources=[...data.draft.files,...data.replyFiles,...(data.order?.snapshot.files||[]),...(data.order?.messages||[]).flatMap(m=>m.files||[]),...(store.checkpoints[owner]?.files||[])];
+ const sources=[...data.draft.files,...data.replyFiles,...(data.order?.snapshot.files||[]),...questionFiles(data.order),...(data.order?.messages||[]).flatMap(m=>m.files||[]),...(store.checkpoints[owner]?.files||[])];
  const files=[...new Map(sources.map(file=>[file.id,file])).values()].filter(file=>!ids||ids.includes(file.id));
  const jobs=files.map(file=>{const key=owner+':'+file.id,entry={state:'loading',delayed:false};fileRecoveryStates.set(key,entry);return {file,key,entry};});
  await Promise.all(jobs.map(async({file,key,entry})=>{
@@ -3253,7 +3279,7 @@ shortDialogQuery.addEventListener('change',()=>document.querySelectorAll('[data-
 function layoutModal(modal){if(!modal)return;modal=fitDialogSurface(modal);const small=matchMedia('(max-height:650px)').matches;modal.classList.toggle('product-short-modal',small);for(const actions of modal.querySelectorAll(':scope > [slot="actions"]')){if(actions.matches('goa-button-group.product-action-group'))actions.setAttribute('gap',small?'compact':'relaxed');for(const control of actions.querySelectorAll('goa-button')){if(!control.hasAttribute('data-modal-size'))control.setAttribute('data-modal-size',control.getAttribute('size')||'normal');control.setAttribute('size',small?'compact':control.getAttribute('data-modal-size'));}}}
 function focusModalIntro(modal){if(!modal?.classList.contains('product-short-modal'))return false;const intro=modal.querySelector(':scope > goa-text,:scope > p,:scope > .share-success');if(!intro)return false;intro.tabIndex=-1;requestAnimationFrame(()=>{if(intro.isConnected){intro.focus({preventScroll:true});intro.scrollIntoView({block:'nearest'});}});return true;}
 function afterRender(data,page){WORTS_DASHBOARD.afterRender(page==='dashboard'?document.querySelector('#main'):null);if(page==='requests'&&!document.querySelector('.product-drafts'))document.querySelector('.request-filters')?.insertAdjacentHTML('beforebegin',draftCards());document.querySelectorAll('#modal-root goa-modal,#modal-root goa-drawer[data-height-dialog]').forEach(layoutModal);WORTS_SURFACES.prepare(document.querySelector('#main'),page);}
-window.WORTS_PRODUCT={enabled:true,connected:false,content:C,key:KEY,get ref(){return selected;},get selected(){return selected;},get failure(){return failure;},fresh:empty,initial,resolveRoute,route,persist,checkpoint:()=>copy(store.checkpoints[selected]||empty().draft),startCreate,meta,searchRecords,matchesRequest,prioritizeExactReference,openRequestDestination,facilities,intakeOptions,furnitureItems,requestTypes:C.types,clients,planning,storeFile,restoreFiles,fileRecovery,isUnverified:id=>unverified.has(selected+':'+id),dashboard,recordCards,workspace,shareContents,activityEvents,proposal,layoutModal,focusModalIntro,afterRender,shareSnapshot:data=>({reference:data.order.reference,...copy(projectedProposal(data.order)),total:total(projectedProposal(data.order))})};
+window.WORTS_PRODUCT={enabled:true,connected:false,content:C,key:KEY,get ref(){return selected;},get selected(){return selected;},get failure(){return failure;},fresh:empty,initial,resolveRoute,route,persist,checkpoint:()=>copy(store.checkpoints[selected]||empty().draft),startCreate,meta,searchRecords,matchesRequest,prioritizeExactReference,openRequestDestination,facilities,intakeOptions,furnitureItems,requestTypes:C.types,clients,planning,storeFile,restoreFiles,fileRecovery,questionFiles,isUnverified:id=>unverified.has(selected+':'+id),dashboard,recordCards,workspace,shareContents,activityEvents,proposal,layoutModal,focusModalIntro,afterRender,shareSnapshot:data=>({reference:data.order.reference,...copy(projectedProposal(data.order)),total:total(projectedProposal(data.order))})};
 })();
 
 </script><script>
@@ -3766,7 +3792,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }]);
   }
   function findFile(id) {
-    return [...db.draft.files, ...db.replyFiles, ...(db.order?.snapshot.files || []), ...(db.order?.messages || []).flatMap(m => m.files || [])].find(f => f.id === id);
+    return [...db.draft.files, ...db.replyFiles, ...(db.order?.snapshot.files || []), ...Product.questionFiles(db.order), ...(db.order?.messages || []).flatMap(m => m.files || [])].find(f => f.id === id);
   }
   function refreshRestoredFiles(owner,id) {
     if(Product.ref!==owner)return;
@@ -4169,7 +4195,11 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (location.hash !== '#/' + target) location.hash = '/' + target;
   }
   const requestHref = reference => '#/request/' + encodeURIComponent(reference) + '/activity';
-  const requestLink = (reference, unread = false) => '<goa-link size="small"><a href="' + requestHref(reference) + '">' + (unread ? '<span class="unread-dot" aria-label="Unread update"></span>' : '') + esc(reference) + '</a></goa-link>';
+  function requestLink(reference, unread, action) {
+    const label = action ? reference + ' — ' + action.label : reference;
+    const dot = unread ? '<span class="unread-dot" aria-label="Unread update"></span>' : '';
+    return `<goa-link size="small"><a href="${esc(action?.href || requestHref(reference))}">${dot}${esc(label)}</a></goa-link>`;
+  }
   const breadcrumb = (t, reference = REF) => `<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span>${db.order || reference !== REF ? `<goa-link size="small"><a href="${requestHref(reference)}">${esc(reference)}</a></goa-link>` : '<span>Untitled</span>'}<span aria-hidden="true">/</span><span aria-current="page">${esc(t)}</span></nav>`;
   function stepper(step) {
     return `<nav class="creation-progress" aria-label="Creation progress">${ui.formStepper(steps, step, db.draft.completedSteps || [], db.draft.maxStep || step)}</nav>`;
@@ -4562,13 +4592,15 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }, [['Reference', 'ref'], [submitted ? 'Submitted' : 'Saved', 'time'], [submitted ? 'Stage at submission' : 'Stage when saved', 'status'], ['Owner', 'owner']])}<div class="actions">${btn('Back to Dashboard', 'dashboard', 'primary')}${btn('View in My Requests', 'requests', 'secondary')}${compact('Export request data (JSON)', 'download-snapshot')}</div></aside></div>${submitted ? `<section id="receipt-end" class="receipt-end" aria-label="End of submission receipt"><h2 data-goa-size="heading-s">${demo ? 'Request submitted' : 'Request received'}</h2><p data-goa-size="body-s">Reference ${esc(REF)}. Awaiting initial review.</p></section>` : ''}`;
   }
   function requestRows() {
-    return Product.searchRecords().filter(row => !row.draft);
+    return Product.searchRecords(requestScope==='attention').filter(row => !row.draft);
   }
   function requestTableRows(items = requestRows()) {
-    return items.map(r => {const status=WORTS_REQUEST_STATUS.forReference(r.reference);return `<tr role="row" data-request-row data-grid="row" data-reference="${esc(r.reference)}" data-stage="${status.stage}" data-updated="${status.updatedAt}"><td role="cell" data-grid="cell">${requestLink(r.reference, r.reference === REF && db.order?.unread)}${textHtml(r.shortTitle, 'div', 'body-xs', 'secondary')}<div class="f02-list-context">${WORTS_REQUEST_STATUS.context(status)}</div></td><td role="cell" data-grid="cell">${esc(r.location)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.badges(status)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.updated(status)}</td></tr>`;}).join('');
+    return items.map(r => {const status=WORTS_REQUEST_STATUS.forReference(r.reference);return `<tr role="row" data-request-row data-grid="row" data-reference="${esc(r.reference)}" data-stage="${status.stage}" data-updated="${status.updatedAt}"><td role="cell" data-grid="cell">${requestLink(r.reference, r.reference === REF && db.order?.unread, r.action)}${textHtml(r.shortTitle, 'div', 'body-xs', 'secondary')}<div class="f02-list-context">${WORTS_REQUEST_STATUS.context(status)}</div></td><td role="cell" data-grid="cell">${esc(r.location)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.badges(status)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.updated(status)}</td></tr>`;}).join('');
   }
   function requestsPage() {
-    return `<div class="header-row">${pageHead('My Requests')}${btn('Create Work Order', 'create', 'primary')}</div><div id="feedback" class="notice" role="status"></div>${""}<section class="request-filters" aria-label="Find requests"><goa-form-item label="Search requests"><goa-input name="requestSearch" type="search" value="${esc(requestQuery)}" placeholder="Reference, title or location" width="100%" arialabel="Search requests" debounce="0"></goa-input></goa-form-item><goa-form-item label="Stage"><goa-dropdown name="requestStage" value="${requestStage}" width="100%" arialabel="Filter by stage"><goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${(Product?.enabled ? ['Submitted', 'Reviewing', 'Fulfilling', 'Closed'] : ['Submission pending', 'Reviewing', 'Closed']).map(v => `<goa-dropdown-item value="${v}" label="${v}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item><goa-form-item label="Sort"><goa-dropdown name="requestSort" value="${requestSort}" width="100%" arialabel="Sort requests"><goa-dropdown-item value="updated" label="Recently updated"></goa-dropdown-item><goa-dropdown-item value="reference" label="Reference number"></goa-dropdown-item></goa-dropdown></goa-form-item></section><div class="results-summary"><h2 data-goa-size="heading-s">Your requests</h2><p id="search-feedback" role="status" data-goa-size="body-s"></p>${compact('Clear filters', 'clear-filters')}</div><div class="table-wrap requests-table-region" tabindex="0" aria-label="Requests"><table><thead><tr><th>Work order</th><th>Location</th><th>Stage</th><th>Updated</th></tr></thead><tbody></tbody></table></div><goa-pagination id="request-pagination" pagenumber="1" itemcount="0" perpagecount="${requestPerPage}" variant="links-only" mt="l"></goa-pagination><div id="no-results" class="empty-results" hidden><h3 data-goa-size="heading-xs">No requests match these filters</h3><p data-goa-size="body-s">Try a different search or clear the filters.</p>${btn('Clear search and filters', 'clear-filters', 'secondary')}</div>`;
+    return `<div class="header-row">${pageHead('My Requests')}${btn('Create Work Order', 'create', 'primary')}</div><div id="feedback" class="notice" role="status"></div>${""}<section class="request-filters" aria-label="Find requests"><goa-form-item label="Search requests"><goa-input name="requestSearch" type="search" value="${esc(requestQuery)}" placeholder="Reference, title or location" width="100%" arialabel="Search requests" debounce="0"></goa-input></goa-form-item><goa-form-item label="Stage"><goa-dropdown name="requestStage" value="${requestStage}" width="100%" arialabel="Filter by stage"><goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${(Product?.enabled ? ['Submitted', 'Reviewing', 'Fulfilling', 'Closed'] : ['Submission pending', 'Reviewing', 'Closed']).map(v => `<goa-dropdown-item value="${v}" label="${v}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item><goa-form-item label="Sort"><goa-dropdown name="requestSort" value="${requestSort}" width="100%" arialabel="Sort requests"><goa-dropdown-item value="updated" label="Recently updated"></goa-dropdown-item><goa-dropdown-item value="reference" label="Reference number"></goa-dropdown-item></goa-dropdown></goa-form-item></section>
+      <goa-checkbox name="requestAttention" text="Only show my pending actions" checked="${requestScope==='attention'}" mb="m"></goa-checkbox>
+      <div class="results-summary"><h2 data-goa-size="heading-s">Your requests</h2><p id="search-feedback" role="status" data-goa-size="body-s"></p>${compact('Clear filters', 'clear-filters')}</div><div class="table-wrap requests-table-region" tabindex="0" aria-label="Requests"><table><thead><tr><th>Work order</th><th>Location</th><th>Stage</th><th>Updated</th></tr></thead><tbody></tbody></table></div><goa-pagination id="request-pagination" pagenumber="1" itemcount="0" perpagecount="${requestPerPage}" variant="links-only" mt="l"></goa-pagination><div id="no-results" class="empty-results" hidden><h3 data-goa-size="heading-xs">No requests match these filters</h3><p data-goa-size="body-s">Try a different search or clear the filters.</p>${btn('Clear search and filters', 'clear-filters', 'secondary')}</div>`;
   }
   function filterRequests() {
     if (!Product?.enabled) for (const control of document.querySelectorAll('goa-dropdown[name="requestStage"],goa-dropdown[name="requestSort"]')) if (control.getAttribute('size') !== 'compact') control.setAttribute('size', 'compact');
@@ -4606,7 +4638,15 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       });
     }
     if ($('#search-feedback')) $('#search-feedback').textContent = total ? 'Showing ' + (start + 1) + '–' + Math.min(start + requestPerPage, total) + ' of ' + total + ' requests · Page ' + requestListPage + ' of ' + pages : '0 requests';
-    if ($('#no-results')) $('#no-results').hidden = total > 0;
+    const empty = $('#no-results');
+    if (empty) {
+      empty.hidden = total > 0;
+      const allCaughtUp = requestScope === 'attention' && !requestQuery.trim() && requestStage === 'all';
+      empty.querySelector('h3, goa-text[as="h3"]').textContent = allCaughtUp ? 'No requests need your attention' : 'No requests match these filters';
+      empty.querySelector('p, goa-text[as="p"]').textContent = allCaughtUp ? 'Clear filters to see your other requests.' : 'Try a different search or clear the filters.';
+    }
+    const drafts = $('#main .product-drafts');
+    if (drafts) drafts.hidden = requestScope === 'attention';
     try {
       localStorage.setItem(KEY + ':request-list', JSON.stringify({
         query: requestQuery,
@@ -4866,7 +4906,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       if (value && value !== activeTopic) action('jump:' + value);
       return;
     }
-    if (['requestSearch', 'requestStage', 'requestSort'].includes(name)) {
+    if (['requestSearch', 'requestStage', 'requestSort', 'requestAttention'].includes(name)) {
+      if (name === 'requestAttention') requestScope = e.detail.checked ? 'attention' : 'all';
       if (name === 'requestSearch') requestQuery = String(value || '');
       if (name === 'requestStage') requestStage = value || 'all';
       if (name === 'requestSort') {
@@ -5143,15 +5184,34 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
   }
   function activityEvents() {
-    return Product.activityEvents(db,sentMessages);
+    return Product.activityEvents(db,sentMessages,filesList);
   }
   function activity() {
     const owner = db.order.owner || 'FRC team';
     if (db.order.stage === 'Closed' || !db.order.information && !db.order.proposal && db.order.stage !== 'Fulfilling') return '';
-    return '<div class="composer"><goa-form-item id="field-reply" data-field="reply" type="textarea" label="Message to ' + esc(owner) + '"><goa-textarea name="reply" value="' + esc(db.reply) + '" width="100%" maxwidth="100%" rows="4" arialabel="Message to ' + esc(owner) + '"></goa-textarea></goa-form-item><div class="reply-attachments"><goa-form-item id="field-replyFiles" data-field="replyFiles" helptext="5 MB per file. Files are stored in this browser."><goa-file-upload-input id="reply-upload" variant="button" maxfilesize="5MB"></goa-file-upload-input></goa-form-item></div><div id="reply-files">' + filesList(db.replyFiles) + '</div><div id="reply-feedback" role="status"></div><goa-button-group class="actions product-action-group" alignment="end" gap="relaxed">' + compact('Discard draft', 'discard-reply') + btn('Save draft', 'save-reply') + btn('Save to outbox', 'send-reply', 'primary') + '</goa-button-group></div>';
+    return `<div class="composer">
+      <div class="reply-fields">
+        <goa-form-item id="field-reply" data-field="reply" type="textarea" label="Message to ${esc(owner)}" helptext="Your reply stays in this browser. It won’t reach the furniture team or change your submission.">
+          <goa-textarea name="reply" value="${esc(db.reply)}" width="100%" maxwidth="100%" rows="4" arialabel="Message to ${esc(owner)}"></goa-textarea>
+        </goa-form-item>
+        <div class="reply-attachments">
+          <goa-form-item id="field-replyFiles" data-field="replyFiles" label="Attach a supporting file" requirement="optional">
+            <goa-file-upload-input id="reply-upload" variant="button" maxfilesize="5MB"></goa-file-upload-input>
+          </goa-form-item>
+        </div>
+        <div id="reply-files">${filesList(db.replyFiles)}</div>
+      </div>
+      <div id="reply-feedback" role="status"></div>
+      <goa-button-group class="actions product-action-group" alignment="end" gap="relaxed">
+        ${compact('Discard draft','discard-reply')}${btn('Save draft','save-reply')}${btn('Save to outbox','send-reply','primary')}
+      </goa-button-group>
+    </div>`;
   }
   function sentMessages(messages = db.order.messages) {
-    return messages.map(m => '<article class="message"><div class="message-head"><div><h3 data-goa-size="heading-xs">' + esc(m.author || db.order.snapshot.name) + ' <span class="optional">You</span></h3><small data-goa-size="body-xs" data-goa-color="secondary">' + esc(fmt(m.time)) + ' · Saved to outbox — not sent</small></div></div>' + textHtml(m.text) + (m.files?.length ? filesList(m.files, true) : '') + '</article>').join('');
+    return messages.map(m => `<article class="message outbox-reply">
+      ${WORTS_PROCESS.messageHeader((m.author || db.order.snapshot.name)+' · You',m.time,'Message saved to outbox — not sent')}
+      ${textHtml(m.text)}${m.files?.length ? filesList(m.files, true) : ''}
+    </article>`).join('');
   }
   function proposal() {
     return Product.proposal(db);
@@ -5220,10 +5280,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       composer = $('.composer'),
       scroller = getScroller(),
       scrollBefore = scroller.scrollTop,
-      composerTop = composer?.getBoundingClientRect().top,
       viewport = scroller.getBoundingClientRect(),
       controlBounds = returnControl?.getBoundingClientRect(),
-      followComposer = controlBounds && controlBounds.top >= viewport.top && controlBounds.bottom <= viewport.bottom + 1;
+      followComposer = controlBounds && controlBounds.bottom > viewport.top && controlBounds.top < viewport.bottom;
     let sent = false;
     if (!text && !files.length) {
       feedback.replaceChildren();
@@ -5293,10 +5352,15 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       $('[name="reply"]')?.setAttribute('value', '');
       $('[name="reply"]')?.setAttribute('error', 'false');
       if ($('#reply-files')) $('#reply-files').innerHTML = filesList([]);
-      const result = db.order.information?.queuedReplyId ? 'Your reply is saved in this browser. FRC can review it once delivered. The messaging service is offline.' : 'Saved to outbox. Not sent: messaging service is not connected.';
-      $('.composer .clarification-question')?.remove();
+      const result = 'Only saved in this browser. The furniture team has not received your message. Your original request is unchanged.';
+      if ($('.composer .reply-context')) {
+        $('.composer .reply-context').remove();
+        const label = 'Message to ' + (db.order.owner || 'FRC team');
+        $('#field-reply').setAttribute('label',label);
+        $('[name="reply"]').setAttribute('arialabel',label);
+      }
       const target = $('#reply-feedback') || $('#feedback');
-      if (target) target.innerHTML = callout(result, 'success', 'Saved to outbox — not sent');
+      if (target) target.innerHTML = callout(result, 'information', 'Saved to outbox — not sent');
       $('#announcer').textContent = result;
       sent = true;
     } catch (e) {
@@ -5307,25 +5371,21 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       setPending();
       feedback.style.removeProperty('min-height');
       ui.enhance($('#main'));
+      // The question and its files disappear after saving. Keep the result in view
+      // without pulling someone back if they scrolled away during the save.
       if (composer?.isConnected) {
-        const restorePosition = () => {
-          if (sent && followComposer && stayedAtComposer) scroller.scrollTop += composer.getBoundingClientRect().top - composerTop;
-          else scroller.scrollTop = scrollToKeep;
-        };
-        restorePosition();
-        queueMicrotask(() => queueMicrotask(restorePosition));
         requestAnimationFrame(() => {
           if (!composer.isConnected) return;
-          if (document.activeElement === document.body) {
-            const target = sent ? $('#sent-messages .message:last-child') : returnControl?.shadowRoot?.querySelector('button');
-            if (target) {
-              if (sent) target.tabIndex = -1;
-              target.focus({
-                preventScroll: true
-              });
+          if (sent && followComposer && stayedAtComposer) {
+            feedback.tabIndex = -1;
+            if (document.activeElement === document.body || document.activeElement === returnControl) {
+              feedback.focus({ preventScroll: true });
             }
+            feedback.scrollIntoView({ block: 'center', behavior: 'instant' });
+          } else {
+            scroller.scrollTop = scrollToKeep;
+            if (!sent && document.activeElement === document.body) focusControl(returnControl);
           }
-          restorePosition();
         });
       }
     }
@@ -5456,9 +5516,12 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
             if(thread){
               WORTS_PROCESS.showResource(thread.closest('.work-order-process'),'messages');
               requestAnimationFrame(()=>{
-                const reply=thread.querySelector('goa-textarea[name="reply"]');
-                (reply||thread).scrollIntoView({block:'center',behavior:'instant'});
-                if(reply)ui.focusControl(reply);
+                const question=thread.querySelector('.clarification-question');
+                if(question){
+                  question.tabIndex=-1;
+                  question.focus({preventScroll:true});
+                  question.scrollIntoView({block:'start',behavior:'instant'});
+                }else ui.focusControl(thread.querySelector('goa-textarea[name="reply"]'));
               });
             }
             break;

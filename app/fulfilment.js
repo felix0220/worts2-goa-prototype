@@ -76,7 +76,7 @@
   function act(id, command, input = {}) {
     const r = record(id);
     need(r, 'This work order is unavailable.');
-    return update(id, input.revision ?? (r.revision || 0), { actor: 'Kevin · CMAC', text: {
+    return update(id, input.revision ?? (r.revision || 0), { actor: 'Kevin · CMAC', kind: command === 'message' ? 'message' : 'fulfilment', text: {
       receipt: 'Recorded receiving-site confirmation.', issue: 'Reported a delivery issue.', resolve: 'Confirmed a delivery issue resolved.',
       decision: 'Recorded a decision received outside WORTS 2.', revoke: 'Revoked an external response link.', message: 'Sent a message to the furniture team.'
     }[command] || command }, current => {
@@ -240,13 +240,22 @@
     const r = record(id);
     return r ? [fallback, ...r.activity.map(e => e.at), ...r.thread.map(e => e.at), r.fulfilment?.closure?.at].filter(Boolean).sort().at(-1) : fallback;
   }
+  // Older demo sends used a generic activity type. Keep their stored history intact.
+  const isMessageLog = entry => entry.kind === 'message' ||
+    (entry.kind === 'fulfilment' && entry.text === 'Sent a message to the furniture team.');
   function projectRecords(records) {
     return Object.fromEntries(Object.entries(records).map(([id, source]) => {
       const r = record(id);
       if (!source.order || !r) return [id, source];
       const row = copy(source), s = state(r);
       row.order.stage = s.stage;
-      const additional = [...r.activity, ...r.thread].map(e => ({ kind: e.kind === 'fulfilment' ? 'fulfilling' : e.kind, author: e.actor, time: e.at, text: e.text }));
+      // A coordinated reply has both a thread entry and a log entry. Show it once.
+      // The requester's separate outbox still uses 'reply' for undelivered messages.
+      const activity = r.thread.some(e => e.kind === 'reply') ? r.activity.filter(e => !isMessageLog(e)) : r.activity;
+      const additional = [...activity, ...r.thread].map(e => ({
+        kind: e.kind === 'reply' || isMessageLog(e) ? 'message' : e.kind === 'fulfilment' ? 'fulfilling' : e.kind,
+        author: e.actor, time: e.at, text: e.text
+      }));
       if (r.fulfilment?.closure) additional.push({ kind: 'completed', author: r.fulfilment.closure.by, time: r.fulfilment.closure.at, text: r.fulfilment.closure.note });
       row.order.events = [...new Map([...row.order.events, ...additional].map(e => [e.time + e.author + e.text, e])).values()].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
       return [id, row];
@@ -295,5 +304,5 @@
     localStorage.setItem(D.key, JSON.stringify(state));
     return refs;
   }
-  window.FurnitureFulfilment = { record, data, summary, state, paid, evidence, act, share, decidedElsewhere, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples };
+  window.FurnitureFulfilment = { record, data, summary, state, paid, evidence, act, share, decidedElsewhere, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples, isMessageLog };
 })();

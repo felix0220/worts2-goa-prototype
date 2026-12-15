@@ -14,10 +14,13 @@
   const read = (form, name) => { const c = form.querySelector(`[name="${name}"]`); return c?.dataset.currentValue ?? c?.value ?? c?.getAttribute('value') ?? ''; };
   const error = (form, e) => { const node = form.querySelector('.cmac-form-feedback'); node.textContent = e.message || String(e); node.focus(); node.scrollIntoView({ block: 'nearest' }); };
   function form(r, heading, action, body, value = '', label = 'Save record') {
-    return `<form class="cmac-form furniture-stack" data-ref="${esc(r.id)}" data-revision="${r.revision || 0}" onsubmit="return false"><h3>${heading}</h3>${body}${feedback()}<div class="furniture-actions">${button(label, action, value, 'primary')}</div></form>`;
+    return `<form class="cmac-form furniture-stack" data-ref="${esc(r.id)}" data-revision="${r.revision || 0}" onsubmit="return false" aria-label="${esc(heading)}">${action === 'message' ? '' : `<h3>${heading}</h3>`}${body}${feedback()}<div class="furniture-actions">${button(label, action, value, 'primary')}</div></form>`;
   }
-  function evidence(files, owner) {
-    return files.length ? `<ul class="cmac-evidence">${files.map(f => `<li data-evidence-id="${esc(f.id || '')}" data-evidence-owner="${esc(f.owner || owner)}"><span>${esc(f.name)}</span><span class="furniture-meta" data-evidence-status>Loading saved file…</span><span data-evidence-controls></span></li>`).join('')}</ul>` : '';
+  function evidence(files, owner, includeIcon = false) {
+    return files.length ? `<ul class="cmac-evidence">${files.map(f => `<li data-evidence-id="${esc(f.id || '')}" data-evidence-owner="${esc(f.owner || owner)}">
+      ${includeIcon ? '<goa-icon class="file-card-icon" type="goa-file" size="xlarge" ariahidden="true"></goa-icon>' : ''}<span class="evidence-name">${esc(f.name)}</span>
+      <span class="furniture-meta" data-evidence-status>Loading saved file…</span><span data-evidence-controls></span>
+    </li>`).join('')}</ul>` : '';
   }
   async function restore(root, r) {
     const all = [...(r.facts.attachments || []), ...F.evidence(r), ...r.thread.flatMap(message => message.files || [])];
@@ -31,7 +34,7 @@
         if (!node.isConnected) continue;
         if (!blob) { status.textContent = 'File bytes are unavailable in this browser. The reference is retained.'; controls.innerHTML = button('Retry', 'retry'); continue; }
         const url = URL.createObjectURL(blob); urls.add(url);
-        status.textContent = `${Math.ceil(file.size / 1024)} KB · Available`;
+        status.textContent = `${blob.size < 1024 ? blob.size + ' B' : Math.ceil(blob.size / 1024) + ' KB'} · Available`;
         const safePreview = /^(image\/(png|jpeg)|application\/pdf|text\/plain)$/.test(blob.type);
         controls.innerHTML = `${safePreview ? `<goa-link><a href="${url}" target="_blank" rel="noopener">Preview</a></goa-link>` : ''}<goa-link><a href="${url}" download="${esc(file.name)}">Download</a></goa-link>`;
       } catch { if (node.isConnected) { status.textContent = 'Could not load the file. Its reference is retained.'; controls.innerHTML = button('Retry', 'retry'); } }
@@ -39,7 +42,11 @@
   }
   function cleanup() { urls.forEach(url => URL.revokeObjectURL(url)); urls.clear(); }
   function activity(r) {
-    return `<section class="furniture-card"><h2>Activity</h2><ol class="furniture-thread">${[...r.activity].reverse().map(e => `<li><div class="furniture-thread-head"><strong>${esc(e.actor)}</strong><time datetime="${esc(e.at)}">${timestamp(e.at)}</time></div><p>${esc(e.text)}</p></li>`).join('')}</ol></section>`;
+    const entries = [...r.activity].reverse().map(entry => {
+      const message = F.isMessageLog(entry);
+      return `<li>${WORTS_PROCESS.messageHeader(entry.actor,entry.at,message ? 'Message' : 'Record update')}<p>${esc(entry.text)}</p></li>`;
+    });
+    return `<section class="furniture-card"><h2>Activity</h2><ol class="furniture-thread">${entries.join('')}</ol></section>`;
   }
   function arrangement(r) {
     const f = F.data(r), ready = f.readiness;
@@ -120,6 +127,25 @@
       </article>`;
     }).join('') || '<p class="furniture-meta">No response links have been created.</p>'}${!closed ? `<goa-details heading="Request information or a delivery update">${otherRequestForm(r)}<p class="furniture-meta">This local prototype prepares the link and email content. It does not send a live email. Open the link in this browser to demonstrate the return flow.</p></goa-details>` : ''}<div class="cmac-email-preview" role="status"></div></section></div>`;
   }
+  function messages(r, question, replyForm, closed) {
+    const history = r.thread.filter(entry => entry !== question);
+    const entries = history.map(entry => {
+      const sent = entry.kind === 'reply';
+      const awaiting = sent && r.stage === 'response' && entry === r.thread.at(-1);
+      const files = evidence(entry.files || [], r.id, !sent);
+      return `<li ${sent ? 'data-sent-message tabindex="-1"' : ''}>
+        ${WORTS_PROCESS.messageHeader(entry.actor,entry.at,sent ? 'Message sent · Demo' : 'Message')}
+        ${entry.text ? `<p>${esc(entry.text)}</p>` : ''}
+        ${sent ? files : WORTS_PROCESS.referenceFiles(files)}
+        ${awaiting ? `<p class="reply-outcome">${esc(F.state(r).next)}</p>` : ''}
+      </li>`;
+    }).join('');
+    const compose = closed ? '' : `<goa-details maxwidth="100%" heading="${question ? 'Reply to the information request' : 'Message the furniture team'}">${replyForm}</goa-details>`;
+    const thread = entries ? `<ol class="furniture-thread">${entries}</ol>` : question ? '' : '<p>No messages about this work order.</p>';
+    return `<div class="process-thread"><section class="furniture-card" id="cmac-messages">
+      <h2>Messages</h2>${question ? compose+thread : thread+compose}
+    </section>${activity(r)}</div>`;
+  }
   function request(r) {
     const s = F.state(r), f = F.data(r), status = WORTS_REQUEST_STATUS.forReference(r.id);
     const events = r.activity.map(e => ({ kind: e.kind === 'fulfilment' ? 'fulfilling' : e.kind === 'status' ? (/proposal|selection|shared/i.test(e.text) ? 'proposal' : 'review-complete') : e.kind, author: e.actor, text: e.text, time: e.at }));
@@ -129,14 +155,29 @@
     const original = { ...r, facts: V.submittedFacts(r, snapshot) };
     const shareNeeded = r.stage === 'ready' || s.needsProposalLink;
     const actions = s.attention ? `<div class="furniture-actions">${button(s.label === 'Confirm receipt' ? 'Confirm receipt' : shareNeeded ? 'Share proposal' : 'Respond to FRC', 'jump', s.label === 'Confirm receipt' ? 'receipt' : shareNeeded ? 'share' : 'message', 'primary')}</div>` : '';
-    const question = r.stage === 'information' && r.thread.findLast(entry => entry.kind === 'question');
+    const question = s.attention && r.stage === 'information' && r.thread.findLast(entry => entry.kind === 'question');
+    const receipt = s.label === 'Confirm receipt' && f.deliveries?.find(batch => !batch.receipt);
+    const linkedFiles = question?.files || receipt?.files || [];
+    const referenceFiles = WORTS_PROCESS.referenceFiles(evidence(linkedFiles, r.id, true),
+      question ? 'Attached to this question' : 'Delivery evidence');
+    const fields = `<div class="reply-fields">
+      <goa-form-item label="${question ? 'Your reply' : 'Message to the furniture team'}"
+          helptext="This sends a message in the demo. Your original request stays unchanged.">
+        <goa-textarea name="message-note" rows="4" width="100%" maxwidth="100%"
+          arialabel="${question ? 'Your reply' : 'Message to the furniture team'}"></goa-textarea>
+      </goa-form-item>
+      <goa-form-item label="Attach a supporting file" requirement="optional" helptext="PDF, PNG, JPG or TXT">
+        <goa-file-upload-input variant="button" maxfilesize="10MB"></goa-file-upload-input>
+      </goa-form-item>
+      <div class="cmac-selected-files" role="status"></div>
+    </div>`;
+    const context = question ? WORTS_PROCESS.question(question.actor,question.at,question.text,referenceFiles) : '';
     const replyForm = form(r, question ? 'Reply to FRC' : 'Send a message', 'message',
-      (question ? `<p><strong>${esc(question.actor)}</strong></p><p class="clarification-question">${esc(question.text)}</p>${evidence(question.files || [], r.id)}` : '') +
-      text('message-note', question ? 'Your reply' : 'Message to the furniture team') + upload(), '', question ? 'Submit reply' : 'Send message');
+      context + fields, '', question ? 'Submit reply' : 'Send message');
     const content = {
-      action: WORTS_REQUEST_STATUS.nextAction(status,actions),
+      action: WORTS_REQUEST_STATUS.nextAction(status,referenceFiles+actions),
       summary: `<section class="furniture-card record-summary"><h2>Request Summary</h2>${V.facts(original, status.deliveryTiming)}${snapshot.subtype && snapshot.subtype !== r.facts.subtype ? `<p class="furniture-meta">Coordination record sourcing route: ${esc(r.facts.subtype)}. The original submitted request type is shown above; no saved record has been rewritten.</p>` : ''}<dl class="furniture-specs cmac-original-context">${[['Requester', snapshot.name], ['Facility reference', snapshot.facility], ['Site contact', [snapshot.site, snapshot.sitePhone].filter(Boolean).join(' · ')], ['Funding source', snapshot.funding], ['Available budget', snapshot.budgetAmount ? money(Number(snapshot.budgetAmount) * 100) + ' · ' + (snapshot.budgetStatus || 'Confirmation status unknown') : 'Not confirmed']].filter(([,value]) => value).map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><div class="furniture-actions"><goa-link leadingicon="document-text" trailingicon="arrow-forward"><a href="#/request/${encodeURIComponent(r.id)}/receipt">View original submission</a></goa-link></div></section>`,
-      thread: `<div class="process-thread"><section class="furniture-card" id="cmac-messages"><h2>Messages</h2>${r.thread.length ? `<ol class="furniture-thread">${r.thread.map(e => `<li><div class="furniture-thread-head"><strong>${esc(e.actor)}</strong><time>${timestamp(e.at)}</time></div><p>${esc(e.text)}</p>${evidence(e.files || [], r.id)}</li>`).join('')}</ol>` : '<p>No messages about this work order.</p>'}${!f.closure ? `<goa-details heading="${question ? 'Reply to the information request' : 'Message the furniture team'}">${replyForm}</goa-details>` : ''}</section>${activity(r)}</div>`,
+      thread: messages(r, question, replyForm, !!f.closure),
       files: `<section class="furniture-card"><h2>Documents and evidence</h2>${evidence([...(r.facts.attachments || []), ...F.evidence(r)], r.id) || '<p>No additional supporting files recorded.</p>'}<goa-link><a href="#/request/${encodeURIComponent(r.id)}/attachments">View original submitted files</a></goa-link></section>`,
       operations: `<div class="furniture-stack cmac-record">${V.coordinatedProposal(r, original.facts, status.deliveryTiming)}${proposalSharing(r)}${activeFulfilment ? arrangement(r) + deliveries(r) + issues(r) + settlement(r) : r.stage === 'accepted' ? arrangement(r) : ''}${handoffs(r)}${decisions(r)}</div>`
     };
@@ -164,7 +205,8 @@
     try {
       if (file.size > 10 * 1024 * 1024 || !file.size || !/\.(pdf|png|jpe?g|txt)$/i.test(file.name)) throw new Error('Use a non-empty PDF, PNG, JPG or TXT file up to 10 MB.');
       const list = filesFor.get(form) || []; list.push(file); filesFor.set(form, list);
-      form.querySelector('.cmac-selected-files').textContent = list.map(f => f.name).join(' · ') + ' · ready to save with this record';
+      form.querySelector('.cmac-selected-files').textContent = list.map(f => f.name).join(' · ') +
+        (form.closest('#cmac-messages') ? ' · attached to your message' : ' · ready to save with this record');
     } catch (err) { error(form, err); }
   }, true);
   const shareTriggers = new WeakMap();
@@ -203,7 +245,22 @@
       }
       return;
     }
-    if (action === 'jump') { const target = section.querySelector(value === 'receipt' ? '.cmac-delivery goa-details' : '#cmac-messages goa-details'); if (target) { if (value === 'message') WORTS_PROCESS.showResource(target.closest('.work-order-process'),'messages'); target.setAttribute('open','true'); target.scrollIntoView({block:'start',behavior:'instant'}); if (value === 'message') window.WORTS_UI.focusControl(target.querySelector('[name="message-note"]')); } return; }
+    if (action === 'jump') {
+      const reply = value === 'message';
+      const target = section.querySelector(reply ? '#cmac-messages goa-details' : '.cmac-delivery goa-details');
+      if (!target) return;
+      if (reply) WORTS_PROCESS.showResource(target.closest('.work-order-process'),'messages');
+      target.setAttribute('open','true');
+      requestAnimationFrame(() => {
+        const focus = target.querySelector('.clarification-question') || target;
+        focus.tabIndex = -1;
+        focus.focus({ preventScroll: true });
+        const panel = focus.closest('#cmac-messages');
+        const anchor = panel && innerHeight >= panel.offsetHeight + 120 ? panel : focus;
+        anchor.scrollIntoView({ block:'start', behavior:'instant' });
+      });
+      return;
+    }
     if (action === 'retry') return restore(section, r);
     if (action === 'copy') {
       try { await navigator.clipboard.writeText(value); document.querySelector('#announcer').textContent = 'Response link copied.'; }
@@ -243,13 +300,19 @@
       else if (action === 'revoke') F.act(id, action, { ...inputData, token: value });
       else F.act(id, action, { ...inputData, issue: value, note: read(form, action + '-note') });
       if (section.isConnected) window.dispatchEvent(new Event('cmac-refresh'));
+      if (action === 'message') {
+        const latest = document.querySelector('#cmac-messages [data-sent-message]:last-child');
+        latest?.focus({ preventScroll:true });
+        latest?.scrollIntoView({ block:'center', behavior:'instant' });
+      }
       if (proposalTokens) {
         const first = document.querySelector('[data-f04-handoff="' + CSS.escape(proposalTokens[0]) + '"]');
         first?.focus({ preventScroll: true });
         first?.scrollIntoView({ block: 'start' });
       }
-      document.querySelector('#announcer').textContent = proposalTokens ? proposalTokens.length + (proposalTokens.length === 1 ? ' proposal link' : ' proposal links') + ' created. No live email was sent.' : action === 'message' && r.stage === 'information'
-        ? 'Reply submitted. FRC will review it.' : 'Record saved. Work order updated.';
+      document.querySelector('#announcer').textContent = proposalTokens ? proposalTokens.length + (proposalTokens.length === 1 ? ' proposal link' : ' proposal links') + ' created. No live email was sent.' : action === 'message'
+        ? 'Message sent in the demo. ' + (r.stage === 'information' ? 'FRC will review your reply.' : 'The furniture team can read it here.')
+        : 'Record saved. Work order updated.';
     } catch (err) { if (form?.isConnected) error(form, err); else section.querySelector('#cmac-feedback').textContent = err.message; }
     finally { if (c.isConnected) { c.removeAttribute('disabled'); delete c.dataset.busy; } }
   }, true);

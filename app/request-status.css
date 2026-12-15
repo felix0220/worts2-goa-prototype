@@ -1,4 +1,4 @@
-/* F-02 only. The existing Checklist and native component styles stay untouched. */
+/* Request status and pending actions. */
 .f02-people { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 20px; margin:12px 0 0; font-size:var(--goa-font-size-2,14px); line-height:1.5; }
 .f02-people div,.f02-last-update { min-width:0; }
 .f02-people dt,.f02-last-update>span { color:var(--goa-color-text-secondary); font-size:14px; }
@@ -39,3 +39,166 @@
 .request-card--order .f02-people div { display:flex; flex-wrap:wrap; gap:0 6px; }
 .request-card--order .f02-people dd { margin:0; }
 .request-card--order .f02-people dt,.request-card--order .f02-people dd { font-size:14px; color:var(--goa-color-text-secondary); }
+
+/* Use the actual card width, including a narrow dashboard column. */
+.request-card--order { container: order-card / inline-size; }
+.request-card__name .unread-dot { flex-shrink: 0; }
+.request-card__task::before { content: ' — '; }
+#main .request-card__header:has(.request-card__task) .f02-updated {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  align-self: center;
+}
+#main .request-card--order .f02-people { margin: 0; }
+@container order-card (max-width: 455px) {
+  #main .request-card__header:has(.request-card__task) { gap: var(--goa-space-xs); }
+  #main .request-card__name a:has(.request-card__task) { align-items: baseline; }
+  #main .request-card__header:has(.request-card__task) .f02-updated { padding-top: var(--goa-space-3xs); align-self: start; }
+  #main .request-card__header:has(.request-card__task) .update-prefix { position:absolute; clip-path:inset(100%); }
+  .request-card__task { display: block; font: var(--goa-typography-body-xs); }
+  .request-card__task::before { content: none; }
+}
+@container order-card (max-width: 218px) {
+  #main .request-card__header:has(.request-card__task) { flex-wrap: wrap; }
+  #main .request-card__header:has(.request-card__task) .f02-updated { max-width: none; }
+}
+
+/* Keep the person who owes the action with the task, separate from the handler. */
+#main .process-now .action-owner {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: var(--goa-space-2xs) var(--goa-space-xs);
+  margin-bottom: var(--goa-space-s);
+}
+#main .action-owner .f02-next-label,
+#main .f02-overview :is(.f02-stage,.f02-updated) {
+  font: var(--goa-typography-body-xs); color: var(--goa-color-text-secondary);
+}
+#main .action-owner strong { font: var(--goa-typography-heading-xs); overflow-wrap: anywhere; }
+#main .process-now .cmac-next :is(p,.action-instruction,.f02-waiting) { margin: 0; max-width: 65ch; }
+#main .process-now .cmac-next .f02-waiting { margin-top: var(--goa-space-xs); }
+#main .process-now .cmac-next > goa-button { display: inline-block; max-width: 100%; margin-block-start:var(--goa-space-m); }
+#main .process-now .cmac-next > .furniture-actions { margin: var(--goa-space-m) 0 0; }
+#main .process-now .cmac-next .furniture-actions goa-button { margin: 0; }
+#main .process-now .f02-overview :is(h2,goa-text,.f02-stage,dl,dd) { margin: 0; }
+#main .process-now .f02-status-heading h2 { font: var(--goa-typography-heading-s); text-wrap: balance; }
+#main .process-now .f02-overview { display: grid; gap: var(--goa-space-2xs); }
+#main .process-now .f02-overview dl { padding-block: var(--goa-space-xs); }
+#main .process-now .f02-overview dd { font: var(--goa-typography-heading-2xs); }
+@media (min-width: 768px) {
+  #main .process-now .f02-overview { border-inline-start: 1px solid var(--goa-color-greyscale-200); padding-inline-start: var(--goa-space-l); }
+}
+@media (max-width: 767px) {
+  #main .process-now .f02-overview { border-block-start: 1px solid var(--goa-color-greyscale-200); padding-block-start: var(--goa-space-m); }
+  #main .process-now .f02-status-heading h2 { font: var(--goa-typography-heading-xs); }
+  #main .process-now .f02-overview dl { padding-block: 0; }
+  #main .process-now .f02-overview dl div { display: flex; gap: 0 var(--goa-space-xs); flex-wrap: wrap; align-items: baseline; }
+  #main .resource-controls button { display: grid; grid-template-rows: 1fr auto; justify-items: start; align-items: start; padding: var(--goa-space-xs); gap: var(--goa-space-2xs); overflow-wrap: anywhere; }
+}
+
+/* Question attachments use the existing file actions and restoration states. */
+.question-files { margin-top: var(--goa-space-m); min-width: 0; container: related-files / inline-size; }
+#main .question-files > .file-heading { display: block; font: var(--goa-typography-heading-2xs); margin: 0 0 var(--goa-space-xs); }
+#main .question-files :is(.product-upload-card,.cmac-evidence) { margin: 0; }
+#main .question-files .product-upload-card + .product-upload-card { margin-top: var(--goa-space-xs); }
+#main .question-files :is(.product-upload-card-frame,.cmac-evidence li) {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: var(--goa-space-2xs) var(--goa-space-m); padding: var(--goa-space-s) var(--goa-space-m);
+  background: var(--goa-color-surface-card); border-radius: var(--goa-border-radius-m);
+}
+#main .question-files .product-upload-card-frame { grid-template-areas: "icon details actions"; }
+#main .question-files .cmac-evidence li { grid-template-areas: "icon name actions" "icon status actions"; }
+#main .question-files .evidence-name { grid-area: name; }
+#main .question-files [data-evidence-status] { grid-area: status; font: var(--goa-typography-body-xs); }
+#main .question-files .file-info { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--goa-space-xs); }
+#main .question-files .file-card-icon { grid-area: icon; align-self:start; margin: 0; color:var(--goa-color-interactive-default); }
+#main .question-files .file-card-name { width: 100%; }
+#main .question-files :is(.file-card-name goa-text,.evidence-name) { font: var(--goa-typography-body-s); }
+#main .question-files .file-card-meta { gap: var(--goa-space-xs); }
+#main .question-files .file-availability { margin: 0; flex-basis: 100%; }
+#main .question-files .file-card-meta goa-text + goa-text::before { content: '·'; color: var(--goa-color-text-secondary); margin-inline-end:var(--goa-space-xs); }
+#main .question-files :is(.file-actions,[data-evidence-controls]) {
+  grid-area: actions; display: flex; flex-wrap: wrap; gap: 0 var(--goa-space-s);
+  padding: 0; border: 0; margin: 0; min-width: 0;
+}
+#main .question-files .file-actions.is-loading { display: grid; }
+#main .question-files :is(goa-link a,.file-actions goa-button) { display:inline-flex; align-items:center; min-height:44px; margin:0; width:auto; }
+@container related-files (max-width: 485px) {
+  #main .question-files :is(.product-upload-card-frame,.cmac-evidence li) { grid-template-columns: auto minmax(0,1fr); column-gap:var(--goa-space-xs); padding: var(--goa-space-s) var(--goa-space-s) var(--goa-space-2xs); }
+  #main .question-files .product-upload-card-frame { grid-template-areas: "icon details" "actions actions"; }
+  #main .question-files .cmac-evidence li { grid-template-areas: "icon name" "icon status" "actions actions"; }
+}
+@container related-files (max-width: 300px) {
+  #main .question-files .file-card-icon { display:none; }
+  #main .question-files :is(.product-upload-card-frame,.cmac-evidence li) { grid-template-columns: minmax(0,1fr); }
+  #main .question-files .product-upload-card-frame { grid-template-areas: "details" "actions"; }
+  #main .question-files .cmac-evidence li { grid-template-areas: "name" "status" "actions"; }
+}
+
+/* Use one question and answer layout for local and coordinated conversations. */
+.product-workspace :is([data-request-action-destination],.clarification-question,#cmac-messages,[data-sent-message]) {
+  scroll-margin-block-start: calc(var(--worts-sticky-clearance) + var(--goa-space-m));
+}
+#main .process-thread { container: conversation / inline-size; }
+#main .process-thread :is(.composer,#cmac-messages .cmac-form) {
+  min-width: 0; display: grid; grid-template-columns: minmax(0,1fr);
+  gap: var(--goa-space-m); align-items: start;
+}
+#main .process-thread .reply-fields { min-width: 0; display:grid; grid-template-columns:minmax(0,1fr); gap:var(--goa-space-m); }
+#main .reply-fields :is(goa-form-item,.reply-attachments,.cmac-selected-files) { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+#main #cmac-external .cmac-form { grid-template-columns: minmax(0,1fr); }
+#main .process-thread .composer > .actions { margin: 0; padding: 0; border: 0; }
+
+#main #cmac-messages .cmac-form > .furniture-actions { margin: 0; padding: 0; }
+#main .reply-fields .file-actions goa-button { display:inline-flex; align-items:center; min-height:44px; }
+#main .process-thread .reply-fields #reply-files:has(> .empty-files:only-child),
+#main .process-thread #reply-feedback:empty { display: none; }
+#main .process-thread .reply-context { min-width: 0; }
+#main .process-thread .clarification-question { max-width: 65ch; overflow-wrap: anywhere; }
+#main .process-thread .clarification-question :is(p,goa-text) { margin: var(--goa-space-xs) 0 0; }
+#main .process-thread .response-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--goa-space-3xs) var(--goa-space-m); overflow-wrap: anywhere; }
+#main .process-thread .response-heading time,
+#main .process-thread .reply-reference,
+#main .process-thread .response-label {
+  display: block; font: var(--goa-typography-body-xs); color: var(--goa-color-text-secondary); margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#main .process-thread .reply-reference { display:block; margin-bottom:var(--goa-space-xs); }
+#main .process-thread [data-sent-message]:focus-visible { outline: 2px solid var(--goa-color-interactive-focus); outline-offset: 2px; }
+#main .process-thread .message-history > goa-text { display: block; padding-block: var(--goa-space-m); }
+#main .process-thread .reply-outcome { padding-top:var(--goa-space-s); border-top:1px solid var(--goa-color-greyscale-200); }
+#main #activity-events .outbox-reply { margin-top: var(--goa-space-m); padding: var(--goa-space-s) var(--goa-space-m); background: var(--goa-color-surface-item); border-radius: var(--goa-border-radius-m); border:0; }
+#main .process-thread .outbox-reply .response-label { color: var(--goa-color-text-default); font-weight: var(--goa-font-weight-bold); }
+#main #activity-events :is(.event,.message) > :is(p,goa-text),
+#main #cmac-messages .furniture-thread li > :is(p,goa-text) { margin: var(--goa-space-xs) 0 0; overflow-wrap: anywhere; }
+#main #cmac-messages .furniture-thread li > .reply-outcome { margin-top: var(--goa-space-m); }
+#main .process-thread .response-heading strong { font:var(--goa-typography-heading-2xs); }
+#main .process-thread #cmac-messages .furniture-thread { margin: var(--goa-space-m) 0; }
+@container conversation (min-width: 850px) {
+  #main .process-thread :is(.composer,#cmac-messages .cmac-form):has(> .reply-context) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--goa-space-xl);
+  }
+  #main .process-thread .reply-context { grid-area: 1 / 1 / span 2; }
+  #main .process-thread :has(> .reply-context) > :is(.reply-fields,#reply-feedback,.cmac-form-feedback,.furniture-actions) { grid-column: 2; }
+  #main .process-thread .composer:has(.reply-context) > .actions { grid-column: 1 / -1; }
+}
+
+/* Give “Recorded” room next to the icon without changing milestone navigation. */
+@media (min-width: 768px) and (max-width: 1240px) {
+  #main .process-tile { padding-inline:var(--goa-space-xs); }
+}
+
+/* Keep the pending filter and results within reach on phones. */
+@media (min-width: 410px) and (max-width: 480px) {
+  #main.product-official .request-filters:has(+ goa-checkbox[name="requestAttention"]) {
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+    gap: var(--goa-space-s);
+  }
+}
+@media (max-width: 409px) {
+  #main.product-official .request-filters:has(+ goa-checkbox[name="requestAttention"]) { gap:var(--goa-space-s); margin-bottom:var(--goa-space-m); }
+}
+@media (max-width: 623px) {
+  #main.product-official .results-summary:has(#search-feedback) { display:grid; align-items:center; gap:var(--goa-space-2xs) var(--goa-space-xs); grid-template-columns: minmax(0,1fr) auto; }
+  #main.product-official .results-summary #search-feedback { grid-area:2 / 1 / 3 / -1; }
+}
