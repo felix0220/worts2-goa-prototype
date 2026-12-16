@@ -17,6 +17,65 @@ async function checkReplyLayout(form, phone) {
   assert.ok(phone ? layout.stacked : layout.paired, 'Answer stays next to the question or below it on a phone');
 }
 
+async function checkMessageDialogs(form, phone) {
+  const page = form.page();
+  const messages = page.getByRole('dialog', {name:'Messages', exact:true});
+  const modal = page.locator('#action-modal');
+  const click = control => phone ? control.tap() : control.click();
+  const button = (scope, name) => scope.getByRole('button', {name, exact:true});
+  const preview = button(form.locator('.question-files'), 'Preview');
+  const discard = button(form, 'Discard draft');
+  const reply = form.locator('textarea');
+
+  // A dialog behind Messages still has visible text. Exercise its controls.
+  await click(preview);
+  assert.match(await modal.locator('.text-preview').innerText(), /Mark the affected desks/);
+  if (!phone) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      click(button(modal, 'Download'))
+    ]);
+    assert.equal(download.suggestedFilename(), 'East-office-layout-notes.txt');
+  }
+  await click(button(modal, 'Close'));
+  await modal.waitFor({state:'detached'});
+  await messages.waitFor();
+  if (!phone) await form.locator('[data-action^="preview:"]:focus-within').waitFor();
+
+  await click(preview);
+  await modal.locator('.text-preview').waitFor();
+  await page.keyboard.press('Escape');
+  await modal.waitFor({state:'detached'});
+  await messages.waitFor();
+  await page.keyboard.press('Escape');
+  await messages.waitFor({state:'hidden'});
+  await click(button(page, 'View messages'));
+
+  const draft = 'Check the east office layout.';
+  await reply.fill(draft);
+  await form.locator('#reply-upload input[type=file]').setInputFiles({
+    name:'draft.txt', mimeType:'text/plain', buffer:Buffer.from('Draft layout notes')
+  });
+  const attachment = form.locator('#reply-files [data-file-operation="ready"]').filter({hasText:'draft.txt'});
+  await attachment.waitFor();
+  await click(discard);
+  await click(button(modal, 'Keep draft'));
+  await modal.waitFor({state:'detached'});
+  assert.equal(await reply.inputValue(), draft);
+  assert.equal(await attachment.isVisible(), true);
+  if (!phone) await form.locator('[data-action="discard-reply"]:focus-within').waitFor();
+
+  await click(discard);
+  await click(button(modal, 'Discard draft'));
+  await modal.waitFor({state:'detached'});
+  await messages.waitFor();
+  await form.locator('textarea:focus').waitFor();
+  assert.equal(await reply.inputValue(), '');
+  assert.equal(await form.locator('#reply-files [data-file-id]').count(), 0);
+  await preview.waitFor();
+  console.log('PASS Messages preview, Escape, keep and discard draft at', page.viewportSize().width);
+}
+
 async function pending(page, phone) {
   const activate = element => phone ? element.tap() : element.press('Enter');
   await page.goto(process.env.DEMO_URL, {waitUntil:'domcontentloaded',timeout:30000});
@@ -54,12 +113,7 @@ async function pending(page, phone) {
   const form = page.locator('.composer');
   await form.locator('.clarification-question:focus').waitFor();
   await checkReplyLayout(form, phone);
-  await form.getByRole('button',{name:'Preview',exact:true}).click();
-  const preview = page.locator('.text-preview');
-  await preview.waitFor();
-  assert.match(await preview.textContent(), /Mark the affected desks/);
-  await page.keyboard.press('Escape');
-  await preview.waitFor({state:'hidden'});
+  await checkMessageDialogs(form, phone);
   await form.locator('textarea').fill('Four workstations near the east door.');
   await form.getByRole('button', {name:'Save to outbox'}).click();
   await page.getByText('Reply saved · Awaiting delivery', {exact:true}).first().waitFor();

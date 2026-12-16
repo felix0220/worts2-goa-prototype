@@ -3747,7 +3747,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       selector = attribute ? trigger.tagName.toLowerCase() + '[' + attribute + '="' + CSS.escape(trigger.getAttribute(attribute)) + '"]' : null;
     let frames = 0;
     const restore = () => {
-      if ($('#modal-root goa-modal,#modal-root goa-drawer')) return;
+      if (dialog || $('#share-modal')) return;
       const current = document.activeElement;
       if (current !== document.body && current !== closingFocus && current?.isConnected) return;
       const target = trigger?.isConnected ? trigger : selector && $(selector) || $('#main'),
@@ -3766,14 +3766,17 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     type: 'primary'
   }], options = {}) {
     if (dialog) closeDialog(false);
+    // showModal() makes everything outside Messages inert, including the page modal root.
+    const root = $('.work-order-messages[open] [data-message-modal-root]') || $('#modal-root');
     dialog = {
+      root,
       trigger: document.activeElement,
       ...options
     };
     modal = true;
-    $('#modal-root').classList.add('product-foundations', 'modal-foundations');
-    $('#modal-root').innerHTML = `<goa-modal id="action-modal" heading="${esc(heading)}" open="true" closable="false" maxwidth="${options.maxwidth || '640px'}"><div id="dialog-feedback" role="alert"></div>${body}<goa-button-group slot="actions" class="modal-actions product-action-group" alignment="end" gap="relaxed">${buttons.map(b => btn(b.label, 'dialog:' + b.key, b.type || 'secondary')).join('')}</goa-button-group></goa-modal>`;
-    ui.enhance($('#modal-root'));
+    root.classList.add('product-foundations', 'modal-foundations');
+    root.innerHTML = `<goa-modal id="action-modal" heading="${esc(heading)}" open="true" closable="false" maxwidth="${options.maxwidth || '640px'}"><div id="dialog-feedback" role="alert"></div>${body}<goa-button-group slot="actions" class="modal-actions product-action-group" alignment="end" gap="relaxed">${buttons.map(b => btn(b.label, 'dialog:' + b.key, b.type || 'secondary')).join('')}</goa-button-group></goa-modal>`;
+    ui.enhance(root);
     if(options.kind==='date-calendar')$('#action-modal').setAttribute('data-height-dialog','');
     Product.layoutModal($('#action-modal'));
     if (!Product.focusModalIntro($('#action-modal'))) setTimeout(() => {
@@ -3782,14 +3785,15 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }, 100);
   }
   function closeDialog(restore = true) {
+    if (!dialog) return;
     const old = dialog,
       closingFocus = document.activeElement;
     dialog = null;
     modal = false;
-    $('#modal-root').innerHTML = '';
-    ui.enhance($('#modal-root'));
-    old?.cleanup?.();
-    if (restore) restoreModalFocus(old?.trigger, closingFocus);
+    old.root.replaceChildren();
+    ui.enhance(old.root);
+    old.cleanup?.();
+    if (restore) restoreModalFocus(old.trigger, closingFocus);
   }
   function dialogError(message) {
     $('#dialog-feedback').innerHTML = callout(message, 'emergency', 'Action not completed') + compact('Download request copy', 'export-copy');
@@ -4080,7 +4084,14 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         });
         ids.forEach(id => bytes.delete(id));
         closeDialog(false);
-        render(false);
+        // Keep the open conversation and its scroll position when the draft is discarded.
+        for (const key of ['reply', 'replyFiles']) {
+          reportedFields.delete(key);
+          fieldError($(`[data-field="${key}"]`), '');
+        }
+        $('[name="reply"]').setAttribute('value', '');
+        $('#reply-files').innerHTML = filesList([]);
+        $('#reply-feedback').replaceChildren();
         focusControl($('[name="reply"]'));
       } catch (e) {
         dialogError(e.message);

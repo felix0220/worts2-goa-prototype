@@ -201,6 +201,7 @@
           <goa-icon-button data-close-messages icon="close" type="tertiary" arialabel="Close" autofocus></goa-icon-button>
         </header>
         <div class="work-order-messages-body">${content.thread}</div>
+        <div data-message-modal-root></div>
       </dialog>
     </div>`;
   }
