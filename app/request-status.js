@@ -72,11 +72,11 @@
     // The case handler and whoever owes the next action are different facts.
     const handler = person(record?.assignment?.person) || person(record?.assignedTo) || person(order.owner) || 'Not assigned';
     const actionBy = stage === 'Closed' ? 'No action required' : queuedReply ? 'Messaging service' : state?.owner || (required ? requester : handler);
-    const next = stage === 'Closed' ? 'No action required. The historical record remains available.' : queuedReply ? 'Your reply is in the local outbox. FRC can review it once it is delivered. No further action is needed from you right now.' : state?.next || order.information?.text || order.next || (stage === 'Submitted' ? 'FRC to review the request.' : 'The handling team needs to record the next action.');
+    const next = stage === 'Closed' ? 'No action required. The historical record remains available.' : queuedReply ? 'Your reply is saved on this device. The furniture team has not received it. No further action is needed in this demo.' : state?.next || order.information?.text || order.next || (stage === 'Submitted' ? 'FRC to review the request.' : 'The handling team needs to record the next action.');
     const waiting = queuedReply ? actionBy : state?.waiting || (required ? actionBy : handler);
     const eventList = events(order,record), last = eventList.at(-1);
     const updatedAt = last?.at || (valid(order.submitted) ? order.submitted : valid(record?.createdAt) ? record.createdAt : '');
-    const updateLabels = {submitted:'Submission record',review:'Initial review',assigned:'Assignment record',proposal:'Proposal record',reply:'Message activity',question:'Information request',shared:'Sharing activity','information-requested':'Information request','review-complete':'Review record',completed:'Closure record',fulfilling:'Fulfilment record',fulfilment:'Fulfilment record'};
+    const updateLabels = {submitted:'Submission record',review:'Initial review',assigned:'Assignment record',proposal:'Proposal record',reply:'Message activity',message:'Message activity',question:'Information request',shared:'Sharing activity','information-requested':'Information request','review-complete':'Review record',completed:'Closure record',fulfilling:'Fulfilment record',fulfilment:'Fulfilment record'};
     return {reference:id,stage,status,owner:handler,handler,actionBy,next,waiting,attention:!!required,actionLabel,pending:queuedReply ? next : order.pending || next,updatedAt,updateSummary:last ? updateLabels[last.kind] || 'Work order activity' : '',...timing(order,record,stage,options.now || new Date())};
   }
   function forReference(id, options = {}) {
@@ -88,14 +88,26 @@
   function flags(s) { return (s.overdueDays ? badge('Delivery overdue · '+s.overdueDays+'d','emergency') : '') + (s.stagnant ? badge('No stage change · '+s.inactiveDays+'d','important') : ''); }
   function badges(s) { return `<div class="f02-status-badges" data-f02-render="badges" data-f02-ref="${esc(s.reference)}">${badge(s.stage,s.stage==='Closed'?'success':'information')}${s.status!==s.stage?badge(s.status):''}${s.attention?badge('Action required','important'):''}${flags(s)}</div>`; }
   function people(s, {includeNext = true} = {}) { return `<dl class="f02-people"><div><dt>Handled by</dt><dd>${esc(s.handler)}</dd></div>${includeNext ? `<div><dt>Next action by</dt><dd>${esc(s.actionBy)}</dd></div>` : ''}</dl>`; }
-  function updated(s, short=false, prefix=true) { return `<time class="f02-updated" data-f02-render="updated" data-f02-short="${short}" data-f02-ref="${esc(s.reference)}"${s.updatedAt?` datetime="${esc(s.updatedAt)}"`:''} title="${esc(format(s.updatedAt))}">${prefix ? 'Updated ' : ''}${esc(format(s.updatedAt,short))}</time>`; }
+  function updated(s, short=false, prefix=true) { return `<time class="f02-updated" data-f02-render="updated" data-f02-short="${short}" data-f02-ref="${esc(s.reference)}"${s.updatedAt?` datetime="${esc(s.updatedAt)}"`:''} title="${esc(format(s.updatedAt))}">${prefix ? '<span class="update-prefix">Updated </span>' : ''}${esc(format(s.updatedAt,short))}</time>`; }
   function context(s) { return `${people(s)}<p class="f02-next"><span>Next:</span> ${esc(s.next)}</p>`; }
   function overview(s) {
-    return `<div class="f02-overview"><div class="f02-status-heading"><h2>${esc(s.status)}</h2>${s.attention ? badge('Action required','important') : ''}</div><p class="f02-stage">Stage: ${esc(s.stage)}</p>${people(s,{includeNext:false})}</div>`;
+    return `<div class="f02-overview">
+      <div class="f02-status-heading"><h2>${esc(s.status)}</h2></div>
+      <span class="f02-stage">Stage: ${esc(s.stage)}</span>${people(s,{includeNext:false})}
+      ${s.attention && s.updatedAt ? updated(s, true) : ''}
+    </div>`;
   }
   function nextAction(s, actions = '') {
     const waiting = s.waiting !== s.actionBy && s.waiting !== s.handler ? s.waiting : '';
-    return `<section class="cmac-next" aria-label="Next action"><p class="f02-next-label">${s.stage === 'Closed' ? 'Next action' : 'Next action by'}</p>${s.stage !== 'Closed' ? `<p class="f02-next-actor"><strong>${esc(s.actionBy)}</strong></p>` : ''}<p>${esc(s.next)}</p>${waiting ? `<p class="f02-waiting">Waiting on ${esc(waiting)}</p>` : ''}${actions}</section>`;
+    const actor = s.stage === 'Closed' ? '' : `<strong class="f02-next-actor">${esc(s.actionBy)}</strong>`;
+    return `<section class="cmac-next" aria-label="Next action">
+      <div class="action-owner">
+        <span class="f02-next-label">${actor ? 'Next action by' : 'Next action'}</span>
+        ${actor}${s.attention ? badge('Action required','important') : ''}
+      </div>
+      <p class="action-instruction">${esc(s.next)}</p>
+      ${waiting ? `<p class="f02-waiting">Waiting on ${esc(waiting)}</p>` : ''}${actions}
+    </section>`;
   }
   function detail(s) {
     const note = s.stage==='Closed' ? 'Closed work orders are excluded from overdue and inactivity alerts.' : s.monitoring==='loading' ? 'Loading stage inactivity policy…' : s.monitoring==='error' ? 'Stage inactivity policy unavailable. Delivery-date monitoring remains available.' : s.monitoring==='unconfigured' ? 'Stage inactivity monitoring is not configured. The threshold awaits GOA confirmation.' : s.monitoring==='missing-entry' ? 'Stage inactivity cannot be evaluated: no dated stage-entry evidence is recorded.' : 'Stage inactivity threshold: '+s.threshold+' calendar days. Messages do not reset the stage-entry date.';

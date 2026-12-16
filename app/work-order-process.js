@@ -150,6 +150,22 @@
       ${resources(reference,content)}${content.operations || ''}
     </section>`;
   }
+  // The requester inbox and coordinated requests share a presentation, not a delivery service.
+  function messageHeader(author, at, label = '') {
+    const name = String(author || '');
+    const person = name.replace(/ · FRC$/, ' · Furniture Request Coordinator');
+    const fullTime = at && WORTS_REQUEST_STATUS.format(at);
+    const time = at ? `<time datetime="${esc(at)}" title="${esc(fullTime)}">${esc(label ? fullTime : WORTS_REQUEST_STATUS.format(at, true))}</time>` : '';
+    return `<div class="response-heading"><strong title="${esc(person)}">${esc(label ? person : name)}</strong>${time}</div>${label ? `<span class="response-label">${esc(label)}</span>` : ''}`;
+  }
+  function question(author, at, body, files) {
+    return `<div class="reply-context"><div class="clarification-question">
+      ${messageHeader(author, at)}<p>${esc(body)}</p>
+    </div>${files}</div>`;
+  }
+  function referenceFiles(content, title = 'Attached to this question') {
+    return content ? `<div class="question-files"><span class="file-heading">${esc(title)}</span>${content}</div>` : '';
+  }
   function resources(reference, content) {
     const items = [['details','Request details',content.summary],['messages','Messages',content.thread],['files','Files',content.files]];
     const prefix = 'resource-' + esc(reference);
@@ -229,5 +245,5 @@
     printDetails.forEach(node => node.removeAttribute('open'));
     printDetails = [];
   });
-  window.WORTS_PROCESS = Object.freeze({ definitions, read, render, bind, showResource });
+  window.WORTS_PROCESS = Object.freeze({ definitions, read, render, bind, showResource, messageHeader, question, referenceFiles });
 })();
