@@ -90,12 +90,11 @@ async function coordinated(page) {
     localStorage.setItem(FurnitureDemo.key, JSON.stringify(demo));
     location.hash = '/request/' + id + '/activity';
   });
-  const action = page.locator('.cmac-next');
-  await action.getByRole('link', {name:'Download'}).waitFor();
-  assert.match(await action.innerText(), /Kevin · CMAC/);
-  await page.locator('[data-cmac-action="jump"][data-value="message"]').click();
+  assert.equal(await page.locator('.cmac-next').count(), 0);
+  await page.getByRole('button', {name:'View messages', exact:true}).click();
   const messages = page.locator('#cmac-messages');
-  await messages.locator('.clarification-question:focus').waitFor();
+  await messages.locator('.clarification-question').waitFor();
+  assert.equal(await messages.getByText('How wide is the reception area?', {exact:true}).count(), 1);
   await checkReplyLayout(messages.locator('form'), page.viewportSize().width < 500);
   const download = messages.locator('a[download="Reception.txt"]');
   await download.waitFor();

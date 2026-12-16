@@ -44,7 +44,7 @@
     Object.assign(s.reported, { state: order.submitted || r?.createdAt ? 'recorded' : 'not_recorded', by: snapshot.name || 'CMAC', at: order.submitted || r?.createdAt,
       source: order.submission?.mode === 'demo' ? 'Local demonstration submission receipt' : order.serviceReceipt?.id || 'Original submitted work-order record',
       reason: 'The submitted request is retained. Submission and FRC pickup are separate facts.',
-      next: order.information?.status === 'required' ? order.information.text : 'FRC reviews the request and obtains any missing information.',
+      next: order.information?.status === 'required' ? 'Open Messages to review the information request and reply.' : 'FRC reviews the request and obtains any missing information.',
       details: [['Work order', reference], ['Receiving team / current holder', order.owner || 'Not recorded'], ['Request', snapshot.title || r?.facts.title], ['Location', [snapshot.building, snapshot.floor].filter(Boolean).join(' · ')], ['Pickup record', events.find(e => e.kind === 'review') ? when(events.find(e => e.kind === 'review').time) : 'Not recorded']], files: snapshot.files || [] });
     if (price || cost) {
       const preparation = [...events].reverse().find(e => e.kind === 'proposal');
@@ -111,7 +111,7 @@
   const stateIcon = { recorded: 'checkmark-circle', pending: 'time', blocked: 'warning', not_needed: 'remove-circle', not_recorded: 'help-circle' };
   const icon = state => `<goa-icon class="process-icon process-icon--${state}" type="${stateIcon[state]}" size="small" ariahidden="true"></goa-icon>`;
   const statusLabel = s => ({ recorded: 'Recorded', pending: 'Pending', blocked: 'Needs attention', not_needed: 'Not applicable', not_recorded: 'Not recorded' }[s]);
-  function detail(context, index, requestNext) {
+  function detail(context, index, requestNext, historyIncludesFulfilment) {
     const stage = context.stages[index - 1];
     const historicalGap = stage.state !== 'not_recorded' ? '' : context.closed ? '<p class="process-context-note">Unknown. This work order is closed; no record was supplied and none has been invented.</p>' : stage.index < context.current ? '<p class="process-context-note">Unknown. No separate record has been supplied for this earlier milestone.</p>' : '';
     const pairs = [['Responsible role', stage.owner], ['Recorded by / decision from', text(stage.by)], ['Recorded date', when(stage.at)], ['Source', text(stage.source)], ['Entered this milestone', when(stage.enteredAt)], ...stage.details];
@@ -123,7 +123,7 @@
       const label = inSubmission ? `<a href="#/request/${encodeURIComponent(context.reference)}/attachments" data-evidence-file="${esc(f.id)}">${esc(f.name)}</a>` : esc(f.name) + (f.id ? '' : ' · reference only');
       return `<li>${label}</li>`;
     }).join('')}</ul>` : '';
-    const handoffs = stage.handoffs.length ? `<h4>External requests and returns</h4><ol class="process-history">${stage.handoffs.map(h => `<li><strong>${esc(h.kind)} · Proposal ${esc(h.version)}</strong><p>Recipient: ${esc(h.recipient)} · Prepared ${when(h.at)}</p><p>Purpose: ${esc(h.note || 'No additional instruction recorded')}</p><p>${h.response ? 'Response: ' + esc(h.response.choice || 'Update received') + ' · ' + esc(h.response.person) + ' · ' + when(h.response.at) + '<br>' + esc(h.response.note) : h.revoked ? 'Link revoked' : window.FurnitureFulfilment.decidedElsewhere(context.r, h) ? 'Decision recorded · link closed' : Date.parse(h.expires) <= Date.now() ? 'Link expired' : 'Awaiting response through the external form'}</p><p>Returns to ${stage.label} for this work order. A prepared link does not prove an email was sent.</p></li>`).join('')}</ol>` : '';
+    const handoffs = !historyIncludesFulfilment && stage.handoffs.length ? `<h4>External requests and returns</h4><ol class="process-history">${stage.handoffs.map(h => `<li><strong>${esc(h.kind)} · Proposal ${esc(h.version)}</strong><p>Recipient: ${esc(h.recipient)} · Prepared ${when(h.at)}</p><p>Purpose: ${esc(h.note || 'No additional instruction recorded')}</p><p>${h.response ? 'Response: ' + esc(h.response.choice || 'Update received') + ' · ' + esc(h.response.person) + ' · ' + when(h.response.at) + '<br>' + esc(h.response.note) : h.revoked ? 'Link revoked' : window.FurnitureFulfilment.decidedElsewhere(context.r, h) ? 'Decision recorded · link closed' : Date.parse(h.expires) <= Date.now() ? 'Link expired' : 'Awaiting response through the external form'}</p><p>Returns to ${stage.label} for this work order. A prepared link does not prove an email was sent.</p></li>`).join('')}</ol>` : '';
     return `<section class="process-chapter" aria-labelledby="process-chapter-${stage.id}" data-milestone="${stage.id}"><div class="process-chapter-head"><div><div class="process-eyebrow">${esc(stage.chapter)} · ${index} of 8</div><goa-text as="h3" size="heading-s" mt="none" mb="none" id="process-chapter-${stage.id}">${stage.label}</goa-text></div>${stateBadge(stage.state)}</div><goa-text as="p" size="body-m" mt="none" mb="none" class="process-outcome">${esc(stage.reason)}</goa-text>${historicalGap}${price}<dl class="process-facts">${pairs.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(text(value))}</dd></div>`).join('')}</dl>${(index !== context.current || (stage.id !== 'reported' && stage.next !== requestNext)) ? `<div class="process-next"><h4>Milestone follow-up</h4><p>${esc(stage.next)}</p></div>` : ''}${costHistory}${reportHistory}${sourceFiles}${handoffs}<p class="process-context-note">${index === 7 ? 'A claim record, an invoice and payment confirmation are different outcomes. CMAC does not submit claims or make payments here.' : index === 4 || index === 3 ? 'CMAC views these decisions. Purchasing and clearance authority are not granted by this page.' : ''}</p></section>`;
   }
   // Selection changes the inspected evidence; the stored current step stays fixed.
@@ -132,12 +132,19 @@
     const status = WORTS_REQUEST_STATUS.forReference(reference);
     const tab = stage => `<li role="presentation"><button type="button" role="tab" id="process-tab-${esc(reference)}-${stage.id}" class="process-tile process-tile--${stage.state}${stage.index === step ? ' is-current' : ''}" data-process-open="${stage.id}" aria-selected="${stage.index === step}" aria-controls="process-panel-${esc(reference)}-${stage.id}" tabindex="${stage.index === step ? 0 : -1}"><span class="process-tile-top"><span class="process-tile-num">${stage.index}${stage.index === step ? ' · Current' : ''}</span></span><span class="process-tile-name">${esc(stage.label)}</span><span class="process-tile-state">${stage.state === 'not_recorded' ? '' : icon(stage.state)}<span>${statusLabel(stage.state)}</span></span></button></li>`;
     const currentStatus = `<div class="process-status">
-      <div class="process-now"><div class="process-now-next">${content.action}</div>${WORTS_REQUEST_STATUS.overview(status)}</div>
-      ${WORTS_REQUEST_STATUS.alerts(status)}</div>`;
+      <div class="process-now">${content.action ? `<div class="process-now-next">${content.action}</div>` : ''}${WORTS_REQUEST_STATUS.overview(status)}</div>
+      ${WORTS_REQUEST_STATUS.alerts(status)}${WORTS_REQUEST_STATUS.detail(status)}</div>`;
     const panel = stage => {
       const current = stage.index === step;
+      const entries = content.milestoneContent?.[stage.id] || '';
+      const showsSeparateRecord = !entries || ['costed', 'claimed'].includes(stage.id) ||
+        context.f.milestones?.[stage.id] ||
+        (stage.id === 'verified' && context.f.verification?.files?.length);
       return `<div role="tabpanel" class="process-panel" id="process-panel-${esc(reference)}-${stage.id}" data-process-record="${stage.id}" data-step="${stage.index}" aria-labelledby="process-tab-${esc(reference)}-${stage.id}" tabindex="0"${current ? '' : ' hidden'}>
-        <goa-details heading="${esc(stage.label)} milestone record" mt="none" mb="none"${current ? '' : ' open="true"'}>${detail(context, stage.index, status.next)}${current ? WORTS_REQUEST_STATUS.detail(status) : ''}</goa-details>
+        ${showsSeparateRecord ? detail(context, stage.index, status.next, content.historyIncludesFulfilment) : ''}
+        ${entries}
+        ${content.milestoneActions?.[stage.id] || ''}
+        ${stage.id === 'reported' && content.summary ? `<div data-resource-panel="details">${content.summary}</div>` : ''}
       </div>`;
     };
     return `<section class="work-order-process" data-process-reference="${esc(reference)}" data-process-current="${step}" aria-label="Work order progress">
@@ -166,22 +173,66 @@
   function referenceFiles(content, title = 'Attached to this question') {
     return content ? `<div class="question-files"><span class="file-heading">${esc(title)}</span>${content}</div>` : '';
   }
+  function messageButton(reference) {
+    const { order, r } = read(reference);
+    const incoming = [...(order.inbound || []),
+      ...(order.events || []).filter(event => event.kind === 'information-requested'),
+      ...(r?.thread || []).filter(message => message.kind === 'question')];
+    const latest = Math.max(0, ...incoming.map(message => Date.parse(message.time || message.at)).filter(Number.isFinite));
+    const unread = latest > Number(localStorage.getItem('work-order-messages-read:' + reference) || 0);
+    return `<div class="work-order-message-control">
+      <button class="work-order-message-trigger" type="button" data-resource-toggle="messages" data-message-time="${latest}"
+        aria-haspopup="dialog" aria-expanded="false" aria-controls="resource-${esc(reference)}-messages"
+        aria-describedby="resource-${esc(reference)}-unread"><goa-icon type="chatbubbles" size="small" ariahidden="true"></goa-icon><span>View messages</span></button>
+      <div class="work-order-message-unread" id="resource-${esc(reference)}-unread"${unread ? '' : ' hidden'}>New message</div>
+    </div>`;
+  }
   function resources(reference, content) {
-    const items = [['details','Request details',content.summary],['messages','Messages',content.thread],['files','Files',content.files]];
-    const prefix = 'resource-' + esc(reference);
-    const controls = items.map(([key,label]) => `<button type="button" id="${prefix}-${key}-button" data-resource-toggle="${key}" aria-expanded="${content.openResource === key}" aria-controls="${prefix}-${key}">${label}<goa-icon type="chevron-down" size="small" ariahidden="true"></goa-icon></button>`).join('');
-    const panels = items.map(([key,label,body]) => `<section id="${prefix}-${key}" data-resource-panel="${key}" aria-labelledby="${prefix}-${key}-button"${content.openResource === key ? '' : ' hidden'}>${body}</section>`).join('');
-    return `<div class="request-resources"><div class="resource-controls" role="group" aria-label="Request information">${controls}</div>${panels}</div>`;
+    const prefix = 'resource-' + esc(reference), filesOpen = content.openResource === 'files';
+    return `<div class="request-resources">
+      <div class="resource-controls" role="group" aria-label="Request information">
+        <button type="button" id="${prefix}-files-button" data-resource-toggle="files" aria-expanded="${filesOpen}"
+          aria-controls="${prefix}-files">Files<goa-icon type="chevron-down" size="small" ariahidden="true"></goa-icon></button>
+      </div>
+      <section id="${prefix}-files" data-resource-panel="files" aria-labelledby="${prefix}-files-button"${filesOpen ? '' : ' hidden'}>${content.files}</section>
+      <dialog class="work-order-messages" id="${prefix}-messages" data-resource-panel="messages" aria-labelledby="${prefix}-messages-title">
+        <header class="work-order-messages-header">
+          <div><h2 id="${prefix}-messages-title">Messages</h2><p>${esc(content.messageTitle || reference)}</p></div>
+          <goa-icon-button data-close-messages icon="close" type="tertiary" arialabel="Close" autofocus></goa-icon-button>
+        </header>
+        <div class="work-order-messages-body">${content.thread}</div>
+      </dialog>
+    </div>`;
   }
   function showResource(scope, key) {
     if (!scope) return;
-    for (const control of scope.querySelectorAll('[data-resource-toggle]')) {
-      const open = control.dataset.resourceToggle === key;
-      control.setAttribute('aria-expanded', String(open));
-      scope.querySelector('#' + CSS.escape(control.getAttribute('aria-controls'))).hidden = !open;
+    const dialog = scope.querySelector('.work-order-messages');
+    if (key === 'messages') {
+      if (dialog && !dialog.open) dialog.showModal();
+      const opener = scope.parentElement.querySelector('[data-resource-toggle="messages"]');
+      opener?.setAttribute('aria-expanded', 'true');
+      if (opener && Number(opener.dataset.messageTime) > 0) {
+        const key = 'work-order-messages-read:' + scope.dataset.processReference;
+        localStorage.setItem(key, String(Math.max(Number(localStorage.getItem(key) || 0), Number(opener.dataset.messageTime))));
+        opener.parentElement.querySelector('.work-order-message-unread').hidden = true;
+      }
+      return;
     }
+    if (key === 'details') showMilestone(scope, 'reported');
+    const files = scope.querySelector('[data-resource-toggle="files"]');
+    if (!files) return;
+    files.setAttribute('aria-expanded', String(key === 'files'));
+    scope.querySelector('[data-resource-panel="files"]').hidden = key !== 'files';
   }
   function bind(root) {
+    for (const dialog of root.querySelectorAll('.work-order-messages:not([data-bound])')) {
+      dialog.dataset.bound = 'true';
+      dialog.querySelector('[data-close-messages]').addEventListener('_click', () => dialog.close());
+      dialog.addEventListener('close', () => {
+        const opener = dialog.closest('.work-order-process')?.parentElement.querySelector('[data-resource-toggle="messages"]');
+        opener?.setAttribute('aria-expanded', 'false');
+      });
+    }
     for (const strip of root.querySelectorAll('.process-tiles:not([data-bound])')) {
       strip.dataset.bound = 'true';
       const current = strip.querySelector('.is-current');
@@ -201,6 +252,10 @@
     const announcer = document.querySelector('#announcer');
     if (announcer) announcer.textContent = 'Showing the ' + tile.querySelector('.process-tile-name').textContent + ' record. The work-order status is unchanged.';
   }
+  function showMilestone(scope, key) {
+    const tile = [...scope.querySelectorAll('[data-process-open]')].find(item => item.dataset.processOpen === key);
+    if (tile) select(tile);
+  }
   // Tabs pattern: arrow keys move between milestones, Home/End jump to the ends.
   document.addEventListener('keydown', event => {
     const tile = event.target.closest?.('.process-tiles [role="tab"]');
@@ -216,7 +271,8 @@
     if (tile) { select(tile); return; }
     const control = event.target.closest?.('[data-resource-toggle]');
     if (control) {
-      showResource(control.closest('.work-order-process'), control.getAttribute('aria-expanded') === 'true' ? null : control.dataset.resourceToggle);
+      const scope = control.closest('.work-order-process') || control.closest('#main')?.querySelector('.work-order-process');
+      showResource(scope, control.getAttribute('aria-expanded') === 'true' ? null : control.dataset.resourceToggle);
       return;
     }
     const link = event.target.closest?.('[data-evidence-file]');
@@ -245,5 +301,5 @@
     printDetails.forEach(node => node.removeAttribute('open'));
     printDetails = [];
   });
-  window.WORTS_PROCESS = Object.freeze({ definitions, read, render, bind, showResource, messageHeader, question, referenceFiles });
+  window.WORTS_PROCESS = Object.freeze({ definitions, read, render, bind, showResource, showMilestone, messageButton, messageHeader, question, referenceFiles });
 })();

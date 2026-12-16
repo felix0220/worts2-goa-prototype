@@ -23,7 +23,9 @@
     </li>`).join('')}</ul>` : '';
   }
   async function restore(root, r) {
-    const all = [...(r.facts.attachments || []), ...F.evidence(r), ...r.thread.flatMap(message => message.files || [])];
+    const f = F.data(r);
+    const all = [...(r.facts.attachments || []), ...F.evidence(r), ...(f.closure?.files || []),
+      ...r.thread.flatMap(message => message.files || [])];
     for (const node of root.querySelectorAll('[data-evidence-id]')) {
       const file = all.find(f => f.id === node.dataset.evidenceId);
       const status = node.querySelector('[data-evidence-status]'), controls = node.querySelector('[data-evidence-controls]');
@@ -41,6 +43,114 @@
     }
   }
   function cleanup() { urls.forEach(url => URL.revokeObjectURL(url)); urls.clear(); }
+  function milestoneEntries(entries, owner) {
+    const time = entry => Date.parse(entry.at);
+    const sorted = entries.slice().sort((a, b) =>
+      (Number.isFinite(time(a)) ? time(a) : -Infinity) - (Number.isFinite(time(b)) ? time(b) : -Infinity));
+    return `<div class="cmac-record request-history">
+      ${sorted.length ? `<ol>${sorted.map(entry => `<li>
+        <h3>${esc(entry.title)}</h3>
+        <p class="furniture-meta">${Number.isFinite(time(entry)) ? `<time datetime="${esc(entry.at)}">${/^\d{4}-\d{2}-\d{2}$/.test(entry.at) ? esc(entry.at) : timestamp(entry.at)}</time>` : 'Date not recorded'} · ${esc(entry.by || 'Person not recorded')}</p>
+        ${entry.note ? `<p>${esc(entry.note)}</p>` : ''}
+        ${entry.source ? `<p class="furniture-meta">Source: ${esc(entry.source)}</p>` : ''}
+        ${evidence(entry.files || [], owner)}${entry.action || ''}
+      </li>`).join('')}</ol>` : ''}
+    </div>`;
+  }
+  function coordinatedHistory(r, order, question, panels, detailPanel) {
+    const f = F.data(r), latest = r.proposals.at(-1);
+    const entries = [{ title: 'Request submitted', at: order?.submitted || r.createdAt,
+      by: order?.snapshot?.name || r.activity.find(event => event.text === 'Request submitted to the demo FRC queue.')?.actor }];
+    const version = value => value == null ? '' : 'Version ' + value;
+    for (const proposal of r.proposals) {
+      const preparation = r.activity.findLast(event => event.kind === 'proposal' &&
+        (event.proposalVersion != null ? String(event.proposalVersion) === String(proposal.version) :
+          event.text === 'Prepared proposal v' + proposal.version + ' for Kevin.'));
+      const nativeProposal = order?.proposal;
+      const nativeVersion = String(nativeProposal?.version ?? '').replace(/^Version\s+/i, '');
+      const nativePreparer = nativeVersion === String(proposal.version) ? nativeProposal?.preparedBy : '';
+      const action = proposal === latest ? '' :
+        `<goa-details heading="View earlier proposal ${esc(version(proposal.version).toLowerCase())}">
+          <ul>${proposal.lines.map(line => `<li>${esc(line.quantity)} × ${esc(line.name)}</li>`).join('')}</ul>
+        </goa-details>`;
+      entries.push({ title: 'Furniture proposal prepared', at: proposal.preparedAt,
+        by: proposal.preparedBy || proposal.by || preparation?.actor || nativePreparer,
+        note: version(proposal.version), action, panel: proposal === latest ? 'proposal' : null });
+    }
+    const responseDetails = group => detailPanel('link-' + group[0].token, 'View response links', handoffs(r, group));
+    const links = Object.groupBy(r.handoffs || [], h => h.kind === 'proposal' ? h.at : 'other');
+    for (const [at, group] of Object.entries(links)) {
+      if (at === 'other') continue;
+      entries.push({ title: 'Proposal links created', at, action: responseDetails(group), note: [version(group[0].version), group.map(h => h.recipient).join(', ')].filter(Boolean).join(' · ') });
+    }
+    for (const link of links.other || []) {
+      entries.push({ title: link.kind === 'delivery' ? 'Delivery update requested' : 'Information request link created',
+        at: link.at, action: responseDetails([link]), note: link.recipient });
+    }
+    const reflectedDecisions = new Set();
+    for (const email of r.emails) {
+      if (!links[email.sentAt]) entries.push({ title: 'Proposal shared', at: email.sentAt, note: [version(email.proposal?.version), email.to].filter(Boolean).join(' · ') });
+      const d = email.decision;
+      if (!d) continue;
+      const matching = d.recordedBy && (f.decisions || []).find(record => record.type === 'client' &&
+        record.version === email.proposal?.version && record.person === d.person && record.text === d.note && record.source === d.source);
+      if (matching) reflectedDecisions.add(matching);
+      entries.push({ ...d, title: d.choice === 'accepted' ? 'Client confirmed selection' : d.choice === 'changes' ? 'Client requested changes' : 'Client decision recorded',
+        by: d.person || d.by, files: d.files || matching?.files,
+        note: [version(email.proposal?.version), d.note, d.recordedBy && 'Recorded by ' + d.recordedBy].filter(Boolean).join(' · ') });
+    }
+    for (const decision of f.decisions || []) {
+      if (reflectedDecisions.has(decision) || (decision.type === 'sourcing' && !decision.text?.trim())) continue;
+      entries.push({ ...decision, title: decision.type === 'sourcing' ? 'Sourcing decision recorded' : 'Decision recorded',
+        by: decision.person || decision.by, note: [version(decision.version), decision.text].filter(Boolean).join(' · ') });
+    }
+    for (const message of r.thread) {
+      entries.push({ ...message, by: message.actor,
+        title: message.kind === 'question' ? 'Information requested' : 'Message recorded',
+        action: message === question && !f.closure ? button('Reply to the information request', 'jump', 'message', 'tertiary') : '' });
+    }
+    if (f.readiness) entries.push({ ...f.readiness, title: 'Fulfilment arrangements updated', panel: 'arrangements', note: f.readiness.availability });
+    const items = F.summary(r);
+    const itemName = id => items.find(item => item.id === id)?.name || id;
+    for (const delivery of f.deliveries || []) {
+      entries.push({ ...delivery, at: delivery.reportedAt || delivery.at, title: 'Delivery reported', panel: 'delivery',
+        note: [delivery.at && 'Actual delivery date: ' + delivery.at,
+          delivery.lines.map(line => line.quantity + ' × ' + itemName(line.id)).join(', '), delivery.note,
+          delivery.noProofReason && 'No proof file supplied: ' + delivery.noProofReason].filter(Boolean).join(' · ') });
+      const receipt = delivery.receipt;
+      if (receipt) entries.push({ ...receipt, title: 'Receiving-site confirmation recorded', at: receipt.recordedAt || receipt.at,
+        by: receipt.person || receipt.by,
+        note: [receipt.at && 'Actual receipt date: ' + receipt.at, receipt.by && 'Recorded by ' + receipt.by,
+          ...receipt.lines.map(line => `${itemName(line.id)}: ${line.accepted} accepted, ${line.damaged} damaged, ${line.missing} missing`), receipt.note].filter(Boolean).join(' · ') });
+    }
+    for (const issue of f.issues || []) {
+      entries.push({ ...issue, title: 'Delivery issue recorded', panel: 'issues', note: issue.text });
+      if (issue.resolved) entries.push({ ...issue.resolved, title: 'Delivery issue resolved', by: issue.resolved.person || issue.resolved.by });
+    }
+    if (f.verification?.status === 'recorded') entries.push({ ...f.verification, panel: 'settlement', title: 'Verification recorded' });
+    if (f.invoice) entries.push({ ...f.invoice, panel: 'settlement', title: 'Invoice received', at: f.invoice.receivedAt, note: f.invoice.reference });
+    if (f.payment?.status === 'confirmed') entries.push({ ...f.payment, panel: 'settlement', title: 'Payment confirmation recorded' });
+    if (f.closure) entries.push({ ...f.closure, panel: 'settlement', title: 'Work order closed' });
+    const requestDetails = [];
+    for (const [key, markup] of Object.entries(panels)) {
+      if (!markup) continue;
+      const entry = entries.findLast(candidate => candidate.panel === key);
+      if (entry) entry.action = (entry.action || '') + markup;
+      else requestDetails.push(markup);
+    }
+    const stages = {
+      'Request submitted': 'reported',
+      'Information requested': 'reported', 'Information request link created': 'reported', 'Message recorded': 'reported',
+      'Delivery update requested': 'work', 'Delivery reported': 'work', 'Fulfilment arrangements updated': 'work',
+      'Receiving-site confirmation recorded': 'verified', 'Delivery issue recorded': 'verified',
+      'Delivery issue resolved': 'verified', 'Verification recorded': 'verified',
+      'Invoice received': 'claimed', 'Payment confirmation recorded': 'claimed', 'Work order closed': 'closed'
+    };
+    const groups = Object.groupBy(entries, entry => stages[entry.title] || 'costed');
+    const milestoneContent = Object.fromEntries(Object.entries(groups).map(([stage, records]) =>
+      [stage, milestoneEntries(records, r.id)]));
+    return { milestoneContent, requestDetails: requestDetails.join('') };
+  }
   function activity(r) {
     const entries = [...r.activity].reverse().map(entry => {
       const message = F.isMessageLog(entry);
@@ -58,13 +168,13 @@
     const batches = (f.deliveries || []).map(b => `<article class="cmac-delivery"><div class="furniture-card-heading"><h3>Delivery · ${esc(b.at)}</h3>${badge(b.receipt ? 'Receipt recorded' : 'Receipt needed', b.receipt ? 'success' : 'important')}</div><p>Reported by ${esc(b.by)} · ${esc(b.source || 'No source recorded')}</p>${b.note ? `<p>${esc(b.note)}</p>` : ''}<ul>${b.lines.map(l => `<li>${l.quantity} × ${esc(rows.find(x => x.id === l.id)?.name || l.id)}</li>`).join('')}</ul>${evidence(b.files || [], r.id)}${b.receipt ? `<goa-callout type="information" heading="Receiving-site confirmation"><p>${esc(b.receipt.person)} · recorded by ${esc(b.receipt.by)} · ${esc(b.receipt.at)}</p><p>${esc(b.receipt.source)}</p><ul>${b.receipt.lines.map(l => `<li>${esc(rows.find(x => x.id === l.id)?.name || l.id)}: ${l.accepted} accepted, ${l.damaged} damaged, ${l.missing} missing</li>`).join('')}</ul>${b.receipt.note ? `<p>${esc(b.receipt.note)}</p>` : ''}${evidence(b.receipt.files || [], r.id)}</goa-callout>` : !f.closure ? `<goa-details heading="Confirm this delivery">${form(r, 'What did the receiving site receive?', 'receipt', input('receipt-date', 'Actual receipt date', '', 'date') + b.lines.map(l => `<fieldset class="cmac-quantity"><legend>${esc(rows.find(x => x.id === l.id)?.name || l.id)} · ${l.quantity} reported</legend><div class="cmac-two-col">${input('accepted-' + l.id, 'Accepted quantity', '', 'number')}${input('damaged-' + l.id, 'Damaged quantity', '0', 'number')}</div></fieldset>`).join('') + text('receipt-note', 'Damage or missing items (required if quantities do not match)') + proofFields(), b.id, 'Confirm receipt')}</goa-details>` : ''}</article>`).join('');
     return `<section class="furniture-card"><h2>Delivery and receipt</h2>${rows.length ? `<div class="cmac-table" tabindex="0" role="region" aria-label="Requested and accepted quantities"><table><thead><tr><th>Furniture</th><th>Requested</th><th>Accepted</th><th>Outstanding</th></tr></thead><tbody>${counts}</tbody></table></div>` : '<p>Delivery quantities will be available after a proposal is prepared.</p>'}${batches || '<p>No actual delivery has been reported. Planned dates do not confirm delivery.</p>'}</section>`;
   }
-  function decisions(r) {
-    const f = F.data(r);
-    return `<section class="furniture-card"><h2>Decisions and supporting records</h2>${(f.decisions || []).map(d => `<article class="cmac-delivery"><h3>${d.type === 'client' ? 'Client decision' : 'Recycled / purchased sourcing decision'}</h3><p>${esc(d.text)}</p><p class="furniture-meta">${esc(d.person)} · ${esc(d.source)} · recorded by ${esc(d.by)} · ${timestamp(d.at)}</p>${evidence(d.files || [], r.id)}</article>`).join('') || '<p>No separate sourcing decision or rationale has been recorded.</p>'}${!f.closure ? `<goa-details heading="Record a decision received outside WORTS 2">${form(r, 'Keep the decision and its source together', 'decision', select('decision-type', 'Decision type', [['sourcing', 'Recycled / purchased sourcing'], ...(r.stage === 'shared' ? [['client', 'Client selection']] : [])]) + (r.stage === 'shared' ? select('decision-choice', 'Client selection result (only for a client decision)', [['accepted', 'Selection confirmed'], ['changes', 'Changes requested']]) : '') + text('decision-note', 'Decision and rationale') + proofFields())}<p class="furniture-meta">Recording a decision does not grant purchasing, payment or closure authority.</p></goa-details>` : ''}</section>`;
+  function recordDecision(r) {
+    if (F.data(r).closure) return '';
+    return `<goa-details heading="Record a decision received outside WORTS 2">${form(r, 'Keep the decision and its source together', 'decision', select('decision-type', 'Decision type', [['sourcing', 'Recycled / purchased sourcing'], ...(r.stage === 'shared' ? [['client', 'Client selection']] : [])]) + (r.stage === 'shared' ? select('decision-choice', 'Client selection result (only for a client decision)', [['accepted', 'Selection confirmed'], ['changes', 'Changes requested']]) : '') + text('decision-note', 'Decision and rationale') + proofFields())}<p class="furniture-meta">Recording a decision does not grant purchasing, payment or closure authority.</p></goa-details>`;
   }
   function issues(r) {
     const f = F.data(r);
-    return `<section class="furniture-card"><h2>Delivery issues</h2>${(f.issues || []).map(i => `<article class="cmac-delivery"><div class="furniture-card-heading"><h3>${esc(i.text)}</h3>${badge(i.resolved ? 'Resolved' : 'Coordinator follow-up', i.resolved ? 'success' : 'important')}</div><p class="furniture-meta">${esc(i.by)} · ${timestamp(i.at)} · ${esc(i.source || 'Receiving-site report')}</p>${evidence(i.files || [], r.id)}${i.resolved ? `<p>Resolution confirmed by ${esc(i.resolved.person)}. ${esc(i.resolved.source)}</p>` : `<p>Responsible: Joy · Furniture Coordinator. Next: address the reported damage or missing items.</p><goa-details heading="Confirm this issue is resolved">${form(r, 'Confirm the resolution with a source', 'resolve', text('resolve-note', 'Resolution details') + proofFields(), i.id, 'Confirm resolution')}</goa-details>`}</article>`).join('') || '<p>No delivery issues reported.</p>'}${!f.closure && f.readiness ? `<goa-details heading="Report a delivery issue">${form(r, 'Tell the coordinator what needs attention', 'issue', text('issue-note', 'What is damaged, missing or incorrect?') + input('proof-source', 'Source reference (optional)') + upload(), '', 'Report issue')}</goa-details>` : ''}</section>`;
+    return `<section class="furniture-card"><h2 id="cmac-delivery-issues" tabindex="-1">Delivery issues</h2>${(f.issues || []).map(i => `<article class="cmac-delivery"><div class="furniture-card-heading"><h3>${esc(i.text)}</h3>${badge(i.resolved ? 'Resolved' : 'Coordinator follow-up', i.resolved ? 'success' : 'important')}</div><p class="furniture-meta">${esc(i.by)} · ${timestamp(i.at)} · ${esc(i.source || 'Receiving-site report')}</p>${evidence(i.files || [], r.id)}${i.resolved ? `<p>Resolution confirmed by ${esc(i.resolved.person)}. ${esc(i.resolved.source)}</p>` : `<p>Responsible: Joy · Furniture Coordinator. Next: address the reported damage or missing items.</p><goa-details heading="Confirm this issue is resolved">${form(r, 'Confirm the resolution with a source', 'resolve', text('resolve-note', 'Resolution details') + proofFields(), i.id, 'Confirm resolution')}</goa-details>`}</article>`).join('') || '<p>No delivery issues reported.</p>'}${!f.closure && f.readiness ? `<goa-details heading="Report a delivery issue">${form(r, 'Tell the coordinator what needs attention', 'issue', text('issue-note', 'What is damaged, missing or incorrect?') + input('proof-source', 'Source reference (optional)') + upload(), '', 'Report issue')}</goa-details>` : ''}</section>`;
   }
   function settlement(r) {
     const f = F.data(r);
@@ -101,9 +211,9 @@
       text('handoff-note', 'What do they need to review or provide?'), '', 'Create response link');
   }
 
-  function handoffs(r) {
-    const list = r.handoffs || [], closed = !!F.data(r).closure;
-    return `<div id="cmac-external" class="furniture-stack"><section class="furniture-card"><h2>Response links</h2>${list.map(h => {
+  function handoffs(r, list) {
+    const closed = !!F.data(r).closure;
+    return `<div class="cmac-external furniture-stack">${list.map(h => {
       const decisionRecorded = F.decidedElsewhere(r, h);
       const href = new URL('external.html#' + h.token, location.href).href, ended = !!h.response || h.revoked || decisionRecorded || Date.parse(h.expires) <= Date.now();
       const activeProposal = h.kind === 'proposal' && !ended && !closed;
@@ -125,7 +235,7 @@
           </div>
           ${activeProposal ? '' : `<p class="furniture-meta">Local link · expires ${timestamp(h.expires)}. No live email sent.</p>`}` : ''}
       </article>`;
-    }).join('') || '<p class="furniture-meta">No response links have been created.</p>'}${!closed ? `<goa-details heading="Request information or a delivery update">${otherRequestForm(r)}<p class="furniture-meta">This local prototype prepares the link and email content. It does not send a live email. Open the link in this browser to demonstrate the return flow.</p></goa-details>` : ''}<div class="cmac-email-preview" role="status"></div></section></div>`;
+    }).join('')}<div class="cmac-email-preview" role="status"></div></div>`;
   }
   function messages(r, question, replyForm, closed) {
     const history = r.thread.filter(entry => entry !== question);
@@ -140,10 +250,10 @@
         ${awaiting ? `<p class="reply-outcome">${esc(F.state(r).next)}</p>` : ''}
       </li>`;
     }).join('');
-    const compose = closed ? '' : `<goa-details maxwidth="100%" heading="${question ? 'Reply to the information request' : 'Message the furniture team'}">${replyForm}</goa-details>`;
+    const compose = closed ? '' : `<goa-details maxwidth="100%"${question ? ' open="true"' : ''} heading="${question ? 'Reply to the information request' : 'Message the furniture team'}">${replyForm}</goa-details>`;
     const thread = entries ? `<ol class="furniture-thread">${entries}</ol>` : question ? '' : '<p>No messages about this work order.</p>';
     return `<div class="process-thread"><section class="furniture-card" id="cmac-messages">
-      <h2>Messages</h2>${question ? compose+thread : thread+compose}
+      ${question ? compose+thread : thread+compose}
     </section>${activity(r)}</div>`;
   }
   function request(r) {
@@ -157,9 +267,7 @@
     const actions = s.attention ? `<div class="furniture-actions">${button(s.label === 'Confirm receipt' ? 'Confirm receipt' : shareNeeded ? 'Share proposal' : 'Respond to FRC', 'jump', s.label === 'Confirm receipt' ? 'receipt' : shareNeeded ? 'share' : 'message', 'primary')}</div>` : '';
     const question = s.attention && r.stage === 'information' && r.thread.findLast(entry => entry.kind === 'question');
     const receipt = s.label === 'Confirm receipt' && f.deliveries?.find(batch => !batch.receipt);
-    const linkedFiles = question?.files || receipt?.files || [];
-    const referenceFiles = WORTS_PROCESS.referenceFiles(evidence(linkedFiles, r.id, true),
-      question ? 'Attached to this question' : 'Delivery evidence');
+    const referenceFiles = WORTS_PROCESS.referenceFiles(evidence(receipt?.files || [], r.id, true), 'Delivery evidence');
     const fields = `<div class="reply-fields">
       <goa-form-item label="${question ? 'Your reply' : 'Message to the furniture team'}"
           helptext="This sends a message in the demo. Your original request stays unchanged.">
@@ -171,18 +279,48 @@
       </goa-form-item>
       <div class="cmac-selected-files" role="status"></div>
     </div>`;
-    const context = question ? WORTS_PROCESS.question(question.actor,question.at,question.text,referenceFiles) : '';
+    const context = question ? WORTS_PROCESS.question(question.actor,question.at,question.text,
+      WORTS_PROCESS.referenceFiles(evidence(question.files || [], r.id, true))) : '';
     const replyForm = form(r, question ? 'Reply to FRC' : 'Send a message', 'message',
       context + fields, '', question ? 'Submit reply' : 'Send message');
+    const previous = document.querySelector('#furniture-coordination');
+    const openPanels = previous?.dataset.ref === r.id
+      ? [...previous.querySelectorAll('[data-history-panel][open]')].map(panel => panel.dataset.historyPanel) : [];
+    const detailPanel = (key, label, body) => body ? `<details class="history-detail" data-history-panel="${key}" ${openPanels.includes(key) ? 'open' : ''}>
+      <summary>${label}</summary><div class="furniture-stack">${body}</div>
+    </details>` : '';
+    const history = coordinatedHistory(r, order, question, {
+          proposal: detailPanel('proposal', 'View proposal', V.coordinatedProposal(r, original.facts, status.deliveryTiming) + proposalSharing(r)),
+          arrangements: detailPanel('arrangements', 'View fulfilment arrangements', activeFulfilment || r.stage === 'accepted' ? arrangement(r) : ''),
+          delivery: detailPanel('delivery', 'View delivery and receipt', activeFulfilment ? deliveries(r) : ''),
+          issues: detailPanel('issues', 'View delivery issues', activeFulfilment ? issues(r) : ''),
+          settlement: detailPanel('settlement', 'View verification and closure', activeFulfilment ? settlement(r) : '')
+    }, detailPanel);
     const content = {
+      historyIncludesFulfilment: true,
+      messageTitle: r.facts.title,
+      milestoneContent: history.milestoneContent,
+      milestoneActions: {
+        costed: recordDecision(r),
+        work: !f.closure ? `<goa-details heading="Request information or a delivery update">${otherRequestForm(r)}<p class="furniture-meta">This local prototype creates a response link. No live email is sent.</p></goa-details>` : ''
+      },
       action: WORTS_REQUEST_STATUS.nextAction(status,referenceFiles+actions),
-      summary: `<section class="furniture-card record-summary"><h2>Request Summary</h2>${V.facts(original, status.deliveryTiming)}${snapshot.subtype && snapshot.subtype !== r.facts.subtype ? `<p class="furniture-meta">Coordination record sourcing route: ${esc(r.facts.subtype)}. The original submitted request type is shown above; no saved record has been rewritten.</p>` : ''}<dl class="furniture-specs cmac-original-context">${[['Requester', snapshot.name], ['Facility reference', snapshot.facility], ['Site contact', [snapshot.site, snapshot.sitePhone].filter(Boolean).join(' · ')], ['Funding source', snapshot.funding], ['Available budget', snapshot.budgetAmount ? money(Number(snapshot.budgetAmount) * 100) + ' · ' + (snapshot.budgetStatus || 'Confirmation status unknown') : 'Not confirmed']].filter(([,value]) => value).map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><div class="furniture-actions"><goa-link leadingicon="document-text" trailingicon="arrow-forward"><a href="#/request/${encodeURIComponent(r.id)}/receipt">View original submission</a></goa-link></div></section>`,
+      summary: `<section class="furniture-card record-summary"><h2>Request Summary</h2>${V.facts(original, status.deliveryTiming)}${snapshot.subtype && snapshot.subtype !== r.facts.subtype ? `<p class="furniture-meta">Coordination record sourcing route: ${esc(r.facts.subtype)}. The original submitted request type is shown above; no saved record has been rewritten.</p>` : ''}<dl class="furniture-specs cmac-original-context">${[['Requester', snapshot.name], ['Facility reference', snapshot.facility], ['Site contact', [snapshot.site, snapshot.sitePhone].filter(Boolean).join(' · ')], ['Funding source', snapshot.funding], ['Available budget', snapshot.budgetAmount ? money(Number(snapshot.budgetAmount) * 100) + ' · ' + (snapshot.budgetStatus || 'Confirmation status unknown') : 'Not confirmed']].filter(([,value]) => value).map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>${history.requestDetails}</section>`,
       thread: messages(r, question, replyForm, !!f.closure),
-      files: `<section class="furniture-card"><h2>Documents and evidence</h2>${evidence([...(r.facts.attachments || []), ...F.evidence(r)], r.id) || '<p>No additional supporting files recorded.</p>'}<goa-link><a href="#/request/${encodeURIComponent(r.id)}/attachments">View original submitted files</a></goa-link></section>`,
-      operations: `<div class="furniture-stack cmac-record">${V.coordinatedProposal(r, original.facts, status.deliveryTiming)}${proposalSharing(r)}${activeFulfilment ? arrangement(r) + deliveries(r) + issues(r) + settlement(r) : r.stage === 'accepted' ? arrangement(r) : ''}${handoffs(r)}${decisions(r)}</div>`
+      files: `<section class="furniture-card"><h2>Documents and evidence</h2>${evidence([...(r.facts.attachments || []), ...F.evidence(r)], r.id) || '<p>No additional supporting files recorded.</p>'}<goa-link><a href="#/request/${encodeURIComponent(r.id)}/attachments">View original submitted files</a></goa-link></section>`
     };
     const journey = window.WORTS_UI.recordJourney(s.stage, content, { reference: r.id, snapshot, submitted: timestamp(r.createdAt), events });
-    return `<section id="furniture-coordination" class="furniture-bridge" data-ref="${esc(r.id)}"><nav class="breadcrumb" aria-label="Breadcrumb"><goa-link><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(r.id)}</span></nav><header class="request-header"><div class="furniture-card-heading"><div><p class="furniture-meta">${esc(r.id)}</p><h1 id="case-title" tabindex="-1">${esc(r.facts.title)}</h1></div>${button('Print / save PDF', 'print', '', 'tertiary')}</div></header>${journey}<div id="cmac-feedback" role="status"></div></section>`;
+    return `<section id="furniture-coordination" class="furniture-bridge" data-ref="${esc(r.id)}"><nav class="breadcrumb" aria-label="Breadcrumb"><goa-link><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(r.id)}</span></nav><header class="request-header"><div class="furniture-card-heading"><div><p class="furniture-meta">${esc(r.id)}</p><h1 id="case-title" tabindex="-1">${esc(r.facts.title)}</h1></div>${WORTS_PROCESS.messageButton(r.id)}</div></header>${journey}<div id="cmac-feedback" role="status"></div></section>`;
+  }
+  function openHistoryPanel(target) {
+    const panel = target.closest('[data-history-panel]');
+    if (!panel) return;
+    if (panel.closest('[data-resource-panel="details"]')) {
+      WORTS_PROCESS.showResource(panel.closest('.work-order-process'), 'details');
+    }
+    const milestone = panel.closest('[data-process-record]');
+    if (milestone?.hidden) WORTS_PROCESS.showMilestone(milestone.closest('.work-order-process'), milestone.dataset.processRecord);
+    panel.open = true;
   }
   function enhance(root, r) {
     cleanup(); restore(root, r);
@@ -226,7 +364,6 @@
     if (!id) return;
     const action = c.dataset.cmacAction, value = c.dataset.value, form = c.closest('.cmac-form') || c.closest('#cmac-proposal-sharing')?.querySelector('form');
     const r = F.record(id);
-    if (action === 'print') return window.print();
     if (action === 'close-share') return closeProposalSharing(c.closest('goa-modal'));
     if (action.startsWith('proposal-pdf-')) {
       try { await V.proposalPDFAction(action.slice('proposal-pdf-'.length), proposalSnapshot(r), contactsFor(form).map(contact => contact.name).join(', ')); }
@@ -236,6 +373,7 @@
     if (action === 'jump' && value === 'share') {
       const panel = section.querySelector('#cmac-proposal-sharing');
       if (panel) {
+        openHistoryPanel(panel);
         shareTriggers.set(panel, c);
         panel.setAttribute('open', 'true');
         requestAnimationFrame(() => {
@@ -247,9 +385,10 @@
     }
     if (action === 'jump') {
       const reply = value === 'message';
-      const target = section.querySelector(reply ? '#cmac-messages goa-details' : '.cmac-delivery goa-details');
+      const target = section.querySelector(reply ? '#cmac-messages goa-details' : '[data-history-panel="delivery"] .cmac-delivery goa-details');
       if (!target) return;
       if (reply) WORTS_PROCESS.showResource(target.closest('.work-order-process'),'messages');
+      else openHistoryPanel(target);
       target.setAttribute('open','true');
       requestAnimationFrame(() => {
         const focus = target.querySelector('.clarification-question') || target;
@@ -269,7 +408,7 @@
     }
     if (action === 'email') {
       const h = r.handoffs.find(h => h.token === value);
-      const box = section.querySelector('.cmac-email-preview');
+      const box = c.closest('.cmac-external').querySelector('.cmac-email-preview');
       box.innerHTML = `<goa-callout type="information" heading="Email preview · not sent"><p>To: ${esc(h.recipient)} &lt;${esc(h.email)}&gt;</p><p>Subject: ${esc(r.id)} — ${esc(h.kind)} response requested</p>${h.snapshot.proposal ? `<p>Proposal v${h.snapshot.proposal.version} · ${WORTS_PRICING.normalize(h.snapshot.proposal).totals.newQuantity ? V.money(WORTS_PRICING.total(h.snapshot.proposal)) + ' CAD' : 'No charge'}</p>` : ''}<p>${esc(h.note)}</p><p>Open the task link to review the shared details and respond.</p><goa-link><a href="${esc(new URL('external.html#' + h.token, location.href).href)}" target="_blank" rel="noopener">Open response form</a></goa-link></goa-callout>`;
       box.scrollIntoView({ block: 'nearest' }); return;
     }
@@ -278,7 +417,7 @@
     try {
       const revision = form ? Number(form.dataset.revision) : r.revision || 0;
       const inputData = form ? { revision, person: read(form, 'proof-person'), source: read(form, 'proof-source'), files: await F.storeFiles(id, filesFor.get(form) || []) } : { revision };
-      let proposalTokens;
+      let createdTokens, proposalTokens;
       if (action === 'share') {
         const kind = value === 'proposal' ? value : read(form, 'handoff-kind');
         const recipientIds = kind === 'proposal' ? V.selectedRecipients(form) : undefined;
@@ -291,7 +430,8 @@
         }
         const tokens = F.share(id, { revision, kind, recipientIds,
           recipient: read(form, 'handoff-recipient'), email: read(form, 'handoff-email'), note: read(form, 'handoff-note') });
-        if (kind === 'proposal') proposalTokens = tokens;
+        createdTokens = Array.isArray(tokens) ? tokens : [tokens];
+        if (kind === 'proposal') proposalTokens = createdTokens;
       }
       else if (action === 'receipt') {
         const batch = F.data(r).deliveries.find(b => b.id === value);
@@ -302,11 +442,13 @@
       if (section.isConnected) window.dispatchEvent(new Event('cmac-refresh'));
       if (action === 'message') {
         const latest = document.querySelector('#cmac-messages [data-sent-message]:last-child');
+        WORTS_PROCESS.showResource(latest?.closest('.work-order-process'), 'messages');
         latest?.focus({ preventScroll:true });
         latest?.scrollIntoView({ block:'center', behavior:'instant' });
       }
-      if (proposalTokens) {
-        const first = document.querySelector('[data-f04-handoff="' + CSS.escape(proposalTokens[0]) + '"]');
+      if (createdTokens) {
+        const first = document.querySelector('[data-f04-handoff="' + CSS.escape(createdTokens[0]) + '"]');
+        if (first) openHistoryPanel(first);
         first?.focus({ preventScroll: true });
         first?.scrollIntoView({ block: 'start' });
       }
@@ -317,5 +459,5 @@
     finally { if (c.isConnected) { c.removeAttribute('disabled'); delete c.dataset.busy; } }
   }, true);
   addEventListener('hashchange', cleanup);
-  window.FurnitureCmacUI = { request, enhance, input, text, select, upload, read, error, feedback, filesFor, restore, evidence, cleanup };
+  window.FurnitureCmacUI = { request, milestoneEntries, enhance, input, text, select, upload, read, error, feedback, filesFor, restore, evidence, cleanup };
 })();
