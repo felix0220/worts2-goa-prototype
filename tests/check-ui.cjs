@@ -8,7 +8,7 @@ ok('Location is shown once in its own row',await card.locator('.request-card__de
 const boundary=await p.evaluate(()=>{const original=JSON.parse(localStorage.getItem(WORTS_PRODUCT.key)).records['PR-2026-1027'];const render=title=>{const d=structuredClone(original);d.order.snapshot.title=title;const el=document.createElement('div');el.innerHTML=WORTS_REQUEST_CARD.order({id:d.order.reference,d});return el.querySelector('.request-card__description').textContent;};return[render('Ergonomic chairs – accessibility review'),render('Height-adjustable desks – Floor 2 – McDougall Centre'),render('Desks – Floor 20')];});ok('Title deduplication preserves purpose and unmatched location text',boundary[0]==='Ergonomic chairs – accessibility review'&&boundary[1]==='Height-adjustable desks'&&boundary[2]==='Desks – Floor 20');
 await p.evaluate(()=>location.hash='/requests');await p.waitForTimeout(100);await p.locator('goa-input[name="requestSearch"] input').fill('PR-2026-1027');const row=p.locator('tr[data-reference="PR-2026-1027"]');ok('Desktop list retains full next-action context',await row.locator('.f02-next').count()===1&&(await row.innerText()).includes('Next action by'));ok('Desktop and Dashboard timestamp agree',await row.locator('time').getAttribute('datetime')===time);
 for(const width of[320,390,768,1440]){await p.setViewportSize({width,height:1000});await p.waitForTimeout(80);ok('No page/workspace overflow at '+width,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth+1));if(width===390){const m=p.locator('.requests-card-region [data-card-reference="PR-2026-1027"]');ok('Mobile card has the same title/status/time without next-action detail',await m.locator('.request-card__description').innerText()==='Fourteen task chairs'&&await m.locator('time').getAttribute('datetime')===time&&await m.locator('.f02-next').count()===0);await m.screenshot({path:path.join(out,'mobile-card.png')});}}
-ok('Rendering cards and lists does not rewrite saved records',await p.evaluate(x=>JSON.stringify([localStorage.getItem(WORTS_PRODUCT.key),localStorage.getItem(FurnitureDemo.key)])===JSON.stringify(x),saved));await p.evaluate(()=>location.hash='/request/PR-2026-1027/activity');await p.locator('#furniture-coordination').waitFor();ok('Opened detail retains next actor and complete instruction',(await p.locator('.cmac-next').innerText()).includes('Morgan Lee · Client')&&(await p.locator('.cmac-next').innerText()).includes('confirm the selection or request changes')&&(await p.locator('.f02-overview').innerText()).includes('Joy · Furniture Coordinator'));await p.evaluate(()=>location.hash='/request/PR-2026-1027/receipt');await p.waitForTimeout(100);ok('Original submitted title is retained',(await p.locator('#main').innerText()).includes('Furniture required – Floor 2 – McDougall Centre'));await p.evaluate(()=>{
+ok('Rendering cards and lists does not rewrite saved records',await p.evaluate(x=>JSON.stringify([localStorage.getItem(WORTS_PRODUCT.key),localStorage.getItem(FurnitureDemo.key)])===JSON.stringify(x),saved));await p.evaluate(()=>location.hash='/request/PR-2026-1027/activity');await p.locator('#furniture-coordination').waitFor();ok('Opened detail retains next actor and complete instruction',(await p.locator('.f02-next-actor').innerText()).includes('Morgan Lee · Client')&&(await p.locator('.cmac-next').innerText()).includes('confirm the selection or request changes')&&(await p.locator('.f02-overview').innerText()).includes('Joy · Furniture Coordinator'));await p.evaluate(()=>location.hash='/request/PR-2026-1027/receipt');await p.waitForTimeout(100);ok('Original submitted title is retained',(await p.locator('#main').innerText()).includes('Furniture required – Floor 2 – McDougall Centre'));await p.evaluate(()=>{
   const store=JSON.parse(localStorage.getItem(WORTS_PRODUCT.key));
   store.records['PR-2026-1027'].order.deliveryTiming={
     estimated:{date:'2026-10-10',source:'Sample estimate'},
@@ -65,13 +65,16 @@ await otherTab.close();
 await p.evaluate(()=>location.hash='/request/PR-2026-1038/activity');
 const main=p.locator('.process-main'),resources=p.locator('.request-resources');
 const controls=resources.locator('[data-resource-toggle]');
-await p.getByRole('button',{name:'View messages',exact:true}).waitFor();
-ok('Information requests use the header Messages control without a duplicate next-action card',
-  await main.locator('.cmac-next').count() === 0 &&
+const replyShortcut = main.getByRole('button',{name:'Reply in Messages',exact:true});
+await replyShortcut.waitFor();
+ok('Information requests show who acts and one Messages shortcut with its unread marker',
+  await main.locator('goa-badge[content="Action required from you"]').count() === 1 &&
+  await main.locator('.f02-next-actor').innerText() === 'You · CMAC' &&
+  await p.locator('[data-resource-toggle="messages"]').count() === 1 &&
   await p.locator('.work-order-message-unread').isVisible());
 ok('Milestones are the only section selector',await p.locator('.process-tiles [role="tab"]').count()===8 && await p.locator('#request-tabs,.process-shortcuts').count()===0);
-ok('View messages is in the header and Files starts collapsed',
-  await p.locator('.request-header').getByRole('button',{name:'View messages'}).count()===1 &&
+ok('Reply is in the status area and Files starts collapsed',
+  await main.locator('.process-status').getByRole('button',{name:'Reply in Messages'}).count()===1 &&
   await controls.count()===1 && await resources.locator('[data-resource-panel]:visible').count()===0);
 for(const width of [1440,1024,768,390,320]){
   await p.setViewportSize({width,height:980});
@@ -86,17 +89,19 @@ for(const width of [1440,1024,768,390,320]){
 }
 await p.locator('[data-process-open="costed"]').click();
 ok('Inspecting another milestone preserves the true current step',await p.locator('[data-process-record="costed"]').isVisible() && await p.locator('.process-tile.is-current').getAttribute('data-process-open')==='reported');
-await p.getByRole('button',{name:'View messages',exact:true}).click();
+await replyShortcut.press('Enter');
+await resources.locator('.clarification-question:focus').waitFor();
 await resources.locator('goa-textarea[name="reply"] textarea').waitFor();
 const historical=p.locator('#activity-events .message').filter({hasText:'We need the workstation count and layout information'});
 ok('Message history keeps the original note and the reply shows the full question once',await historical.count()===1 && (await resources.locator('.clarification-question').innerText()).includes('attach a marked-up layout') && !(await historical.innerText()).includes('attach a marked-up layout'));
 await resources.getByRole('button',{name:'Close',exact:true}).click();
 await p.locator('[data-process-open="reported"]').click();
 ok('Distinct pending note remains available in request details',(await p.locator('[data-process-record="reported"] .record-pending').innerText()).includes('Workstation count and marked-up layout'));
-await p.getByRole('button',{name:'View messages',exact:true}).click();
+await replyShortcut.click();
 ok('Reply opens only Messages and uses the single composer',await p.locator('.composer').count()===1 && await resources.locator('[data-resource-panel]:visible').count()===1);
 await p.keyboard.press('Escape');
 await resources.getByRole('dialog',{name:'Messages',exact:true}).waitFor({state:'hidden'});
+await p.locator('[data-reply-shortcut]:focus').waitFor();
 await resources.getByRole('button',{name:'Files',exact:true}).click();
 ok('Files remains available after closing Messages',await resources.locator('[data-resource-panel="files"]').isVisible() && !(await resources.locator('[data-resource-panel="messages"]').isVisible()));
 await resources.getByRole('button',{name:'Files',exact:true}).click();

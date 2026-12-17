@@ -135,8 +135,13 @@ async function flow(b) {
   const once = await p.evaluate(() => JSON.stringify(FurnitureDemo.get())); await p.evaluate(() => FurnitureFulfilment.installSamples());
   check('Loading examples twice does not overwrite or duplicate any furniture record', once === await p.evaluate(() => JSON.stringify(FurnitureDemo.get())));
   check('Dashboard counts a dated closure from the coordination record',await p.getByRole('button',{name:/Closed: 1\. This month/}).count()===1);
+  const receiptCard = p.locator('#dashboard-orders [data-card-reference="CMAC-2026-2102"]');
+  check('Dashboard shows an unrecorded handler for the fulfilment sample', (await receiptCard.innerText()).includes('Handler not recorded'));
   await shot(p, 'after-dashboard-1440');
   await open(p, 'CMAC-2026-2102'); await shot(p, 'after-detail-1440');
+  check('Receipt detail agrees with Dashboard and distinguishes the CMAC next actor',
+    (await p.locator('.process-status').innerText()).includes('Handler not recorded') &&
+    await p.locator('.process-status .f02-next-actor').innerText() === 'You · CMAC');
   check('Current stage leads the page: status panel with next action, eight milestones and eight records', await p.locator('.process-status .process-now-next .cmac-next').count() === 1 && (await p.locator('.process-tile-name').allTextContents()).join() === 'Reported,Costed,Tender,Cleared to start,Work done,Verified,Claimed,Closed' && await p.locator('[data-process-record]').count() === 8);
   for (const [key, headings] of [['details',['Request Summary']],['messages',['Messages','Activity']],['files',['Documents and evidence']]]) {
     await p.locator(key === 'details' ? '[data-process-open="reported"]' : `[data-resource-toggle="${key}"]`).click();
@@ -331,18 +336,30 @@ async function flow(b) {
   check('Sharing confirms separate proposal links and the message for both recipients',
     await confirmations.count() === 2 &&
     await p.locator('.cmac-external').getByText('Please review this proposal.', { exact: true }).count() === 2 &&
-    ['Morgan Lee', 'Cameron Brooks', 'Recorded (Alberta time)', 'Copy the local link', 'does not record client approval']
+    ['Morgan Lee', 'Cameron Brooks', 'Recorded (Alberta time)', 'in this demo browser', 'does not record client approval']
       .every(fragment => confirmationText.includes(fragment)));
   const revokeLinks = p.locator('.cmac-external [data-cmac-action="revoke"]');
   await revokeLinks.last().click();
   await revokeLinks.last().click();
   await p.locator('.cmac-next').getByRole('button', { name: 'Share proposal' }).waitFor();
-  check('A revoked proposal needs a new link from CMAC', await p.locator('.f02-next-actor').innerText() === 'Kevin · CMAC');
+  check('A revoked proposal needs a new link from CMAC', await p.locator('.f02-next-actor').innerText() === 'You · CMAC');
   const clientURL = await share(p, 'proposal', 'Alex Rivera', 'alex@example.test');
   await p.locator('.f02-next-actor').getByText('Alex Rivera · Client', {exact:true}).waitFor();
   check('Reissued proposal assigns the actual recipient and retains the case handler',
     (await p.locator('.f02-overview').innerText()).includes('Joy · Furniture Coordinator') &&
-    (await p.locator('.cmac-next').innerText()).includes('shared proposal link'));
+    (await p.locator('.cmac-next').innerText()).includes('No email was sent'));
+  const proposalShortcut = p.locator('.process-status').getByRole('button', {name:'View proposal links'});
+  await proposalShortcut.press('Enter');
+  const activeCard = p.locator('[data-f04-handoff]:focus');
+  await activeCard.getByRole('link', {name:'Open response form'}).waitFor();
+  const proposalStatus = p.locator('.process-status');
+  const proposalInstructions = await proposalStatus.innerText();
+  check('The direct shortcut focuses the current recipient and explains how to show the local proposal before waiting',
+    (await activeCard.innerText()).includes('Alex Rivera') &&
+    (await activeCard.innerText()).includes('Open the response form for your client in this demo browser') &&
+    proposalInstructions.includes('Client decision not recorded') &&
+    proposalInstructions.includes('Open the link for your client in this demo browser, then wait for their decision. No email was sent.') &&
+    await proposalStatus.locator('goa-badge[content="Action required from you"]').count() === 0);
   await p.locator('.process-status').screenshot({path:path.join(out, 'after-shared-proposal-recipient.png')});
   await p.evaluate(() => location.hash='/requests');
   await p.locator('goa-input[name="requestSearch"] input').fill('PR-2026-1027');
@@ -352,7 +369,10 @@ async function flow(b) {
   await open(p, 'PR-2026-1027');
   const staff = await c.newPage(); listen(staff); await signIn(staff, true);
   await open(staff, 'PR-2026-1027');
-  check('FRC also shows the current proposal recipient', (await staff.locator('.furniture-status').innerText()).includes('Alex Rivera · Client'));
+  check('FRC shows the current proposal recipient in its existing status without CMAC-specific instructions',
+    (await staff.locator('.furniture-status').innerText()).includes('Alex Rivera · Client') &&
+    await staff.locator('.process-status, .work-order-message-control--reply').count() === 0 &&
+    await staff.getByRole('button', {name:'View proposal links',exact:true}).count() === 0);
   check('Other response forms and previous versions cannot take the client action', await p.evaluate(() => {
     const r = FurnitureFulfilment.record('PR-2026-1027'), link = r.handoffs.at(-1);
     r.handoffs.push({...link, recipient:'Other contact', kind:'information'}, {...link, recipient:'Former client', version:0});
@@ -409,7 +429,76 @@ async function flow(b) {
     await p.locator('.cmac-external [data-f04-handoff]').last().locator('goa-badge[content="Decision recorded"]').count() === 1);
   check('Confirmation returns the next action to the coordinator', await p.locator('.f02-next-actor').innerText() === 'Joy · Furniture Coordinator');
   await open(p, 'CMAC-2026-2101');
+  const plannedDelivery = p.locator('.process-status');
+  await plannedDelivery.getByRole('heading',{name:'Delivery being arranged',exact:true}).waitFor();
+  await p.locator('[data-process-open="reported"]').click();
+  const deliveryDates = p.locator('.record-summary .f01-timing-summary');
+  await deliveryDates.waitFor();
+  const timingCopy = 'See Requested and delivery dates for the latest timing.';
+  for (const [date, overdue] of [['2099-01-01',false], ['2020-01-01',true], [null,false]]) {
+    await p.evaluate(date => {
+      const store = FurnitureDemo.get();
+      const record = store.requests.find(item => item.id === 'CMAC-2026-2101');
+      record.deliveryTiming = {
+        estimated:{date:'2020-02-01',source:'Sample planning window'},
+        ...(date ? {confirmed:{status:'confirmed',date,by:'Scheduling desk',source:'Sample warehouse booking'}} : {})
+      };
+      localStorage.setItem(FurnitureDemo.key,JSON.stringify(store));
+      dispatchEvent(new Event('cmac-refresh'));
+    },date);
+    const expectedBooking = date ? date+' · Scheduling desk · Sample warehouse booking' : 'Not confirmed';
+    await deliveryDates.getByText(expectedBooking,{exact:true}).waitFor();
+    const guidance = await plannedDelivery.locator('.action-instruction').innerText();
+    check('Delivery being arranged agrees with F02 for '+(overdue ? 'an overdue booking' : date ? 'a future booking' : 'an estimate only'),
+      guidance.includes(timingCopy) && !guidance.includes('window is an estimate') &&
+      (await deliveryDates.innerText()).includes('2020-02-01 · Sample planning window') &&
+      (await plannedDelivery.locator('goa-callout[heading="Confirmed delivery overdue"]').count() === 1) === overdue &&
+      await plannedDelivery.locator('goa-badge[content="Action required from you"]').count() === 0);
+  }
+  const closedMarkup = await p.evaluate(() => {
+    const saved = FurnitureDemo.get();
+    const index = saved.requests.findIndex(order => order.id === 'CMAC-2026-2104');
+    const original = localStorage.getItem(FurnitureDemo.key);
+    const order = saved.requests[index];
+    const version = order.proposals.at(-1).version;
+    const link = {token:'legacy-link',kind:'proposal',version,recipient:'Old recipient',email:'archived@example.test',
+      snapshot:{ref:order.id},at:'2026-01-01T00:00:00Z',expires:'2099-01-01T00:00:00Z'};
+    const template = document.createElement('template');
+    try {
+      return ['ready','shared'].map(stage => {
+        const fixture = {...order,stage,handoffs:[link]};
+        saved.requests[index] = fixture;
+        localStorage.setItem(FurnitureDemo.key, JSON.stringify(saved));
+        template.innerHTML = FurnitureCmacUI.request(fixture);
+        return [...template.content.querySelectorAll('.process-status goa-button')].map(node => node.textContent);
+      });
+    } finally {
+      localStorage.setItem(FurnitureDemo.key, original);
+    }
+  });
+  check('Closed records with stale proposal states show no sharing action', closedMarkup.every(actions => actions.length === 0));
   const revokeURL = await share(p, 'information', 'Supplier', 'supplier@example.test'); await p.locator('[data-cmac-action="revoke"]').last().click(); await client.goto(revokeURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Revoked links cannot submit', true);
+  const informationURL = await share(p, 'information', 'Information contact', 'info@example.test');
+  const deliveryURL = await share(p, 'delivery', 'Warehouse contact', 'warehouse@example.test');
+  const information = p.locator('[data-f04-handoff]').filter({hasText:'Information contact'});
+  const delivery = p.locator('[data-f04-handoff]').filter({hasText:'Warehouse contact'});
+  check('Independent external tasks have their own instructions and leave the case action alone',
+    (await information.textContent()).includes('provide the requested information') &&
+    (await delivery.textContent()).includes('report what was delivered') &&
+    await p.locator('.process-status goa-badge[content="Action required from you"]').count() === 0);
+  await p.evaluate(token => {
+    const saved = FurnitureDemo.get();
+    const record = saved.requests.find(item => item.id === 'CMAC-2026-2101');
+    record.handoffs.find(link => link.token === token).expires = '2000-01-01T00:00:00Z';
+    localStorage.setItem(FurnitureDemo.key, JSON.stringify(saved));
+  }, new URL(informationURL).hash.slice(1));
+  await p.reload();
+  check('An expired information card loses its action while a concurrent delivery link stays open',
+    await information.locator('goa-badge[content="Expired"]').count() === 1 &&
+    await information.getByRole('link', {name:'Open response form', includeHidden:true}).count() === 0 &&
+    await delivery.getByRole('link', {name:'Open response form', includeHidden:true}).getAttribute('href') === deliveryURL);
+  await client.goto(informationURL);
+  await client.getByRole('heading', {name:'This response link is closed'}).waitFor();
   // Meaningful guard checks against the same persisted model, without bypassing browser flows above.
   const guards = await p.evaluate(()=>{
     const F=FurnitureFulfilment,r=F.record('CMAC-2026-2101'),result={};
@@ -428,6 +517,31 @@ async function flow(b) {
   const saved = await outbox.locator('.f04-share-confirmation').innerText();
   check('Saving to outbox keeps the approved decision and pairs each name with its address',
     ['Approved', 'Alex Rivera · alex.rivera@example.test', 'Cameron Brooks · cameron.brooks@example.test'].every(value => saved.includes(value)));
+  await outbox.getByRole('button',{name:'Done',exact:true}).click();
+  await p.goto(origin+'requester.html#/dashboard');
+  const attention = p.locator('[data-dashboard-jump="attention"]:visible');
+  await attention.waitFor();
+  const priorCount = await attention.getAttribute('aria-label');
+  await p.goto(origin+'requester.html#/request/PR-2026-1016/proposal');
+  await p.getByRole('button',{name:'Share with client',exact:true}).click();
+  for (const id of ['alex','cameron']) await outbox.locator('goa-checkbox[name="'+id+'"] .f04-contact-name').click();
+  await outbox.getByRole('button',{name:'Save to outbox',exact:true}).click();
+  await outbox.getByRole('button',{name:'Done',exact:true}).click();
+  const localStatus = p.locator('.process-status');
+  await localStatus.getByText('Sharing saved on this device',{exact:true}).waitFor();
+  check('A saved proposal identifies both recipients and leaves CMAC follow-up actionable',
+    (await localStatus.innerText()).includes('No email was sent. Share the proposal with Alex Rivera and Cameron Brooks through your usual channel.') &&
+    await localStatus.locator('goa-badge[content="Action required from you"]').count() === 1);
+  await p.goto(origin+'requester.html#/dashboard');
+  await attention.click();
+  const proposalCard = p.locator('#dashboard-orders [data-card-reference="PR-2026-1016"]');
+  await proposalCard.locator('goa-badge[content="Sharing saved on this device"]').waitFor();
+  check('Saving a proposal locally keeps it in the pending queue without changing the Dashboard count',await attention.getAttribute('aria-label')===priorCount);
+  await p.locator('#dashboard-orders').getByRole('button',{name:'View all',exact:true}).click();
+  const localRow = p.locator('tr[data-reference="PR-2026-1016"]:visible');
+  await localRow.locator('goa-badge[content="Sharing saved on this device"]').waitFor();
+  check('My Requests agrees with the outbox detail and Dashboard pending queue',
+    (await localRow.innerText()).includes('Share the proposal with Alex Rivera and Cameron Brooks'));
   await c.close();
 }
 async function creation(b) {
@@ -473,9 +587,9 @@ async function creation(b) {
   await f.getByText('Please confirm desk clearance.',{exact:true}).waitFor();
   await input(f,'message-note','740 mm clearance confirmed.');
   await f.getByRole('button',{name:'Submit reply',exact:true}).click();
-  await p.getByRole('heading',{name:'Reply submitted · Awaiting FRC review'}).waitFor();
+  await p.getByRole('heading',{name:'Reply submitted',exact:true}).waitFor();
   check('CMAC reply retains the original information-request transition',await p.evaluate(()=>FurnitureDemo.get().requests.find(x=>x.id==='LOCAL-CHAIR14').stage==='response'));
-  await p.reload();await p.locator('.f02-overview').getByText('Reply submitted · Awaiting FRC review').waitFor();await p.locator('[data-resource-toggle="messages"]').click();await p.locator('#cmac-messages').getByText('740 mm clearance confirmed.',{exact:true}).waitFor();check('Reply persists after reopening', (await p.locator('#main').innerText()).includes('740 mm clearance confirmed.'));
+  await p.reload();await p.locator('.f02-overview').getByRole('heading',{name:'Reply submitted',exact:true}).waitFor();await p.locator('[data-resource-toggle="messages"]').click();await p.locator('#cmac-messages').getByText('740 mm clearance confirmed.',{exact:true}).waitFor();check('Reply persists after reopening', (await p.locator('#main').innerText()).includes('740 mm clearance confirmed.'));
   await c.close();
 }
 async function checklistFollowing(browser, type) {

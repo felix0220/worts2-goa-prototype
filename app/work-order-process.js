@@ -132,7 +132,7 @@
     const status = WORTS_REQUEST_STATUS.forReference(reference);
     const tab = stage => `<li role="presentation"><button type="button" role="tab" id="process-tab-${esc(reference)}-${stage.id}" class="process-tile process-tile--${stage.state}${stage.index === step ? ' is-current' : ''}" data-process-open="${stage.id}" aria-selected="${stage.index === step}" aria-controls="process-panel-${esc(reference)}-${stage.id}" tabindex="${stage.index === step ? 0 : -1}"><span class="process-tile-top"><span class="process-tile-num">${stage.index}${stage.index === step ? ' · Current' : ''}</span></span><span class="process-tile-name">${esc(stage.label)}</span><span class="process-tile-state">${stage.state === 'not_recorded' ? '' : icon(stage.state)}<span>${statusLabel(stage.state)}</span></span></button></li>`;
     const currentStatus = `<div class="process-status">
-      <div class="process-now">${content.action ? `<div class="process-now-next">${content.action}</div>` : ''}${WORTS_REQUEST_STATUS.overview(status)}</div>
+      <div class="process-now">${WORTS_REQUEST_STATUS.workOrder(status, content.action)}</div>
       ${WORTS_REQUEST_STATUS.alerts(status)}${WORTS_REQUEST_STATUS.detail(status)}</div>`;
     const panel = stage => {
       const current = stage.index === step;
@@ -173,17 +173,17 @@
   function referenceFiles(content, title = 'Attached to this question') {
     return content ? `<div class="question-files"><span class="file-heading">${esc(title)}</span>${content}</div>` : '';
   }
-  function messageButton(reference) {
+  function messageButton(reference, {reply = false} = {}) {
     const { order, r } = read(reference);
     const incoming = [...(order.inbound || []),
       ...(order.events || []).filter(event => event.kind === 'information-requested'),
       ...(r?.thread || []).filter(message => message.kind === 'question')];
     const latest = Math.max(0, ...incoming.map(message => Date.parse(message.time || message.at)).filter(Number.isFinite));
     const unread = latest > Number(localStorage.getItem('work-order-messages-read:' + reference) || 0);
-    return `<div class="work-order-message-control">
-      <button class="work-order-message-trigger" type="button" data-resource-toggle="messages" data-message-time="${latest}"
+    return `<div class="work-order-message-control${reply ? ' work-order-message-control--reply' : ''}">
+      <button class="work-order-message-trigger" type="button" data-resource-toggle="messages" data-message-time="${latest}"${reply ? ' data-reply-shortcut' : ''}
         aria-haspopup="dialog" aria-expanded="false" aria-controls="resource-${esc(reference)}-messages"
-        aria-describedby="resource-${esc(reference)}-unread"><goa-icon type="chatbubbles" size="small" ariahidden="true"></goa-icon><span>View messages</span></button>
+        aria-describedby="resource-${esc(reference)}-unread"><goa-icon type="chatbubbles" size="small" ariahidden="true"></goa-icon><span>${reply ? 'Reply in Messages' : 'View messages'}</span></button>
       <div class="work-order-message-unread" id="resource-${esc(reference)}-unread"${unread ? '' : ' hidden'}>New message</div>
     </div>`;
   }
@@ -232,6 +232,7 @@
       dialog.addEventListener('close', () => {
         const opener = dialog.closest('.work-order-process')?.parentElement.querySelector('[data-resource-toggle="messages"]');
         opener?.setAttribute('aria-expanded', 'false');
+        if (document.activeElement === document.body) opener?.focus();
       });
     }
     for (const strip of root.querySelectorAll('.process-tiles:not([data-bound])')) {
@@ -274,6 +275,14 @@
     if (control) {
       const scope = control.closest('.work-order-process') || control.closest('#main')?.querySelector('.work-order-process');
       showResource(scope, control.getAttribute('aria-expanded') === 'true' ? null : control.dataset.resourceToggle);
+      if (control.hasAttribute('data-reply-shortcut')) {
+        const question = scope?.querySelector('.work-order-messages[open] .clarification-question');
+        if (question) {
+          question.tabIndex = -1;
+          question.focus({preventScroll:true});
+          question.scrollIntoView({block:'nearest'});
+        }
+      }
       return;
     }
     const link = event.target.closest?.('[data-evidence-file]');

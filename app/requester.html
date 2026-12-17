@@ -3174,8 +3174,7 @@ function workspace(data,page,h){
  const thread=`<div class="process-thread"><section class="conversation">${needsReply ? editor+history : history+editor}</section></div>`;
  const files=`<goa-container class="request-files" type="non-interactive" padding="compact">
    ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):proposalCard(o)+'<h3>Submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
- const replyName=String(m.owner||'the team').split(' · ')[0];
- const shortcut=!closed && m.actionLabel==='Provide information' && composer ? button('Reply to '+replyName,'record-jump:message','primary') :
+ const shortcut=needsReply ? WORTS_PROCESS.messageButton(o.reference,{reply:m.clarification}) :
    o.proposal&&!detail ? button('View proposal','proposal') : '';
  const summaryTitle=summary.content.querySelector('h2,goa-text[as="h2"]');
  if(summaryTitle)summaryTitle.textContent='Request details';
@@ -3207,8 +3206,8 @@ function workspace(data,page,h){
  const groupedHistory=Object.groupBy(historyEntries, entry=>entry.stage || 'costed');
  const milestoneContent=window.WORTS_FRC ? {} : Object.fromEntries(Object.entries(groupedHistory).map(([stage,entries])=>
    [stage,FurnitureCmacUI.milestoneEntries(entries,o.reference)]));
- const content={action:WORTS_REQUEST_STATUS.nextAction(m,shortcut),messageTitle:o.snapshot.title,thread,summary:summary.innerHTML,files,openResource:attachments?'files':null,milestoneContent,operations:'<div id="feedback" class="notice" role="status"></div>'};
- const header=`<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(o.reference)}</span></nav><header class="request-header product-review-header"><div class="furniture-card-heading"><div><h1 data-goa-size="heading-l">${esc(o.reference)}</h1><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></div>${window.WORTS_FRC ? '' : WORTS_PROCESS.messageButton(o.reference)}</div></header>`;
+ const content={action:shortcut,messageTitle:o.snapshot.title,thread,summary:summary.innerHTML,files,openResource:attachments?'files':null,milestoneContent,operations:'<div id="feedback" class="notice" role="status"></div>'};
+ const header=`<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(o.reference)}</span></nav><header class="request-header product-review-header"><div class="furniture-card-heading"><div><h1 data-goa-size="heading-l">${esc(o.reference)}</h1><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></div>${window.WORTS_FRC || needsReply ? '' : WORTS_PROCESS.messageButton(o.reference)}</div></header>`;
  const demoNotice=o.submission?.mode==='demo'?'<goa-callout type="information" heading="Demo submission" mb="m">This request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.</goa-callout>':'';
  return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+fmt(o.submitted),events:o.events}),o.snapshot);
 }
@@ -5380,6 +5379,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           if (current && next) current.replaceWith(next);
           else if (current && !next) current.remove();
         }
+        if ($('.work-order-messages')?.open) {
+          $('[data-resource-toggle="messages"]')?.setAttribute('aria-expanded','true');
+        }
       }
       if ($('#activity-events')) $('#activity-events').innerHTML = activityEvents();
       $('[name="reply"]')?.setAttribute('value', '');
@@ -5543,22 +5545,6 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           window.WORTS_CHECKLIST.printReference(C);
           $('#announcer').textContent = 'Opening the print dialog. Choose Save as PDF.';
           break;
-        case 'record-jump':
-          {
-            const thread=$('.process-thread');
-            if(thread){
-              WORTS_PROCESS.showResource(thread.closest('.work-order-process'),'messages');
-              requestAnimationFrame(()=>{
-                const question=thread.querySelector('.clarification-question');
-                if(question){
-                  question.tabIndex=-1;
-                  question.focus({preventScroll:true});
-                  question.scrollIntoView({block:'start',behavior:'instant'});
-                }else ui.focusControl(thread.querySelector('goa-textarea[name="reply"]'));
-              });
-            }
-            break;
-          }
         case 'dashboard-filter':
           requestScope=['all','active','attention','closed'].includes(arg)?arg:'all';
           requestQuery='';requestStage='all';requestSort='updated';requestSortExplicit=false;requestListPage=1;

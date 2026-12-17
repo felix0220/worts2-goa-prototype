@@ -200,7 +200,7 @@ async function notificationLinks(page, browser) {
 
   await page.locator('goa-textarea[name="reply"] textarea').fill('Fictional reply: four workstations.');
   await page.getByRole('button', { name: 'Save to outbox', exact: true }).click();
-  await page.getByText('Reply saved · Awaiting delivery', { exact: true }).first().waitFor();
+  await page.getByText('Reply saved on this device', { exact: true }).first().waitFor();
   assert.equal(await page.locator('.composer .clarification-question, .composer .reply-reference').count(), 0);
   assert.doesNotMatch(await page.locator('.composer').innerText(), /PR-2026-1038/);
   await go(page, '/dashboard');

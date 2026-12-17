@@ -55,13 +55,46 @@ ok('Missing entry history stays unknown instead of inventing a start date',read(
 let rejected=false;try{S.configure({...policy,stageInactivityDays:0})}catch{rejected=true}ok('Invalid policy cannot replace the working policy',rejected&&S.policy().stageInactivityDays===40);
 const r={state:{stage:'Reviewing',label:'Awaiting client decision',owner:'Client',waiting:'Client response',next:'Wait for the client',attention:false},activity:[{at:'2026-12-03T14:00:00-07:00',text:'Client update'}],thread:[]};
 const s=read({},r);ok('Case handler remains separate from next action by the client',s.handler==='Assigned coordinator'&&s.actionBy==='Client');
-ok('Coordination status and next action override stale native proposal instructions',s.status==='Awaiting client decision'&&s.next==='Wait for the client');
+ok('Coordination status and client responsibility override stale native proposal instructions',
+  s.status==='Awaiting client decision' && s.next.includes('for the client to review the proposal'));
+const historicalClient = read({next:'Review it yourself'}, {...r,state:{...r.state,owner:'Morgan Lee · Client'}});
+ok('A historical client decision names the recorded client without claiming delivery',
+  historicalClient.next === 'The next step is for Morgan Lee to review the proposal and confirm the selection or request changes.' &&
+  historicalClient.attention === false);
 ok('Last update uses chronological timestamps including UTC offsets',s.updatedAt==='2026-12-03T14:00:00-07:00');
 ok('Unknown case assignment remains Not assigned',read({owner:''},r).handler==='Not assigned');
 ok('The requester owns a required reply while the coordinator remains the handler',read({information:{status:'required',text:'Provide layout'}}).actionBy==='Kevin · CMAC');
 const queued={information:{status:'required',text:'Provide layout',queuedReplyId:'reply-1'},messages:[{id:'reply-1'}]};
-ok('A matching outbox reply awaits delivery without claiming FRC receipt',read(queued).status==='Reply saved · Awaiting delivery' && !read(queued).attention);
+ok('A matching outbox reply is local-only and gives the shared status no attention flag or next actor',read(queued).status==='Reply saved on this device' && !read(queued).attention && !read(queued).actionBy);
 ok('A missing or unrelated outbox reply leaves the clarification open',read({...queued,messages:[{id:'older'}]}).attention);
+const localDetail = S.workOrder(read(queued));
+ok('Local reply detail shows the saved outcome without assigning a delivery actor',
+  localDetail.includes('Reply saved on this device') && localDetail.includes('The furniture team has not received your reply') &&
+  !localDetail.includes('Messaging service') && !localDetail.includes('Action required from you'));
+const unknown = S.workOrder(S.read({reference:'OLD',stage:'Reviewing'}, {record:null,now}));
+ok('Incomplete legacy responsibility stays unknown without inventing a wait or an obligation',
+  unknown.includes('Handler not recorded') && unknown.includes('Next step not recorded') &&
+  !unknown.includes('Next action by') && !unknown.includes('Action required from you'));
+const localProposal = {version:'Version 2'};
+const share = {deliveryStatus:'held',proposal:{version:'Version 1'}};
+ok('Only a locally saved share for the current version sets the local-share outcome',
+  !read({proposal:localProposal,shares:[share]}).localShare &&
+  read({proposal:localProposal,shares:[{...share,proposal:localProposal}]}).localShare);
+const candidate = (name,time,version='Version 2') => ({time,recipient:{name},deliveryStatus:'held',proposal:{version}});
+const sharing = read({proposal:localProposal,shares:[
+  candidate('Old version','2026-12-03','Version 1'),
+  candidate('Earlier recipient','2026-11-29'),
+  candidate('Alex Rivera','2026-12-01'),candidate('Cameron Brooks','2026-12-01')]});
+ok('Local proposal instructions use the latest saved recipients for the current version and retain attention',
+  sharing.attention && sharing.actionLabel==='Review proposal' &&
+  sharing.next === 'No email was sent. Share the proposal with Alex Rivera and Cameron Brooks through your usual channel.');
+const sample = {state:{stage:'Reviewing',label:'Authorisation / arrangements pending',owner:'Furniture Coordinator',attention:false},fulfilment:{readiness:{confirmed:false}}};
+const imported = read({owner:'FRC queue'},sample);
+ok('An inherited intake queue is not displayed as a fulfilment assignment',
+  imported.handler === 'Not assigned' && S.people(imported).includes('Handler not recorded') &&
+  S.workOrder(imported).includes('Handler not recorded') && imported.actionBy === 'Furniture Coordinator' &&
+  read({owner:'FRC queue'}, {...sample,assignment:{person:'Assigned person'}}).handler === 'Assigned person' &&
+  read({owner:'FRC queue',stage:'Submitted'}).handler === 'FRC queue');
 const frozen=JSON.stringify({base,r});S.read(base,{record:r,now});ok('Projection never mutates the saved native or coordination object',JSON.stringify({base,r})===frozen);
 const late=S.read({...base,deliveryTiming:{confirmed:{...confirm.confirmed,date:'2026-12-03'}}},{record:null,now:new Date('2026-12-04T01:00:00Z')});ok('Overdue uses the configured Alberta day, not UTC midnight',late.overdueDays===0);
 fs.writeFileSync(path.join(out,'status-policy.json'),JSON.stringify({checks,scope:'Synthetic policy fixtures, not GOA thresholds'},null,2));})();
