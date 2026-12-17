@@ -17,7 +17,15 @@ for (const file of ['inventory-data', 'model', 'fulfilment', 'proposal-pricing',
 const {FurnitureDemo: demo, FurnitureFulfilment: fulfilment, WORTS_PROCESS: processView} = runtime;
 runtime.WORTS_PRODUCT = {key: 'test-native', fresh: () => ({}), facilities: []};
 runtime.localStorage.setItem('test-native', JSON.stringify({records: {'PR-2026-1060': {order: {snapshot: {}}}}}));
+// UTC has rolled into Dec 17, but the Alberta civil date is still Dec 16.
+runtime.Date = class extends Date {
+  constructor(...args) { super(...(args.length ? args : ['2026-12-17T02:15:00Z'])); }
+};
 fulfilment.installSamples();
+delete runtime.Date;
+assert.equal(fulfilment.record('CMAC-2026-2102').fulfilment.deliveries[0].at, '2026-12-16');
+assert.equal(fulfilment.record('CMAC-2026-2104').fulfilment.deliveries[0].receipt.at, '2026-12-16');
+console.log('PASS Fictional delivery and receipt dates use Alberta civil time across UTC midnight');
 
 const id = 'CMAC-2026-2102';
 const batch = fulfilment.record(id).fulfilment.deliveries[0];

@@ -11,7 +11,10 @@
     if (!h) { root.innerHTML = '<h1>Response link unavailable</h1><p>This local link could not be found in this browser. Ask the sender for the current link. No response has been submitted.</p>'; return; }
     if (h.unavailable || h.closed) { root.innerHTML = '<h1>This response link is closed</h1><p>This form is no longer accepting responses. Contact the sender if you need to follow up.</p>'; return; }
     if (h.response) {
-      root.innerHTML = `<h1>Response received</h1><goa-callout type="success" heading="Saved to the work order"><p>${esc(h.snapshot.ref)} · ${esc(h.response.person)} · ${V.timestamp(h.response.at)}</p><p>${esc(h.response.choice || '')} ${esc(h.response.note)}</p></goa-callout><p>Your response is stored against this request. The internal team can review the record and any supporting files.</p>`;
+      const next = h.kind === 'delivery' ? 'The receiving site can now confirm what arrived.'
+        : h.kind === 'proposal' ? 'The furniture team can review your decision in this demo.'
+        : 'The internal team can review your response and any supporting files on the work order.';
+      root.innerHTML = `<h1>Response received</h1><goa-callout type="success" heading="Saved to the work order"><p>${esc(h.snapshot.ref)} · ${esc(h.response.person)} · ${V.timestamp(h.response.at)}</p><p>${esc(h.response.choice || '')} ${esc(h.response.note)}</p></goa-callout><p>${next}</p>`;
       return;
     }
     const fields = U.input('external-person', 'Your name') + (h.kind === 'proposal' ? U.select('external-choice', 'Your decision', [['', 'Choose a decision'], ['accepted', 'Confirm selection'], ['changes', 'Request changes']]) : '') +

@@ -63,37 +63,46 @@
   #main .request-card__header:has(.request-card__task) .f02-updated { max-width: none; }
 }
 
-/* Keep the person who owes the action with the task, separate from the handler. */
-#main .process-now .action-owner {
-  display: flex; align-items: center; flex-wrap: wrap;
-  gap: var(--goa-space-2xs) var(--goa-space-xs);
-  margin-bottom: var(--goa-space-s);
+/* Present the detail status in reading order before the milestone evidence. */
+#main .process-status .process-now { display:block; }
+#main .process-now .f02-overview { display:grid; gap:var(--goa-space-xs); }
+#main .process-now .f02-overview :is(h2,p,dl) { margin:0; }
+#main .process-now .f02-overview goa-badge { justify-self:start; }
+#main .process-now goa-badge[content="Action required from you"],
+#main [data-history-panel="issues"] goa-badge[content="Coordinator follow-up"] {
+  --goa-badge-font-size:var(--goa-font-size-3);
 }
-#main .action-owner .f02-next-label,
-#main .f02-overview :is(.f02-stage,.f02-updated) {
-  font: var(--goa-typography-body-xs); color: var(--goa-color-text-secondary);
+#main .process-now .f02-stage { margin:0; font:var(--goa-typography-body-s); }
+#main .process-now .f02-stage strong { color:var(--goa-color-text-default); }
+#main .process-now .f07-action-state { font:var(--goa-typography-body-m); font-weight:var(--goa-font-weight-bold); }
+#main .process-now .f02-people dt { font:var(--goa-typography-body-s); color:var(--goa-color-text-default); }
+#main .process-now .f02-people {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%, 15rem),1fr));
+  margin-block:var(--goa-space-xs);
+  padding-block:var(--goa-space-s);
+  border-block:1px solid var(--goa-color-greyscale-200);
 }
-#main .action-owner strong { font: var(--goa-typography-heading-xs); overflow-wrap: anywhere; }
-#main .process-now .cmac-next :is(p,.action-instruction,.f02-waiting) { margin: 0; max-width: 65ch; }
-#main .process-now .cmac-next .f02-waiting { margin-top: var(--goa-space-xs); }
-#main .process-now .cmac-next > goa-button { display: inline-block; max-width: 100%; margin-block-start:var(--goa-space-m); }
-#main .process-now .cmac-next > .furniture-actions { margin: var(--goa-space-m) 0 0; }
-#main .process-now .cmac-next .furniture-actions goa-button { margin: 0; }
-#main .process-now .f02-overview :is(h2,goa-text,.f02-stage,dl,dd) { margin: 0; }
-#main .process-now .f02-status-heading h2 { font: var(--goa-typography-heading-s); text-wrap: balance; }
-#main .process-now .f02-overview { display: grid; gap: var(--goa-space-2xs); }
-#main .process-now .f02-overview dl { padding-block: var(--goa-space-xs); }
-#main .process-now .f02-overview dd { font: var(--goa-typography-heading-2xs); }
-@media (min-width: 768px) {
-  #main .process-now .f02-overview { border-inline-start: 1px solid var(--goa-color-greyscale-200); padding-inline-start: var(--goa-space-l); }
+#main .process-now .f02-people dd { font-weight:600; }
+#main .process-now .cmac-next {
+  display:grid;
+  justify-items:start;
+  gap:var(--goa-space-s);
 }
-@media (max-width: 767px) {
-  #main .process-now .f02-overview { border-block-start: 1px solid var(--goa-color-greyscale-200); padding-block-start: var(--goa-space-m); }
-  #main .process-now .f02-status-heading h2 { font: var(--goa-typography-heading-xs); }
-  #main .process-now .f02-overview dl { padding-block: 0; }
-  #main .process-now .f02-overview dl div { display: flex; gap: 0 var(--goa-space-xs); flex-wrap: wrap; align-items: baseline; }
-  #main .resource-controls button { display: grid; grid-template-rows: 1fr auto; justify-items: start; align-items: start; padding: var(--goa-space-xs); gap: var(--goa-space-2xs); overflow-wrap: anywhere; }
+#main .process-now .cmac-next:empty { display:none; }
+#main .process-now .cmac-next .action-instruction { margin:0; max-width:65ch; font:var(--goa-typography-body-m); }
+#main .process-now .cmac-next > goa-button { max-width:100%; margin:0; }
+#main .process-now .work-order-message-control--reply { text-align:start; }
+#main .process-now .work-order-message-control--reply button {
+  background:var(--goa-color-interactive-default);
+  color:var(--goa-color-text-light);
+  border-radius:var(--goa-border-radius-m);
+  padding-inline:var(--goa-space-m);
+  font-weight:600;
 }
+#main .process-now .work-order-message-control--reply button:hover {
+  background:var(--goa-color-interactive-hover);
+}
+#main .process-now .work-order-message-control--reply button span { text-decoration:none; }
 
 /* Question attachments use the existing file actions and restoration states. */
 .question-files { margin-top: var(--goa-space-m); min-width: 0; container: related-files / inline-size; }

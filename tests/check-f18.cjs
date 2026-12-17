@@ -49,7 +49,7 @@ async function checkMessageDialogs(form, phone) {
   await messages.waitFor();
   await page.keyboard.press('Escape');
   await messages.waitFor({state:'hidden'});
-  await click(button(page, 'View messages'));
+  await click(button(page, 'Reply in Messages'));
 
   const draft = 'Check the east office layout.';
   await reply.fill(draft);
@@ -116,7 +116,7 @@ async function pending(page, phone) {
   await checkMessageDialogs(form, phone);
   await form.locator('textarea').fill('Four workstations near the east door.');
   await form.getByRole('button', {name:'Save to outbox'}).click();
-  await page.getByText('Reply saved · Awaiting delivery', {exact:true}).first().waitFor();
+  await page.getByText('Reply saved on this device', {exact:true}).first().waitFor();
   await page.waitForFunction(() => {
     const box = document.querySelector('#reply-feedback')?.getBoundingClientRect();
     return box && box.height > 0 && box.top > 60 && box.bottom <= innerHeight;
@@ -128,6 +128,24 @@ async function pending(page, phone) {
   await page.locator('[data-dashboard-jump="attention"]:visible').click();
   await queue.getByText('1 waiting for you').waitFor();
   assert.doesNotMatch(await queue.innerText(), /1038/);
+  await page.locator('[data-dashboard-jump="active"]:visible').click();
+  const savedCard = queue.locator('[data-card-reference="PR-2026-1038"]');
+  await savedCard.locator('goa-badge[content="Reply saved on this device"]').waitFor();
+  assert.doesNotMatch(await savedCard.innerText(), /Awaiting delivery|Messaging service/);
+  await page.evaluate(() => { location.hash = '/requests'; });
+  await filter.waitFor();
+  if (await check.isChecked()) await toggle();
+  const savedRow = rows.filter({hasText:'1038'});
+  await savedRow.waitFor();
+  const result = phone ? savedRow.locator('xpath=ancestor::*[@data-card-reference="PR-2026-1038"]')
+    : page.locator('tr[data-reference="PR-2026-1038"]:visible');
+  await result.locator('goa-badge[content="Reply saved on this device"]').waitFor();
+  assert.doesNotMatch(await result.innerText(), /Awaiting delivery|Messaging service/);
+  if (!phone) {
+    assert.match(await result.innerText(), /The furniture team has not received your reply/);
+    assert.doesNotMatch(await result.innerText(), /Next action by/);
+  }
+  console.log('PASS Local reply status agrees across detail, My Requests and Dashboard', phone ? 'touch' : 'keyboard');
   console.log('PASS Pending filter, question preview, local outbox, unchanged receipt and pending count', phone ? 'touch' : 'keyboard');
 }
 
@@ -144,8 +162,12 @@ async function coordinated(page) {
     localStorage.setItem(FurnitureDemo.key, JSON.stringify(demo));
     location.hash = '/request/' + id + '/activity';
   });
-  assert.equal(await page.locator('.cmac-next').count(), 0);
-  await page.getByRole('button', {name:'View messages', exact:true}).click();
+  const next = page.locator('.process-status');
+  assert.equal(await next.locator('goa-badge[content="Action required from you"]').count(), 1);
+  assert.match(await next.innerText(), /Next action by\s+You · CMAC/);
+  assert.equal(await page.locator('[data-resource-toggle="messages"]').count(), 1);
+  const shortcut = next.getByRole('button', {name:'Reply in Messages', exact:true});
+  await shortcut.click();
   const messages = page.locator('#cmac-messages');
   await messages.locator('.clarification-question').waitFor();
   assert.equal(await messages.getByText('How wide is the reception area?', {exact:true}).count(), 1);
@@ -158,6 +180,8 @@ async function coordinated(page) {
   await messages.locator('[data-sent-message]:focus').waitFor();
   assert.match(await messages.innerText(), /Message sent · Demo/);
   assert.match(await messages.locator('[data-sent-message]:focus .reply-outcome').innerText(), /FRC will review/);
+  assert.match(await next.innerText(), /Furniture Request Coordinator will review your reply in the demo/);
+  assert.equal(await next.locator('goa-badge[content="Action required from you"]').count(), 0);
   // The new thread gets focus before IndexedDB finishes restoring its files.
   await download.waitFor();
   assert.equal(await download.count(), 1);

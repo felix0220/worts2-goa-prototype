@@ -169,10 +169,17 @@
     return handoff.kind === 'proposal' && !handoff.response &&
       !!r.emails?.some(email => email.proposal?.version === handoff.version && email.decision);
   }
+  function linkUnavailableReason(r, handoff) {
+    if (decidedElsewhere(r, handoff)) return 'Decision recorded';
+    if (handoff.revoked) return 'Revoked';
+    if (Date.parse(handoff.expires) <= Date.now()) return 'Expired';
+    if (handoff.version !== latest(r)?.version) return handoff.version == null ? 'Proposal version not recorded' : 'Proposal version changed';
+    return '';
+  }
   function external(token) {
     for (const r of D.get().requests) {
       const h = (r.handoffs || []).find(h => h.token === token);
-      if (h) return { ...copy(h), unavailable: decidedElsewhere(r, h) || !!h.revoked || Date.parse(h.expires) <= Date.now() || h.version !== latest(r)?.version, closed: !!r.fulfilment?.closure, lines: summary(r).map(l => ({ id: l.id, quantity: Math.max(0, l.outstanding - l.unconfirmed), name: l.name })) };
+      if (h) return { ...copy(h), unavailable: !!linkUnavailableReason(r, h), closed: !!r.fulfilment?.closure, lines: summary(r).map(l => ({ id: l.id, quantity: Math.max(0, l.outstanding - l.unconfirmed), name: l.name })) };
     }
     return null;
   }
@@ -266,7 +273,9 @@
     need(P, 'Open the CMAC product before loading these examples.');
     const native = JSON.parse(localStorage.getItem(P.key)), state = D.get(), refs = [];
     const base = native.records['PR-2026-1060'];
-    const when = now(), date = when.slice(0, 10);
+    const when = now();
+    const zone = window.WORTS_TIMING?.policy()?.timeZone || 'America/Edmonton';
+    const date = new Date(when).toLocaleDateString('en-CA', {timeZone:zone});
     const modes = ['planned', 'receipt', 'mixed', 'closed', 'issues', 'settlement'];
     for (let index = 0; index < modes.length; index++) {
       const mode = modes[index], id = 'CMAC-2026-' + (2101 + index);
@@ -304,5 +313,5 @@
     localStorage.setItem(D.key, JSON.stringify(state));
     return refs;
   }
-  window.FurnitureFulfilment = { record, data, summary, state, paid, evidence, act, share, decidedElsewhere, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples, isMessageLog };
+  window.FurnitureFulfilment = { record, data, summary, state, paid, evidence, act, share, decidedElsewhere, linkUnavailableReason, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples, isMessageLog };
 })();
