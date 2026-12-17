@@ -106,5 +106,24 @@ await resources.getByRole('button',{name:'Files',exact:true}).click();
 ok('Files remains available after closing Messages',await resources.locator('[data-resource-panel="files"]').isVisible() && !(await resources.locator('[data-resource-panel="messages"]').isVisible()));
 await resources.getByRole('button',{name:'Files',exact:true}).click();
 ok('A second activation collapses the panel',await resources.locator('[data-resource-panel]:visible').count()===0);
+await replyShortcut.click();
+const messages = resources.getByRole('dialog',{name:'Messages',exact:true});
+await messages.waitFor();
+const closedAfterNavigation = await messages.evaluate(dialog => {
+  const closed = new Promise(resolve => dialog.addEventListener('close', () => resolve(!dialog.isConnected), {once:true}));
+  dialog.close();
+  // Run the real route handler before the queued close event, without racing a frame.
+  history.pushState(null, '', '#/request/PR-2026-1027/activity');
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  return closed;
+});
+assert.ok(closedAfterNavigation, 'The previous work order must be gone when close fires');
+assert.deepEqual(errors, []);
+const nextMessages = p.locator('#furniture-coordination[data-ref="PR-2026-1027"] [data-resource-toggle="messages"]');
+await nextMessages.click();
+await messages.waitFor();
+await p.keyboard.press('Escape');
+await p.locator('#furniture-coordination [data-resource-toggle="messages"][aria-expanded="false"]:focus').waitFor();
+ok('Closing Messages while switching work orders keeps the next dialog usable',errors.length===0);
 ok('No interface runtime errors',errors.length===0);
 }finally{fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,scope:'Disposable browser context; no participant profile'},null,2));await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
