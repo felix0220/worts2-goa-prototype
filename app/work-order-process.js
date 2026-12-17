@@ -230,6 +230,8 @@
       dialog.dataset.bound = 'true';
       dialog.querySelector('[data-close-messages]').addEventListener('_click', () => dialog.close());
       dialog.addEventListener('close', () => {
+        // Navigation can remove this work order before the browser delivers close.
+        if (!dialog.isConnected) return;
         const opener = dialog.closest('.work-order-process')?.parentElement.querySelector('[data-resource-toggle="messages"]');
         opener?.setAttribute('aria-expanded', 'false');
         if (document.activeElement === document.body) opener?.focus();
