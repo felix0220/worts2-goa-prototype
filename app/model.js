@@ -60,7 +60,7 @@
   }
 
   function proposalRecord(version, lines) {
-    return { version, lines, preparedAt: now() };
+    return { version, lines, preparedAt: now(), preparedBy: people.fc.name + ' · Furniture Coordinator' };
   }
 
   function newRequest(id, facts, preference) {
@@ -202,9 +202,10 @@
             'Match each requested furniture type: '+[...required].map(([kind,n])=>n+' × '+kind).join(', ')+'.');
         }
         const version = (request.proposals.at(-1)?.version || 0) + 1;
-        request.proposals.push(proposalRecord(version, lines));
+        const proposal = proposalRecord(version, lines);
+        request.proposals.push(proposal);
         request.stage = 'ready';
-        request.activity.push({ ...event('Joy · Furniture Coordinator', 'Prepared proposal v' + version + ' for Kevin.', 'proposal'), proposalVersion: version });
+        request.activity.push({ ...event(proposal.preparedBy, 'Prepared proposal v' + version + ' for Kevin.', 'proposal'), proposalVersion: version });
         break;
       }
       case 'share': {

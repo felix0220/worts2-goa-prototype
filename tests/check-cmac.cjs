@@ -22,10 +22,30 @@ async function input(form, name, value) { const host = form.locator('goa-input[n
 async function select(form, name, value) { const host=form.locator('goa-dropdown[name="'+name+'"]'); const label=await host.locator('goa-dropdown-item[value="'+value+'"]').getAttribute('label'); await host.getByRole('combobox').click(); await host.getByText(label,{exact:true}).click(); }
 
 async function shot(p, name) { await p.screenshot({ path: path.join(out, name + '.png') }); }
-async function expand(p, heading) { const host = p.locator('goa-details[heading="' + heading + '"]'); await host.locator('summary').filter({ hasText: heading }).click(); return host.locator('form'); }
+async function openHistoryPanel(p, key) {
+  const panel = p.locator('[data-history-panel="' + key + '"]');
+  const milestone = await panel.evaluate(node => node.closest('[data-process-record]')?.dataset.processRecord);
+  if (milestone) await p.locator('[data-process-open="' + milestone + '"]').click();
+  const resource = panel.locator(':scope > summary');
+  if (!await resource.isVisible()) await p.locator('[data-process-open="reported"]').click();
+  if (await panel.getAttribute('open') !== null) return;
+  await resource.click();
+}
+async function expand(p, heading) {
+  const host = p.locator('goa-details[heading="' + heading + '"]');
+  const key = await host.evaluate(node => node.closest('[data-history-panel]')?.dataset.historyPanel);
+  const milestone = await host.evaluate(node => node.closest('[data-process-record]')?.dataset.processRecord);
+  if (key) await openHistoryPanel(p, key);
+  else if (milestone) await p.locator('[data-process-open="' + milestone + '"]').click();
+  else if (!await host.isVisible() && await host.locator('xpath=ancestor::*[@data-resource-panel="details"]').count()) {
+    await p.locator('[data-process-open="reported"]').click();
+  }
+  await host.locator('summary').filter({ hasText: heading }).click();
+  return host.locator('form');
+}
 async function receipt(p, accepted, damaged, file = false) {
   await p.locator('.cmac-next').getByRole('button', { name: 'Confirm receipt', exact: true }).click();
-  const form = p.locator('.cmac-delivery form').first();
+  const form = p.locator('[data-history-panel="delivery"] .cmac-delivery form').first();
   await input(form, 'receipt-date', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
   await input(form, 'accepted-ST-CHR-122', accepted);
   await input(form, 'damaged-ST-CHR-122', damaged);
@@ -39,6 +59,7 @@ async function receipt(p, accepted, damaged, file = false) {
 async function share(p, kind, name, email) {
   let form;
   if (kind === 'proposal') {
+    await openHistoryPanel(p, 'proposal');
     await p.getByRole('button', { name: 'Share with client', exact: true }).click();
     form = p.locator('#cmac-proposal-sharing');
     const contact = await p.evaluate(name => FurnitureDemo.proposalRecipients.find(item => item.name === name), name);
@@ -51,7 +72,7 @@ async function share(p, kind, name, email) {
   }
   await input(form, 'handoff-note', 'Please provide the requested decision or update.');
   await form.getByRole('button', { name: kind === 'proposal' ? 'Create proposal links' : 'Create response link' }).click();
-  const responseLinks = p.locator('#cmac-external [data-f04-handoff]').filter({ hasText: name }).getByRole('link', { name: 'Open response form', exact: true });
+  const responseLinks = p.locator('.cmac-external [data-f04-handoff]').filter({ hasText: name }).getByRole('link', { name: 'Open response form', exact: true });
   await responseLinks.last().waitFor();
   return responseLinks.last().getAttribute('href');
 }
@@ -118,17 +139,53 @@ async function flow(b) {
   await open(p, 'CMAC-2026-2102'); await shot(p, 'after-detail-1440');
   check('Current stage leads the page: status panel with next action, eight milestones and eight records', await p.locator('.process-status .process-now-next .cmac-next').count() === 1 && (await p.locator('.process-tile-name').allTextContents()).join() === 'Reported,Costed,Tender,Cleared to start,Work done,Verified,Claimed,Closed' && await p.locator('[data-process-record]').count() === 8);
   for (const [key, headings] of [['details',['Request Summary']],['messages',['Messages','Activity']],['files',['Documents and evidence']]]) {
-    await p.locator(`[data-resource-toggle="${key}"]`).click();
+    await p.locator(key === 'details' ? '[data-process-open="reported"]' : `[data-resource-toggle="${key}"]`).click();
     for (const h of headings) check('Detail preserves ' + h, await p.getByRole('heading', {name:h,exact:true}).count() === 1);
+    if (key === 'messages') await p.getByRole('dialog', {name:'Messages',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
   }
-  check('Detail preserves Delivery and receipt',await p.getByRole('heading',{name:'Delivery and receipt',exact:true}).count() === 1);
+  check('Timeline opens with the underlying delivery details collapsed',
+    !await p.getByRole('heading',{name:'Delivery and receipt',exact:true}).isVisible());
+  check('Request submitted does not contain controls for later events',
+    await p.locator('.request-history > ol > li').filter({
+      has: p.getByRole('heading', { name: 'Request submitted', exact: true, includeHidden: true })
+    }).locator('details').count() === 0);
+  check('A recorded sourcing decision has no duplicate details panel',
+    await p.locator('.request-history > ol > li').filter({
+      has: p.getByRole('heading', { name: 'Sourcing decision recorded', exact: true, includeHidden: true })
+    }).locator('details').count() === 0);
+  check('The sample proposal names its recorded coordinator',
+    (await p.locator('.request-history > ol > li').filter({
+      has: p.getByRole('heading', { name: 'Furniture proposal prepared', exact: true, includeHidden: true })
+    }).innerText()).includes('Joy · Furniture Coordinator'));
+  await openHistoryPanel(p, 'delivery');
+  await p.getByRole('heading',{name:'Delivery and receipt',exact:true}).waitFor();
+  check('Detail preserves Delivery and receipt',await p.getByRole('heading',{name:'Delivery and receipt',exact:true}).isVisible());
   await receipt(p, 3, 1, true);
   check('Damage creates an open issue and does not close the request', await p.evaluate(() => FurnitureFulfilment.summary(FurnitureFulfilment.record('CMAC-2026-2102'))[0].outstanding === 1 && !FurnitureFulfilment.data(FurnitureFulfilment.record('CMAC-2026-2102')).closure));
-  await p.reload(); await p.locator('[data-resource-toggle="files"]').click(); await p.locator('[data-evidence-status]').filter({ hasText: 'Available' }).first().waitFor();
+  await p.reload(); await p.locator('[data-resource-toggle="files"]').click(); await p.locator('[data-resource-panel="files"] [data-evidence-status]').filter({ hasText: 'Available' }).first().waitFor();
   check('Actual proof bytes restore and remain downloadable after reload', await p.locator('[data-evidence-controls] a[download="receipt-proof.txt"]').count() >= 1);
   const fileURL = await p.locator('[data-evidence-controls] a[download="receipt-proof.txt"]').first().getAttribute('href');
   check('Restored file has its original bytes', await p.evaluate(async url => (await (await fetch(url)).text()).includes('Work-order-specific proof'), fileURL));
   await shot(p, 'after-receipt-with-issue');
+  await p.locator('[data-process-open="verified"]').click();
+  const history = p.locator('[data-process-record="verified"] .request-history');
+  check('One work-order timeline records receipt and damage with supporting evidence',
+    await history.count() === 1 &&
+    await history.getByRole('heading', { name: 'Receiving-site confirmation recorded', exact: true }).count() === 1 &&
+    await history.getByRole('heading', { name: 'Delivery issue recorded', exact: true }).count() === 1 &&
+    await history.locator('a[download="receipt-proof.txt"]').count() > 0);
+  await history.screenshot({ path: path.join(out, 'request-history-desktop.png') });
+  const desktopViewport = p.viewportSize();
+  await p.setViewportSize({ width: 390, height: 844 });
+  check('Request history fits a phone viewport', await history.evaluate(node =>
+    node.scrollWidth <= node.clientWidth + 1 && node.getBoundingClientRect().right <= innerWidth));
+  await history.screenshot({ path: path.join(out, 'request-history-phone.png') });
+  await p.setViewportSize(desktopViewport);
+  await openHistoryPanel(p, 'issues');
+  check('Opening an issue reveals its details within the recorded event',
+    await history.locator('li').filter({
+      has: p.getByRole('heading', { name: 'Delivery issue recorded', exact: true })
+    }).getByRole('heading', { name: 'Delivery issues', exact: true }).isVisible());
   const vendorURL = await share(p, 'delivery', 'Warehouse contact', 'warehouse@example.test');
   const vendor = await c.newPage(); listen(vendor); await vendor.goto(vendorURL);
   check('Vendor opens only a single-purpose external form', await vendor.getByRole('heading', { name: 'Report a delivery' }).count() === 1 && await vendor.locator('goa-work-side-menu,#demo-signin').count() === 0);
@@ -154,15 +211,38 @@ async function flow(b) {
   check('CMAC records resolution but does not invent coordinator closure or payment', await p.evaluate(() => !FurnitureFulfilment.data(FurnitureFulfilment.record('CMAC-2026-2102')).closure && FurnitureFulfilment.state(FurnitureFulfilment.record('CMAC-2026-2102')).label.includes('Closure pending')));
   check('Accepted recycled items stay at Verified until a closure is recorded', await p.locator('.process-tile.is-current').getAttribute('data-process-open') === 'verified');
   await open(p, 'CMAC-2026-2103');
+  await openHistoryPanel(p, 'arrangements');
+  await openHistoryPanel(p, 'settlement');
   check('Mixed request clearly waits for purchasing authorisation and has no payment confirmation', (await p.locator('#main').innerText()).includes('purchasing authorisation') && (await p.locator('#main').innerText()).includes('No payment confirmation recorded'));
   const guard = await p.evaluate(() => { try { FurnitureFulfilment.share('CMAC-2026-2103', { revision: 0, kind: 'delivery', recipient: 'Vendor', email: 'vendor@example.test' }); return false; } catch(e) { return /arrangements/.test(e.message); } });
   check('Purchasing authorisation pending cannot be bypassed by an external delivery link', guard);
   await open(p, 'CMAC-2026-2106');
+  await openHistoryPanel(p, 'settlement');
   check('Invoice receipt remains distinct from payment and shows a dated source', (await p.locator('#main').innerText()).includes('SAMPLE-INV-2106') && (await p.locator('#main').innerText()).includes('No payment confirmation recorded'));
   await open(p, 'CMAC-2026-2104');
+  const closedMilestone = p.locator('[data-process-record="closed"]');
+  check('Recorded closure appears in Closed without a second history section',
+    await closedMilestone.getByRole('heading', { name: 'Work order closed', exact: true }).count() === 1 &&
+    (await closedMilestone.innerText()).includes('Sample coordinator closure record') &&
+    await p.getByRole('heading', { name: 'Request history', exact: true }).count() === 0);
   check('Closed example is read-only and retains closure source', await p.locator('.cmac-form').count() === 0 && (await p.locator('#main').innerText()).includes('Sample coordinator closure record'));
   await shot(p, 'after-closed');
   await open(p, 'PR-2026-1027');await shot(p,'after-original-detail-1440');
+  const costed = p.locator('[data-process-record="costed"] .request-history');
+  check('A historical proposal share without a response link has no link controls',
+    await costed.locator(':scope > ol > li').filter({
+      has: p.getByRole('heading', { name: 'Proposal shared', exact: true })
+    }).locator('details').count() === 0 &&
+    await costed.locator('goa-details[heading="Request information or a delivery update"]').count() === 0);
+  const proposalEntry = costed.locator(':scope > ol > li').filter({
+    has: p.getByRole('heading', { name: 'Furniture proposal prepared', exact: true, includeHidden: true })
+  });
+  check('The current proposal expands within its own timeline entry',
+    await proposalEntry.locator('[data-history-panel="proposal"]').count() === 1 &&
+    !await proposalEntry.getByRole('button', { name: 'Share with client', exact: true }).isVisible());
+  check('Proposal history attributes the original version to its recorded preparer',
+    (await proposalEntry.innerText()).includes('Joy'));
+  await openHistoryPanel(p, 'proposal');
   const proposalForm = p.locator('#cmac-proposal-sharing');
   const shareDialog = p.getByRole('dialog', { name: 'Share proposal with client' });
   await shareDialog.waitFor({ state: 'hidden' });
@@ -226,7 +306,7 @@ async function flow(b) {
   await pdfView.pdf({path:path.join(out,'pre-share-proposal.pdf'),format:'A4',printBackground:true});
   check('The client proposal can be printed to PDF before a link exists',
     fs.statSync(path.join(out,'pre-share-proposal.pdf')).size > 1000 &&
-    await p.locator('#cmac-external [data-f04-handoff]').count() === 0);
+    await p.locator('.cmac-external [data-f04-handoff]').count() === 0);
   await pdfView.close();
   const downloadEvent = p.waitForEvent('download');
   await proposalForm.getByRole('button', { name: 'Download proposal PDF' }).click();
@@ -241,15 +321,19 @@ async function flow(b) {
   await printView.close();
   await proposalForm.locator('goa-checkbox[name="morgan"] .f04-contact-name').click();
   await proposalForm.getByRole('button', { name: 'Create proposal links' }).click();
-  const confirmations = p.locator('#cmac-external .f04-share-confirmation');
+  const confirmations = p.locator('.cmac-external .f04-share-confirmation');
   await confirmations.last().getByText('Pending', { exact: true }).waitFor();
+  check('Created proposal links stay with their own sharing event',
+    await costed.locator(':scope > ol > li').filter({
+      has: p.getByRole('heading', { name: 'Proposal links created', exact: true })
+    }).locator('.f04-share-confirmation').count() === 2);
   const confirmationText = (await confirmations.allTextContents()).join(' ');
   check('Sharing confirms separate proposal links and the message for both recipients',
     await confirmations.count() === 2 &&
-    await p.locator('#cmac-external').getByText('Please review this proposal.', { exact: true }).count() === 2 &&
+    await p.locator('.cmac-external').getByText('Please review this proposal.', { exact: true }).count() === 2 &&
     ['Morgan Lee', 'Cameron Brooks', 'Recorded (Alberta time)', 'Copy the local link', 'does not record client approval']
       .every(fragment => confirmationText.includes(fragment)));
-  const revokeLinks = p.locator('#cmac-external [data-cmac-action="revoke"]');
+  const revokeLinks = p.locator('.cmac-external [data-cmac-action="revoke"]');
   await revokeLinks.last().click();
   await revokeLinks.last().click();
   await p.locator('.cmac-next').getByRole('button', { name: 'Share proposal' }).waitFor();
@@ -287,7 +371,7 @@ async function flow(b) {
   await shot(client,'after-external-proposal');
   await input(form, 'external-note', 'Please use fabric chairs.'); await client.getByRole('button', { name: 'Submit response' }).click(); await client.getByRole('heading', { name: 'Response received', exact: true }).waitFor();
   await client.reload(); check('External response receipt persists across reload', await client.getByRole('heading', { name: 'Response received', exact: true }).count() === 1);
-  await p.reload(); await p.locator('[data-resource-toggle="files"]').click(); await p.locator('[data-evidence-controls] a[download="proposal-notes.txt"]').first().waitFor(); check('External client files return with real downloadable bytes',true); check('Client response is attached to the correct proposal and visible in CMAC', (await p.locator('#main').innerText()).includes('Please use fabric chairs.'));
+  await p.reload(); await p.locator('[data-resource-toggle="files"]').click(); await p.locator('[data-resource-panel="files"] a[download="proposal-notes.txt"]').waitFor(); check('External client files return with real downloadable bytes',true); check('Client response is attached to the correct proposal and visible in CMAC', (await p.locator('#main').innerText()).includes('Please use fabric chairs.'));
   check('Completed external link cannot submit a second response', await client.getByRole('button', { name: 'Submit response' }).count() === 0);
   // Preserve the original internal preparation path through the independent FRC link.
   const beforeStaffRevision=await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').revision||0);
@@ -303,6 +387,7 @@ async function flow(b) {
   await staff.getByRole('button', { name: 'Prepare proposal', exact: true }).click();
   check('An existing FRC action invalidates a stale CMAC form revision',await p.evaluate(revision=>{try{FurnitureFulfilment.act('PR-2026-1027','message',{revision,note:'stale form'});return false;}catch(e){return /changed/.test(e.message);}},beforeStaffRevision));
   await p.reload(); check('FRC and CMAC use independent links and sessions with shared work-order updates', await p.locator('html[data-demo-auth="in"]').count() === 1 && await staff.locator('html[data-demo-auth="in"]').count() === 1);
+  await openHistoryPanel(p, 'proposal');
   await p.locator('.f03-proposal').getByText(matchNote, { exact: false }).waitFor();
   check('A revised proposal shows the coordinator’s matching note on the proposed item',
     (await p.locator('.f03-proposal article').filter({ hasText: matchNote }).innerText()).includes('Upholstered task chair'));
@@ -319,10 +404,9 @@ async function flow(b) {
   await p.reload(); check('Selection confirmation does not automatically deliver, pay or close', await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').stage==='accepted'&&!FurnitureFulfilment.data(FurnitureFulfilment.record('PR-2026-1027')).closure));
   await client.goto(siblingURL);
   await client.getByRole('heading', { name: 'This response link is closed' }).waitFor();
-  const siblingHistory = p.locator('[data-milestone="costed"] .process-history li').filter({ hasText: 'Cameron Brooks' }).last();
-  check('A decision closes the other link in the milestone and response history',
-    (await siblingHistory.textContent()).includes('Decision recorded · link closed') &&
-    await p.locator('#cmac-external [data-f04-handoff]').last().locator('goa-badge[content="Decision recorded"]').count() === 1);
+  check('A decision closes the other link in request history without repeating it in Costed',
+    await p.locator('[data-milestone="costed"] .process-history li').filter({ hasText: 'Cameron Brooks' }).count() === 0 &&
+    await p.locator('.cmac-external [data-f04-handoff]').last().locator('goa-badge[content="Decision recorded"]').count() === 1);
   check('Confirmation returns the next action to the coordinator', await p.locator('.f02-next-actor').innerText() === 'Joy · Furniture Coordinator');
   await open(p, 'CMAC-2026-2101');
   const revokeURL = await share(p, 'information', 'Supplier', 'supplier@example.test'); await p.locator('[data-cmac-action="revoke"]').last().click(); await client.goto(revokeURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Revoked links cannot submit', true);
@@ -385,7 +469,7 @@ async function creation(b) {
   await p.getByRole('link',{name:'Open furniture coordination',exact:true}).click();await p.locator('#furniture-coordination').waitFor();
   await p.evaluate(()=>{FurnitureDemo.act('LOCAL-CHAIR14','claim');FurnitureDemo.act('LOCAL-CHAIR14','ask',{message:'Please confirm desk clearance.'});});await p.reload();
   if (!(await p.locator('[data-resource-panel="messages"]').isVisible())) await p.locator('[data-resource-toggle="messages"]').click();
-  const f=await expand(p,'Reply to the information request');
+  const f=p.getByRole('dialog', {name:'Messages', exact:true}).getByRole('form', {name:'Reply to FRC'});
   await f.getByText('Please confirm desk clearance.',{exact:true}).waitFor();
   await input(f,'message-note','740 mm clearance confirmed.');
   await f.getByRole('button',{name:'Submit reply',exact:true}).click();
@@ -473,16 +557,16 @@ async function resilience(b) {
     const cases=[['future actual date',{date:'2099-01-01'}],['invalid calendar date',{date:'2026-02-31'}],['negative quantity',{quantities:{'ST-CHR-122':{accepted:-1,damaged:0}}}],['fractional quantity',{quantities:{'ST-CHR-122':{accepted:1.5,damaged:0}}}],['excess quantity',{quantities:{'ST-CHR-122':{accepted:5,damaged:0}}}],['missing confirmation person',{person:''}],['missing evidence source',{source:''}]];
     return cases.map(([name,change])=>{const before=JSON.stringify(F.record(id));try{F.act(id,'receipt',{...base,...change});return[name,false];}catch{return[name,before===JSON.stringify(F.record(id))];}});
   });for(const [name,ok]of guardResults)check('Reject '+name+' without changing the record',ok);
-  await p.locator('.cmac-next').getByRole('button',{name:'Confirm receipt',exact:true}).click();let form=p.locator('.cmac-delivery form').first();
+  await p.locator('.cmac-next').getByRole('button',{name:'Confirm receipt',exact:true}).click();let form=p.locator('[data-history-panel="delivery"] .cmac-delivery form').first();
   await input(form,'receipt-date',new Date().toLocaleDateString('en-CA',{timeZone:'America/Toronto'}));await input(form,'accepted-ST-CHR-122',4);await input(form,'proof-person','Taylor Singh');await input(form,'proof-source','Receiving site email');
   await form.locator('input[type="file"]').setInputFiles({name:'quota-retry.txt',mimeType:'text/plain',buffer:Buffer.from('Proof retained after a simulated quota error.')});
   await p.evaluate(()=>{window._originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(){throw new DOMException('Simulated quota exceeded','QuotaExceededError');};});
   await form.getByRole('button',{name:'Confirm receipt',exact:true}).click();await form.locator('.cmac-form-feedback').filter({hasText:'quota'}).waitFor();
   check('File write failure preserves the receiving form and does not save a false receipt',await form.locator('goa-input[name="accepted-ST-CHR-122"] input').inputValue()==='4'&&await p.evaluate(()=>!FurnitureFulfilment.record('CMAC-2026-2102').fulfilment.deliveries[0].receipt));
   await shot(p,'after-file-write-recovery');
-  await p.evaluate(()=>{IDBObjectStore.prototype.put=window._originalPut;delete window._originalPut;});await form.getByRole('button',{name:'Confirm receipt',exact:true}).click();await p.locator('[data-resource-toggle="files"][aria-expanded="false"]').click();await p.locator('[data-evidence-status]').filter({hasText:'Available'}).first().waitFor();check('Retry saves the same selected evidence after a file write failure',true);
+  await p.evaluate(()=>{IDBObjectStore.prototype.put=window._originalPut;delete window._originalPut;});await form.getByRole('button',{name:'Confirm receipt',exact:true}).click();await p.locator('[data-resource-toggle="files"][aria-expanded="false"]').click();await p.locator('[data-resource-panel="files"] [data-evidence-status]').filter({hasText:'Available'}).first().waitFor();check('Retry saves the same selected evidence after a file write failure',true);
   await p.evaluate(()=>{window._originalLoad=FurnitureFulfilment.loadFile;FurnitureFulfilment.loadFile=async(...args)=>{await new Promise(r=>setTimeout(r,1200));return window._originalLoad(...args);};dispatchEvent(new Event('cmac-refresh'));});
-  check('Pending file recovery is shown as loading, never missing',await p.locator('[data-evidence-status]').first().innerText()==='Loading saved file…');await p.locator('[data-evidence-status]').filter({hasText:'Available'}).first().waitFor();
+  check('Pending file recovery is shown as loading, never missing',await p.locator('[data-resource-panel="files"] [data-evidence-status]').first().innerText()==='Loading saved file…');await p.locator('[data-resource-panel="files"] [data-evidence-status]').filter({hasText:'Available'}).first().waitFor();
   await p.evaluate(()=>{FurnitureFulfilment.loadFile=window._originalLoad;delete window._originalLoad;});
   await open(p,'CMAC-2026-2101');check('Evidence does not leak into another work order',await p.locator('a[download="quota-retry.txt"]').count()===0);
   const external=await c.newPage();listen(external);await external.goto(origin+'external.html#missing-token');await external.getByRole('heading',{name:'Response link unavailable'}).waitFor();check('Unknown external links expose no form or internal workspace',await external.locator('form,goa-work-side-menu').count()===0);
@@ -508,15 +592,15 @@ async function widths(b) {
     await shot(p,'after-dashboard-'+width);await open(p,'CMAC-2026-2102');
     check('No page or content overflow at '+width,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth+1));
     await shot(p,'after-detail-'+width);
-    if(width===390){await p.locator('.cmac-next').getByRole('button',{name:'Confirm receipt',exact:true}).tap();check('Receipt action opens its form with touch',await p.locator('.cmac-delivery form').first().isVisible());await shot(p,'after-touch-receipt');await p.getByRole('button',{name:'Open menu',exact:true}).tap();await p.locator('[data-workspace-action="theme"]').click();await p.keyboard.press('Escape');await shot(p,'after-dark-390');check('Dark mode retains the fulfilment content',await p.locator('#furniture-coordination').isVisible());}
+    if(width===390){await p.locator('.cmac-next').getByRole('button',{name:'Confirm receipt',exact:true}).tap();check('Receipt action opens its form with touch',await p.locator('[data-history-panel="delivery"] .cmac-delivery form').first().isVisible());await shot(p,'after-touch-receipt');await p.getByRole('button',{name:'Open menu',exact:true}).tap();await p.locator('[data-workspace-action="theme"]').click();await p.keyboard.press('Escape');await shot(p,'after-dark-390');check('Dark mode retains the fulfilment content',await p.locator('#furniture-coordination').isVisible());}
     await c.close();
   }
   const c=await b.newContext({viewport:{width:844,height:390},hasTouch:true}),p=await c.newPage();listen(p);await signIn(p);await p.evaluate(()=>FurnitureFulfilment.installSamples());await p.reload();await open(p,'CMAC-2026-2102');await shot(p,'after-low-height');check('Low-height view retains a scrollable workspace',await p.locator('#main').isVisible());await c.close();
 }
 async function network(b){
   const c=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true}),p=await c.newPage();listen(p);const cd=await c.newCDPSession(p);await cd.send('Network.enable');await cd.send('Network.emulateNetworkConditions',{offline:false,downloadThroughput:200*1024,uploadThroughput:90*1024,latency:400});
-  await signIn(p);await p.evaluate(()=>FurnitureFulfilment.installSamples());await p.reload();await open(p,'CMAC-2026-2102');await p.locator('.cmac-next').getByRole('button',{name:'Confirm receipt',exact:true}).tap();await shot(p,'after-3g');check('Throttled 3G reaches a working CMAC receipt form',await p.locator('.cmac-delivery form').first().isVisible());
-  await receipt(p,4,0,true);await p.reload();await p.locator('[data-resource-toggle="files"]').click();await p.locator('[data-evidence-status]').filter({hasText:'Available'}).first().waitFor();check('Evidence saves and recovers under throttled 3G',true);
+  await signIn(p);await p.evaluate(()=>FurnitureFulfilment.installSamples());await p.reload();await open(p,'CMAC-2026-2102');await p.locator('.cmac-next').getByRole('button',{name:'Confirm receipt',exact:true}).tap();await shot(p,'after-3g');check('Throttled 3G reaches a working CMAC receipt form',await p.locator('[data-history-panel="delivery"] .cmac-delivery form').first().isVisible());
+  await receipt(p,4,0,true);await p.reload();await p.locator('[data-resource-toggle="files"]').click();await p.locator('[data-resource-panel="files"] [data-evidence-status]').filter({hasText:'Available'}).first().waitFor();check('Evidence saves and recovers under throttled 3G',true);
   await c.close();
 }
 (async()=>{const b=await chromium.launch({headless:true});try{await flow(b);await creation(b);await checklistFollowing(b,'Combination');await checklistFollowing(b,'Recycle');await resilience(b);await widths(b);await network(b);check('No browser runtime errors',errors.length===0);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({at:new Date().toISOString(),checks,errors,widths:[320,390,768,1024,1440],touch:'Chromium emulation',network:'400ms latency; 200KB/s download, 90KB/s upload',published:false},null,2));}finally{await b.close();}})().catch(e=>{fs.writeFileSync(path.join(out,'failure.json'),JSON.stringify({checks,errors,error:e.stack},null,2));console.error(e);process.exitCode=1;});

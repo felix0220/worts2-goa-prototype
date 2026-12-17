@@ -72,7 +72,7 @@
     // The case handler and whoever owes the next action are different facts.
     const handler = person(record?.assignment?.person) || person(record?.assignedTo) || person(order.owner) || 'Not assigned';
     const actionBy = stage === 'Closed' ? 'No action required' : queuedReply ? 'Messaging service' : state?.owner || (required ? requester : handler);
-    const next = stage === 'Closed' ? 'No action required. The historical record remains available.' : queuedReply ? 'Your reply is saved on this device. The furniture team has not received it. No further action is needed in this demo.' : state?.next || order.information?.text || order.next || (stage === 'Submitted' ? 'FRC to review the request.' : 'The handling team needs to record the next action.');
+    const next = stage === 'Closed' ? 'No action required. The historical record remains available.' : queuedReply ? 'Your reply is saved on this device. The furniture team has not received it. No further action is needed in this demo.' : actionLabel === 'Provide information' ? 'Open Messages to review the information request and reply.' : state?.next || order.next || (stage === 'Submitted' ? 'FRC to review the request.' : 'The handling team needs to record the next action.');
     const waiting = queuedReply ? actionBy : state?.waiting || (required ? actionBy : handler);
     const eventList = events(order,record), last = eventList.at(-1);
     const updatedAt = last?.at || (valid(order.submitted) ? order.submitted : valid(record?.createdAt) ? record.createdAt : '');
@@ -99,6 +99,7 @@
   }
   function nextAction(s, actions = '') {
     const waiting = s.waiting !== s.actionBy && s.waiting !== s.handler ? s.waiting : '';
+    if (s.actionLabel === 'Provide information') return '';
     const actor = s.stage === 'Closed' ? '' : `<strong class="f02-next-actor">${esc(s.actionBy)}</strong>`;
     return `<section class="cmac-next" aria-label="Next action">
       <div class="action-owner">
@@ -110,10 +111,9 @@
     </section>`;
   }
   function detail(s) {
-    const note = s.stage==='Closed' ? 'Closed work orders are excluded from overdue and inactivity alerts.' : s.monitoring==='loading' ? 'Loading stage inactivity policy…' : s.monitoring==='error' ? 'Stage inactivity policy unavailable. Delivery-date monitoring remains available.' : s.monitoring==='unconfigured' ? 'Stage inactivity monitoring is not configured. The threshold awaits GOA confirmation.' : s.monitoring==='missing-entry' ? 'Stage inactivity cannot be evaluated: no dated stage-entry evidence is recorded.' : 'Stage inactivity threshold: '+s.threshold+' calendar days. Messages do not reset the stage-entry date.';
     return `<div class="f02-detail" data-f02-render="detail" data-f02-ref="${esc(s.reference)}">
       <div class="f02-last-update"><span>Last updated</span>${updated(s,false,false)}${s.updateSummary && s.updateSummary !== 'Work order activity' ? `<span>${esc(s.updateSummary)}</span>` : ''}</div>
-      <goa-details heading="Timing monitoring" mt="xs" mb="none"><p>${esc(note)}</p>${s.stage !== 'Closed' && !s.confirmedDate ? '<p>Only confirmed delivery dates can be overdue. Required dates and estimates are shown in Request Summary.</p>' : ''}</goa-details>
+
     </div>`;
   }
   function alerts(s) {

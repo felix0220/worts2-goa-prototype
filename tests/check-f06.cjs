@@ -193,6 +193,8 @@ async function notificationLinks(page, browser) {
   await page.keyboard.press('Enter');
   const native = await focusedQuestion(page, 'PR-2026-1038');
   assert.match(await native.textContent(), /number of workstations/);
+  assert.equal(await page.locator('.process-thread').getByText(/Please confirm the number of workstations affected/).count(), 1);
+  assert.equal(await page.locator('#activity-events').getByText(/Please confirm the number of workstations affected/).count(), 0);
   assert.match(await page.locator('.f02-overview').first().textContent(), /Jordan Bennett/);
   await shot(page, 'desktop-update-reply');
 
@@ -283,7 +285,7 @@ async function notificationLinks(page, browser) {
   await coordinatedReply.click();
   const coordinatedQuestion = await focusedQuestion(page, 'PR-2026-1060');
   assert.match(await coordinatedQuestion.innerText(), /confirm the fictional reception dimensions/);
-  const coordinatedForm = page.locator('#cmac-messages form');
+  const coordinatedForm = page.getByRole('dialog', { name: 'Messages', exact: true }).getByRole('form', { name: 'Reply to FRC' });
   assert.equal(await coordinatedForm.locator('goa-textarea[name="message-note"] textarea').isVisible(), true);
   await go(page, '/request/PR-2026-1027/activity');
   await page.locator('#furniture-coordination[data-ref="PR-2026-1027"]').waitFor();
