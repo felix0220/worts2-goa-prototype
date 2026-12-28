@@ -6,13 +6,19 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[character]));
   const currency = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
-  const money = cents => currency.format(cents / 100);
-  const timestamp = time => new Date(time).toLocaleString('en-CA', {
-    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto'
-  });
+  const money = cents => Number.isFinite(cents) ? currency.format(cents / 100) : 'Not recorded';
+  function timestamp(time) {
+    // Staff and requester pages share the work-order formatter. The external page has no status store.
+    if (window.WORTS_REQUEST_STATUS?.format) return window.WORTS_REQUEST_STATUS.format(time);
+    if (!time || !Number.isFinite(Date.parse(time))) return 'Not recorded';
+    return new Intl.DateTimeFormat('en-CA', {
+      year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+      timeZone: window.WORTS_TIMING?.policy()?.timeZone || 'America/Edmonton', timeZoneName: 'short'
+    }).format(new Date(time));
+  }
   const button = (label, action, type = 'primary', value = '') =>
     '<goa-button type="' + type + '" data-demo-action="' + esc(action) +
-      '" data-value="' + esc(value) + '">' + esc(label) + '</goa-button>';
+      '" data-value="' + esc(value) + '"><span class="furniture-action-label">' + esc(label) + '</span></goa-button>';
   const badge = (label, type = 'information') =>
     '<goa-badge type="' + type + '" content="' + esc(label) + '"></goa-badge>';
   const icon = name => '<goa-icon type="' + name + '" size="medium" aria-hidden="true"></goa-icon>';
@@ -56,23 +62,41 @@
 
   function facts(request, deliveryTiming = window.WORTS_REQUEST_STATUS.forReference(request.id, {record:request}).deliveryTiming) {
     const info = request.facts;
+    const types = info.typeDifference;
     const fields = [
-      ['Furniture', info.items?.length ? info.items.map(l=>l.quantity+' × '+l.name).join('; ') : info.quantity + ' × ' + info.item], ['Request type', info.subtype],
+      ['Request type', info.subtype],
       ['Receiving location', [info.building, info.room].filter(Boolean).join(' · ')]
     ];
+    if (!info.items?.length) fields.unshift(['Furniture', [info.quantity, info.item].filter(Boolean).join(' × ') || 'See request details']);
     const preferred = request.preferenceSnapshot || demo.asset(request.preference);
     if (preferred && !info.items?.length) fields.push(['Preferred item', preferred.name + ' · ' + preferred.id]);
     return '<dl class="furniture-specs furniture-facts">' + fields.map(([name, value]) =>
       '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>').join('') + '</dl>' +
       (window.WORTS_TIMING ? WORTS_TIMING.summary(info,{proposal:request.proposals.at(-1),reference:request.id,deliveryTiming}) : '') +
+      (types ? `<goa-callout class="type-check" type="important" heading="Request types differ" maxwidth="100%">
+        Submitted as ${esc(types.submitted)}. The FRC record says ${esc(types.received)}.
+        The coordinator needs to confirm the source before quoting.</goa-callout>` : '') +
       (info.description ? '<p class="furniture-copy">' + esc(info.description) + '</p>' : '') +
-      (info.attachments.length ? '<p class="furniture-meta">Attachments · ' +
-        info.attachments.map(file => esc(file.name)).join(', ') + '</p>' : '') +
-      (info.items?.length ? requestedItems(info.items) : request.preferenceSnapshot ? preferredItem(request.preferenceSnapshot, info.quantity) : '');
+      (info.items?.length ? requestedItems(info.items) : request.preferenceSnapshot ? preferredItem(request.preferenceSnapshot, info.quantity) : '') +
+      (info.attachments?.length ? `<section class="request-files"><h3>Attachments</h3>${window.FurnitureCmacUI.evidence(info.attachments, request.id, true)}</section>` : '');
   }
 
-  function requestedItems(lines) {
-    return '<div class="furniture-request-lines" role="list" aria-label="Requested furniture">'+lines.map(l=>`<article class="furniture-request-line" role="listitem" data-requested-item="${esc(l.id)}"><img src="${esc(l.image?.src || ('assets/'+l.photo+'.jpg'))}" width="104" height="64" alt="${esc(l.name)}"><div><h3>${esc(l.quantity)} × ${esc(l.name)}</h3><p class="furniture-meta">${esc(l.id)} · ${esc(l.kind)} · No charge</p><p class="furniture-meta">${l.width} × ${l.depth} mm · ${esc(l.condition)}</p><goa-details heading="Specifications for ${esc(l.name)}">${specs(l)}</goa-details></div></article>`).join('')+'</div>';
+  function requestedItems(lines, draft) {
+    return `<div class="furniture-request-lines" role="list" aria-label="Requested furniture">${lines.map(item => {
+      const bought = item.type === 'New';
+      const src = photoSource(item);
+      const required = draft && WORTS_TIMING.separate(draft)
+        ? WORTS_TIMING.value(draft, bought ? 'dateNew' : 'dateRecycled') : '';
+      const facts = [item.id && !bought ? item.id : '', item.width && item.depth ? item.width + ' × ' + item.depth + ' mm' : '', item.condition].filter(Boolean);
+      return `<article class="furniture-request-line" role="listitem" data-requested-item="${esc(item.id || '')}">
+        ${src ? `<img src="${esc(src)}" width="104" height="64" alt="">` : '<div class="f03-image-unavailable"><span>No image shown</span></div>'}
+        <div><div class="requirement-title"><h3>${esc(item.quantity)} × <span>${esc(item.name)}</span></h3>
+          <goa-badge type="${bought ? 'information':'success'}" emphasis="subtle" content="${bought ? 'New' : 'Recycled · No charge'}"></goa-badge></div>
+          ${required ? `<p class="requested-by">Required on site · <time datetime="${esc(required)}">${esc(required)}</time></p>` : ''}
+          ${facts.length ? `<p class="furniture-meta">${esc(facts.join(' · '))}</p>` : ''}
+          ${src ? `<goa-details heading="Specifications for ${esc(item.name)}">${specs(item)}</goa-details>` : ''}
+        </div></article>`;
+    }).join('')}</div>`;
   }
   function preferredItem(item, quantity) {
     return `<section class="furniture-card furniture-preference-summary"><h3>Preferred recycled furniture</h3><div class="furniture-line-grid">${photo(item)}<div><h4>${esc(item.name)}</h4><p class="furniture-meta">${esc(item.id)} · Catalogue revision ${esc(item.revision || 'Not recorded')}</p><p><strong>${esc(quantity)} requested · No charge</strong></p><p>${item.width} × ${item.depth} mm · ${esc(item.condition)} condition</p><p class="furniture-meta">Preference only. The furniture team confirms availability and the proposed quantity.</p></div></div><goa-details heading="Preferred item specifications">${specs(item)}</goa-details></section>`;
@@ -88,12 +112,13 @@
   }
 
   function thread(request) {
+    if (!request.thread.length) return '<goa-details class="frc-no-messages" heading="Conversation (0)" maxwidth="100%"><p>No messages yet.</p></goa-details>';
     return '<section class="furniture-card conversation"><h2>Conversation</h2>' +
-      (request.thread.length ? '<ol class="furniture-thread">' + request.thread.map(message =>
+      '<ol class="furniture-thread">' + request.thread.map(message =>
         '<li><div class="furniture-thread-head"><strong>' + esc(message.actor) + '</strong><time datetime="' +
         esc(message.at) + '">' + timestamp(message.at) + '</time></div><p>' + esc(message.text) + '</p>' +
         (message.files?.length ? window.FurnitureCmacUI.evidence(message.files, request.id) : '') + '</li>').join('') +
-        '</ol>' : '<p class="furniture-meta">Messages about this request will appear here.</p>') + '</section>';
+        '</ol></section>';
   }
 
   function feedback(request) {
@@ -107,43 +132,58 @@
       '</goa-callout>';
   }
 
-  function quote(rawProposal) {
-    const proposal = window.WORTS_PRICING?.normalize(rawProposal) || rawProposal;
-    const totals = proposal.totals || demo.totals(proposal.lines);
+  function proposalCosts(proposal, external = false) {
+    const { totals, lines } = proposal;
     const recycled = totals.quantity - totals.newQuantity;
-    const chairs = proposal.lines.every(item => /chair/i.test(item.kind || item.name));
-    const itemNoun = chairs ? 'chairs' : 'items';
-    const summary = totals.newQuantity > 0 ?
-      '<div class="furniture-quote-total"><div><span class="furniture-meta">' + (chairs ? 'Estimated new-chair total' : 'Estimated new-furniture total') + ' · CAD</span><strong>' +
-      money(totals.furniture + totals.delivery) + '</strong></div>' +
-      '<dl><div><dt>New ' + itemNoun + ' · ' + totals.newQuantity + '</dt><dd>' + money(totals.furniture) + '</dd></div>' +
-      '<div><dt>New-item delivery</dt><dd>' + money(totals.delivery) + '</dd></div>' +
-      (recycled ? '<div><dt>Recycled ' + itemNoun + ' · ' + recycled + '</dt><dd>No charge</dd></div>' : '') +
-      '</dl></div><p class="furniture-meta">Tax treatment: ' + esc(proposal.taxBasis || 'Not recorded') + '. Availability and delivery dates are confirmed separately.</p>' :
-      '<div class="furniture-card"><p><strong>' + totals.quantity + (chairs ? (totals.quantity === 1 ? ' recycled chair' : ' recycled chairs') : (totals.quantity === 1 ? ' recycled furniture item' : ' recycled furniture items')) +
-      '</strong> · Provided by the warehouse at no charge</p>' +
-      '<p class="furniture-meta">Availability and delivery dates are confirmed separately.</p></div>';
-    return '<section class="furniture-quote f03-proposal">' + summary +
-      proposal.lines.map(item => proposalLine(item)).join('') + '</section>';
+    if (!lines.length) return '<p class="furniture-meta">Estimate not recorded.</p>';
+    if (lines.every(line => line.type === 'Recycled')) {
+      return `<section class="warehouse-price" aria-label="Proposal costs">
+        <goa-badge type="success" emphasis="subtle" content="No charge"></goa-badge>
+        <span>Warehouse reuse · Availability and delivery are confirmed separately.</span>
+      </section>`;
+    }
+    const chairs = lines.every(item => /chair/i.test(item.kind || item.name));
+    const noun = chairs ? 'chairs' : 'items';
+    return `<section class="furniture-quote-total" aria-label="Proposal costs">
+      <div><span class="furniture-meta">Estimated total · CAD</span>
+        <strong>${money(proposal.total)}</strong></div>
+      ${rows([[`New ${noun} · ${totals.newQuantity}`, money(totals.furniture)], ['New-item delivery', money(totals.delivery)],
+        ...(recycled ? [[`Recycled ${noun} · ${recycled}`, 'No charge']] : [])])}
+    </section>
+    <p class="furniture-meta">Tax treatment: ${esc(proposal.taxBasis)}. ${external
+      ? 'Availability and delivery are confirmed separately.' : esc(proposal.costSource)}</p>`;
+  }
+
+  function quote(rawProposal) {
+    const proposal = window.WORTS_PRICING.normalize(rawProposal);
+    return `<section class="furniture-quote f03-proposal">${proposalCosts(proposal, true)}
+      ${proposal.lines.map(item => proposalLine(item)).join('')}</section>`;
   }
 
   function clientProposal({ ref, title, proposal }, recipient, note, heading = 'h2') {
     return `<section class="furniture-stack f04-client-proposal" aria-label="Client-facing proposal">
-      <header><p class="furniture-meta">${esc(ref)}<span data-f04-recipient>${recipient ? ' · For ' + esc(recipient) : ''}</span></p>
-      <${heading}>Review furniture proposal</${heading}><p>${esc(title)}</p><p>Proposal version: ${esc(proposal.version)}</p></header>
-      <goa-callout type="information" heading="What is requested"><p data-f04-note>${esc(note || 'Review the dimensions, condition and quantities before confirming the selection.')}</p></goa-callout>
+      <header>
+        <p class="furniture-meta">${esc(ref)} · Version ${esc(proposal.version)}<span data-f04-recipient>${recipient ? ' · For ' + esc(recipient) : ''}</span></p>
+        <${heading}>Review furniture proposal</${heading}><p>${esc(title)}</p>
+      </header>
+      <goa-callout type="information" heading="${note ? 'Message for you' : 'What to check'}">
+        <div class="decision-lead">
+          <p data-f04-note>${esc(note || 'Check the size, condition and quantity of each item. Confirm the selection or tell us what to change.')}</p>
+          ${heading === 'h1' ? '<goa-button id="go-to-response" type="secondary">Go to response</goa-button>' : ''}
+        </div>
+      </goa-callout>
       ${quote(proposal)}
     </section>`;
   }
 
   const documentColumns = ['Item and specifications', 'Qty', 'Furniture', 'Delivery', 'Estimated delivery'];
-  function documentRow(item) {
+  function documentRow(item, pureRecycle) {
     const recycled = item.type === 'Recycled';
     return {
       image: photoSource(item),
-      type: item.type + (item.id.startsWith('proposal-line-') ? '' : ' · ' + item.id),
+      type: item.type + (item.id.startsWith('proposal-line-') || item.id === 'requested-purchase' ? '' : ' · ' + item.id),
       specs: itemSpecifications(item),
-      facts: [String(item.quantity), recycled ? 'No charge' : money(item.furnitureTotal),
+      facts: [String(item.quantity), recycled ? (pureRecycle ? '—' : 'No charge') : money(item.furnitureTotal),
         recycled ? '—' : money(item.deliveryTotal), deliveryEstimate(item)]
     };
   }
@@ -162,7 +202,7 @@
       <table class="f04-line-items">
         <thead><tr>${documentColumns.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
         ${proposal.lines.map(item => {
-          const { image, type, specs, facts } = documentRow(item);
+          const { image, type, specs, facts } = documentRow(item, !proposal.totals.newQuantity);
           return `<tbody>
             <tr><th scope="rowgroup" rowspan="2">
               <div><strong>${esc(item.name)}</strong><p>${esc(type)}</p></div>
@@ -211,6 +251,10 @@
       ${proposalPaper(snapshot, recipient)}</main><script src="product-goa.js"><\/script></body></html>`;
   }
 
+  function proposalScope() {
+    return '<p class="furniture-meta f04-scope">Clients see the proposal and your message. Request files and notes stay internal.</p>';
+  }
+
   function proposalAttachment(ref, actionAttribute) {
     return `<div class="f04-share-document">
       <div class="f04-attachment-label"><goa-icon type="document-text" size="medium" aria-hidden="true"></goa-icon>
@@ -224,8 +268,8 @@
 
   function shareHint(mode) {
     const text = mode === 'links'
-      ? 'Creates a link for each client in this browser. No email is sent.'
-      : 'Saves to your outbox on this device. No email is sent.';
+      ? 'Create response links for this browser. No email is sent.'
+      : 'Save a copy on this device. You will need to send it yourself.';
     return `<p class="f04-share-hint">${text}</p>`;
   }
   function proposalRecipients(contacts) {
@@ -240,7 +284,8 @@
   }
 
   function proposalMessage(name, message = '') {
-    return `<goa-form-item label="Message to the client (optional)">
+    return `<goa-form-item label="Message to the client" requirement="optional"
+          helptext="What should the client check? Your message is separate from the PDF.">
       <goa-textarea name="${esc(name)}" value="${esc(message)}" rows="2" width="100%" maxwidth="100%"
         arialabel="Message to the client (optional)"></goa-textarea>
     </goa-form-item>`;
@@ -333,7 +378,7 @@
       pdf.setFont('helvetica', 'bold').setFontSize(10);
       const title = pdf.splitTextToSize(item.name, widths[0] - 12);
       pdf.setFont('helvetica', 'normal').setFontSize(9);
-      const { image, type, specs, facts } = documentRow(item);
+      const { image, type, specs, facts } = documentRow(item, !proposal.totals.newQuantity);
       const thumbnail = await proposalThumbnail(image);
       const details = [type,
         ...(specs.length ? specs.map(([label, value]) => label + ': ' + value) : ['No specifications supplied.']),
@@ -457,7 +502,7 @@
     const dimensions = item.width && item.depth ? item.width + ' × ' + item.depth + ' mm' : '';
     const specRows = itemSpecifications(item);
     return `<article class="furniture-card furniture-line">
-      <div class="furniture-card-heading"><div>${!item.id.startsWith('proposal-line-') ? `<p class="furniture-meta">${esc(item.id)}</p>` : ''}
+      <div class="furniture-card-heading"><div>${item.id !== 'requested-purchase' && !item.id.startsWith('proposal-line-') ? `<p class="furniture-meta">${esc(item.id)}</p>` : ''}
       <h3>${esc(item.quantity)} × ${esc(item.name)}</h3></div>
       ${badge(item.type, recycled ? 'success' : 'information')}</div>
       <div class="furniture-line-grid">
@@ -467,9 +512,8 @@
           ${item.seat ? `<p>Seat height: ${esc(item.seat)} mm</p>` : ''}
           ${item.upholstery ? `<p>${esc(item.upholstery)}</p>` : ''}
           ${item.condition ? `<p>Condition: ${esc(item.condition)}</p>` : ''}
-          ${matchText !== undefined ? `<p class="furniture-copy"><strong>Match to request</strong><br>${esc(matchText)}</p>` : ''}
-          ${rows(recycled ? [['Furniture cost', 'No charge']] :
-            [['Furniture estimate', money(item.furnitureTotal)], ['Delivery estimate', money(item.deliveryTotal)]])}
+          ${matchText !== undefined ? `<p class="furniture-copy"><strong>Match to request</strong> <span class="furniture-meta">· Internal only</span><br>${esc(matchText)}</p>` : ''}
+          ${recycled ? '' : rows([['Furniture estimate', money(item.furnitureTotal)], ['Delivery estimate', money(item.deliveryTotal)]])}
         </div>
       </div>
       ${specRows.length || item.note ? `<goa-details heading="All dimensions, condition and specifications">
@@ -490,17 +534,9 @@
       [item.quantity, item.name].filter(Boolean).join(' × ')).join(', ');
     const estimate = deliveryTiming?.estimated;
     const booking = timing.confirmedDelivery(deliveryTiming);
-    const { totals } = proposal;
-
     return `<div class="f03-proposal furniture-stack">
       <p><strong>Requested furniture</strong> · ${esc(requestedItems || 'Not recorded')}</p>
-      <section class="furniture-quote-total" aria-label="Proposal costs">
-        <div><span class="furniture-meta">${totals.newQuantity ? 'Estimated total · CAD' : 'Recycled warehouse furniture'}</span>
-        <strong>${totals.newQuantity ? money(proposal.total) : 'No charge'}</strong></div>
-        ${totals.newQuantity ? rows([['New furniture', money(totals.furniture)], ['New-item delivery', money(totals.delivery)],
-          ...(totals.quantity > totals.newQuantity ? [['Recycled furniture', 'No charge']] : [])]) : ''}
-      </section>
-      ${totals.newQuantity ? `<p class="furniture-meta">Tax treatment: ${esc(proposal.taxBasis)}. ${esc(proposal.costSource)}</p>` : ''}
+      ${proposalCosts(proposal)}
       ${proposal.lines.map(item => {
         const required = timing.value(facts, timing.separate(facts) ? (item.type === 'Recycled' ? 'dateRecycled' : 'dateNew') : 'date');
         return proposalLine(item, {
@@ -517,12 +553,13 @@
   }
 
   function submittedFacts(r, snapshot) {
+    const facts = demo.submittedFacts(r, snapshot);
     return {
-      ...r.facts,
+      ...facts,
       ...window.WORTS_TIMING?.toFacts(snapshot),
       subtype: snapshot.subtype || r.facts.subtype,
       item: snapshot.item || r.facts.item,
-      quantity: snapshot.quantity || r.facts.quantity,
+      quantity: facts.items?.length ? facts.quantity : snapshot.quantity || facts.quantity,
       building: snapshot.building || r.facts.building,
       room: snapshot.floor || r.facts.room,
       needed: snapshot.date || r.facts.needed
@@ -570,6 +607,6 @@
 
   window.FurnitureView = {
     esc, money, timestamp, button, badge, icon, photo, specs, catalogueCard, facts, preferredItem, requestedItems, status,
-    thread, feedback, quote, clientProposal, openProposalPDF, proposalPDFAction, proposalAttachment, shareHint, proposalRecipients, proposalMessage, selectedRecipients, shareConfirmation, proposalDetails, submittedFacts, coordinatedProposal, requestPanel, messageField, errorSlot, showError
+    thread, feedback, quote, clientProposal, openProposalPDF, proposalPDFAction, proposalScope, proposalAttachment, shareHint, proposalRecipients, proposalMessage, selectedRecipients, shareConfirmation, proposalDetails, submittedFacts, coordinatedProposal, requestPanel, messageField, errorSlot, showError
   };
 })();

@@ -58,7 +58,7 @@
     const present = new Set(recycled().map(item => groupOf(item.kind)));
     const groups = [...GROUPS.map(([id]) => id), 'other'].filter(id => present.has(id));
     const chip = (id, label) => `<button type="button" class="catalogue-group" data-catalogue-group="${id}" aria-pressed="false"><span>${esc(label)}</span>${id === '*' ? '' : '<span class="catalogue-group-count" data-group-count></span>'}</button>`;
-    return `<div class="catalogue-heading"><h3>Recycled furniture</h3>${badge('No charge', 'success')}</div><p class="furniture-meta catalogue-intro">Search the sample inventory or browse by category. Adding an item doesn't reserve it. The furniture team confirms availability.</p><div data-catalogue-legacy></div><div class="request-inventory-browser"><div class="catalogue-search-bar" role="search" aria-label="Recycled furniture"><goa-form-item class="catalogue-search" label="Search recycled furniture"><goa-input data-catalogue-filter="query" name="catalogue-query" type="search" leadingicon="search" placeholder="Chair, desk, item ID or material" value="${esc(s.query)}" width="100%" debounce="150" arialabel="Search recycled furniture"></goa-input></goa-form-item></div><div class="catalogue-browse" role="group" aria-labelledby="catalogue-browse-label"><div class="catalogue-browse-head"><p class="catalogue-browse-label" id="catalogue-browse-label">Browse by category</p><button type="button" class="catalogue-all" data-catalogue-group="*" aria-pressed="false">View all items</button></div><div class="catalogue-groups">${groups.map(id => chip(id, groupLabel(id))).join('')}</div></div><p class="process-visually-hidden" role="status" aria-live="polite" data-catalogue-live></p><div class="catalogue-active" data-catalogue-active hidden><div class="catalogue-refine">${control('Condition','condition',[['','Any condition'],['Good','Good'],['Fair','Fair']],s.condition)}${control('Sample availability','availability',[['','Any quantity'],['enough','Enough for your quantity'],['available','In sample stock']],s.availability)}${control('Sort by','sort',[['name','Name: A–Z'],['stock','Most available'],['width','Width: smallest first']],s.sort)}</div><div class="catalogue-active-filters" data-catalogue-chips aria-label="Active filters"></div><div class="catalogue-results-toolbar"><p class="catalogue-result-count" data-catalogue-count></p><div class="catalogue-view"><span>View</span><goa-radio-group data-catalogue-filter="layout" name="catalogue-layout" orientation="horizontal" size="compact" value="${s.layout}" arialabel="Inventory view"><goa-radio-item value="grid" label="Grid"></goa-radio-item><goa-radio-item value="list" label="List"></goa-radio-item></goa-radio-group></div></div><div class="furniture-inventory-grid catalogue-results" data-catalogue-results></div></div><p class="catalogue-source-note furniture-meta">Sample inventory and illustrative photos · No live SnapTracker connection.</p></div><div class="catalogue-cart" data-catalogue-selection id="inventory-selection-cart" tabindex="-1"></div>${errorSlot()}`;
+    return `<div class="catalogue-heading"><h3>Recycled furniture</h3>${badge('No charge', 'success')}</div><p class="furniture-meta catalogue-intro">Search or choose a category. The furniture team confirms availability.</p><div data-catalogue-legacy></div><div class="request-inventory-browser"><div class="catalogue-search-bar" role="search" aria-label="Recycled furniture"><goa-form-item class="catalogue-search" label="Search recycled furniture"><goa-input data-catalogue-filter="query" name="catalogue-query" type="search" leadingicon="search" placeholder="Name, ID or material" value="${esc(s.query)}" width="100%" debounce="150" arialabel="Search recycled furniture"></goa-input></goa-form-item></div><div class="catalogue-browse" role="group" aria-labelledby="catalogue-browse-label"><div class="catalogue-browse-head"><p class="catalogue-browse-label" id="catalogue-browse-label">Categories</p><button type="button" class="catalogue-all" data-catalogue-group="*" aria-pressed="false">View all items</button></div><div class="catalogue-groups">${groups.map(id => chip(id, groupLabel(id))).join('')}</div></div><p class="process-visually-hidden" role="status" aria-live="polite" data-catalogue-live></p><div class="catalogue-active" data-catalogue-active hidden><div class="catalogue-refine">${control('Condition','condition',[['','Any condition'],['Good','Good'],['Fair','Fair']],s.condition)}${control('Sample availability','availability',[['','Any quantity'],['enough','Enough for your quantity'],['available','In sample stock']],s.availability)}${control('Sort by','sort',[['name','Name: A–Z'],['stock','Most available'],['width','Width: smallest first']],s.sort)}</div><div class="catalogue-active-filters" data-catalogue-chips aria-label="Active filters"></div><div class="catalogue-results-toolbar"><p class="catalogue-result-count" data-catalogue-count></p><div class="catalogue-view"><span>View</span><goa-radio-group data-catalogue-filter="layout" name="catalogue-layout" orientation="horizontal" size="compact" value="${s.layout}" arialabel="Inventory view"><goa-radio-item value="grid" label="Grid"></goa-radio-item><goa-radio-item value="list" label="List"></goa-radio-item></goa-radio-group></div></div><div class="furniture-inventory-grid catalogue-results" data-catalogue-results></div></div><p class="catalogue-source-note furniture-meta">Sample inventory and illustrative photos · No live SnapTracker connection.</p></div><div class="catalogue-cart" data-catalogue-selection id="inventory-selection-cart" tabindex="-1"></div>${errorSlot()}`;
   }
   // `ignoreGroup` gives the facet counts: what each category would show for the current search and filters.
   function matchingInventory(draft, ignoreGroup = false) {
@@ -105,7 +105,6 @@
     const open = cartOpen();
     selection.classList.toggle('is-collapsed', !open);
     list.hidden = !open;
-    selection.querySelector('.catalogue-cart-note').hidden = !open;
     toggle.textContent = open ? 'Hide list' : 'Edit list';
     toggle.setAttribute('trailingicon', open ? 'chevron-down' : 'chevron-up');
     paintSummary(selection);
@@ -143,14 +142,14 @@
     const selection = panel.querySelector('[data-catalogue-selection]');
     selection.classList.toggle('is-empty', !selected.length);
     if (!selected.length) {
-      if (!selection.querySelector('.catalogue-cart-empty')) selection.innerHTML = '<p class="catalogue-cart-empty">Your list is empty. Search or pick a category to add furniture.</p>';
+      if (!selection.querySelector('.catalogue-cart-empty')) selection.innerHTML = '<p class="catalogue-cart-empty">Choose items to start your warehouse list.</p>';
       paintUndo(selection);
       return;
     }
     let list = selection.querySelector('.catalogue-cart-items'), added = null;
     const mounted = Boolean(list);
     if (!list) {
-      selection.innerHTML = '<div class="catalogue-cart-bar"><div class="catalogue-cart-heading"><h4 data-cart-title></h4><p class="catalogue-cart-summary" data-cart-summary></p></div><span class="catalogue-cart-toggle"><goa-button type="text" size="compact" data-catalogue-action="toggle-cart"></goa-button></span></div><ul class="catalogue-cart-items" id="inventory-selection-list" aria-label="Selected furniture quantities"></ul><p class="catalogue-cart-note furniture-meta"><span class="catalogue-cart-more"></span>Not reserved. Availability to be confirmed.</p>';
+      selection.innerHTML = '<div class="catalogue-cart-bar"><div class="catalogue-cart-heading"><h4 data-cart-title></h4><p class="catalogue-cart-summary" data-cart-summary></p></div><span class="catalogue-cart-toggle"><goa-button type="text" size="compact" data-catalogue-action="toggle-cart"></goa-button></span></div><ul class="catalogue-cart-items" id="inventory-selection-list" aria-label="Selected furniture quantities"></ul><p class="catalogue-cart-note furniture-meta"><span class="catalogue-cart-more"></span>No charge · Items are not reserved.</p>';
       list = selection.querySelector('.catalogue-cart-items');
     }
     // Reconcile by catalogue ID: existing rows are never remounted.
@@ -178,14 +177,20 @@
       if (item.hasAttribute('data-inline-error') && wholeQuantity(line.quantity)) { item.removeAttribute('data-inline-error'); item.removeAttribute('error'); }
     }
     const count = selected.length;
-    selection.querySelector('[data-cart-title]').textContent = 'Your list · ' + count + (count === 1 ? ' item' : ' items');
+    selection.querySelector('[data-cart-title]').textContent = 'Warehouse list';
     const totals = new Map();
     for (const line of selected) if (wholeQuantity(line.quantity)) totals.set(line.snapshot.kind, (totals.get(line.snapshot.kind) || 0) + Number(line.quantity));
     const invalid = selected.filter(l => !wholeQuantity(l.quantity)).length;
     const units = [...totals.values()].reduce((sum, n) => sum + n, 0), target = selection.querySelector('[data-cart-summary]');
     target.dataset.attention = invalid ? invalid + (invalid === 1 ? ' quantity needs' : ' quantities need') + ' a whole number' : '';
-    target.dataset.open = units + (units === 1 ? ' unit' : ' units') + ' · No charge';
-    target.dataset.closed = [...totals].map(([kind, n]) => n + ' × ' + kind).join(' · ');
+    const kind = count === 1 ? selected[0].snapshot.kind : '';
+    const noun = /chair$/i.test(kind) ? 'chair' : /desk$/i.test(kind) ? 'desk' :
+      /table$/i.test(kind) ? 'table' : /cabinet$/i.test(kind) ? 'cabinet' :
+      /workstation$/i.test(kind) ? 'workstation' : 'unit';
+    const total = units + ' ' + noun + (units === 1 ? '' : 's');
+    target.dataset.open = count === 1 ? total : total + ' · ' + count + ' styles';
+    target.dataset.closed = target.dataset.open;
+    target.setAttribute('role', 'status');
     paintUndo(selection);
     syncCartDisclosure(selection);
     if (added) {
@@ -321,7 +326,7 @@
   }
   function addInventory(state) {
     const target=main.querySelector('#sec-furniture'),draft=draftState(),current=target?.querySelector('#furniture-demo-inventory');
-    if(!target||!['Recycle','Combination'].includes(draft.subtype)){current?.remove();return;}
+    if(!target||!target.querySelector('#inventory-primary-slot')||!WORTS_INTAKE.inventoryRoute(draft)){current?.remove();return;}
     const selected=selections(draft),context=JSON.stringify([product.ref,draft.subtype]);
     const panel=current||document.createElement('section');
     if(!current||panel.dataset.catalogueContext!==context){
@@ -438,7 +443,7 @@
       const draft = draftState();
       const legacy=selections(draft)[0];
       const chosen = legacy?.snapshot;
-      const valid = chosen && ['Recycle', 'Combination'].includes(draft.subtype) && window.WORTS_INVENTORY.matches(chosen,draft.item);
+      const valid = chosen && WORTS_INTAKE.inventoryRoute(draft) && window.WORTS_INVENTORY.matches(chosen,draft.item);
       if (review && valid && !Array.isArray(draft.inventorySelections) && !review.querySelector('#furniture-review-choice')) {
         const note = document.createElement('div');
         note.id = 'furniture-review-choice';
@@ -452,7 +457,7 @@
       link.id = 'furniture-demo-receipt';
       link.innerHTML = '<a href="#/request/' + encodeURIComponent(request.id) +
         '/activity">Open furniture coordination</a>';
-      main.querySelector('.receipt-banner').after(link);
+      main.querySelector('.receipt-banner .verification-receipt').append(link);
     }
   }
 

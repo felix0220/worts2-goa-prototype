@@ -35,17 +35,39 @@
   const requireValue = (ok, message) => { if (!ok) throw new Error(message); };
   const event = (actor, text, kind = 'status') => ({ actor, text, kind, at: now() });
 
+  // CMAC, the staff queue and the recipient page must agree on the current version.
+  function decidedElsewhere(r, handoff) {
+    return handoff.kind === 'proposal' && !handoff.response &&
+      !!r.emails?.some(email => email.proposal?.version === handoff.version && email.decision);
+  }
+  function linkUnavailableReason(r, handoff) {
+    if (handoff.revoked) return 'Revoked';
+    if (handoff.kind === 'proposal' && handoff.version == null) return 'Proposal version not recorded';
+    if (handoff.version !== r.proposals?.at(-1)?.version) return 'Proposal version changed';
+    if (decidedElsewhere(r, handoff)) return 'Decision recorded';
+    if (!Number.isFinite(Date.parse(handoff.expires))) return 'Expiry not recorded';
+    if (Date.parse(handoff.expires) <= Date.now()) return 'Expired';
+    return '';
+  }
+  function proposalLinks(r) {
+    const version = r.proposals?.at(-1)?.version;
+    const current = (r.handoffs || []).filter(h => h.kind === 'proposal' && h.version === version);
+    const active = r.stage === 'shared' && !r.fulfilment?.closure
+      ? current.filter(h => !h.response && !linkUnavailableReason(r, h)) : [];
+    return { version, current, active };
+  }
+
   function stageFor(request) {
     const stage = stages[request.stage] || stages.received;
     if (request.stage === 'information') {
       const question = request.thread?.findLast(entry => entry.kind === 'question');
       if (question?.text) return { ...stage, next: question.text };
     }
+    if (incompleteProposal(request)) return { label: 'Proposal incomplete', owner: stages.assigned.owner,
+      next: 'The coordinator needs to account for every requested item.', incomplete: true };
     if (request.stage !== 'shared') return stage;
-    const version = request.proposals?.at(-1)?.version;
+    const { version, current: handoffs, active } = proposalLinks(request);
     if (version == null) return stage;
-    const handoffs = (request.handoffs || []).filter(h => h.kind === 'proposal' && h.version === version);
-    const active = handoffs.filter(h => !h.revoked && !h.response && Date.parse(h.expires) > Date.now());
     if (handoffs.length && !active.length) {
       return { ...stage, owner: stages.ready.owner, needsProposalLink: true,
         next: 'Create a new proposal link for the client, or record their decision if it arrived by email.' };
@@ -125,6 +147,100 @@
     save(state);
   }
 
+  // Project a submitted snapshot without rewriting legacy receipts or stored handoffs.
+  // A typed purchase is its own requirement. It is never a warehouse SKU.
+  const purchaseKey = 'requested-purchase';
+  function submittedFacts(request, draft = window.WORTS_PRODUCT?.initial(request.id)?.order?.snapshot) {
+    const original = request.facts;
+    if (!draft) return original;
+    const files = new Map((draft.files || []).map(file => [file.id, file]));
+    const attachments = (original.attachments || []).map(file => {
+      const source = file.id && files.get(file.id);
+      return source ? { ...file, name: source.name ?? file.name, docType: source.docType ?? file.docType } : file;
+    });
+    const facts = { ...original, attachments };
+    if (draft.subtype && original.subtype && draft.subtype !== original.subtype && !facts.typeDifference) {
+      facts.typeDifference = { submitted: draft.subtype, received: original.subtype };
+    }
+    const intake = window.WORTS_INTAKE;
+    if (draft.subtype !== 'Combination' || !intake?.inScope(draft) || !intake.hasBoth(draft) ||
+        !clean(draft.newItem) || !/^[1-9]\d*$/.test(String(draft.newQuantity)) ||
+        !Number.isSafeInteger(Number(draft.newQuantity))) return facts;
+    const warehouse = (original.items || []).filter(item => item.type === 'Recycled');
+    if (!warehouse.length) {
+      for (const line of catalogue.selections(draft)) warehouse.push({ ...line.snapshot, quantity: Number(line.quantity) });
+    }
+    // Pre-grid drafts may have only a typed kind and quantity.
+    if (!warehouse.length && draft.item && Number(draft.quantity) > 0) {
+      warehouse.push({ name: draft.item, kind: draft.item, quantity: Number(draft.quantity), type: 'Recycled' });
+    }
+    if (!warehouse.length) return facts;
+    const name = clean(draft.newItem);
+    const purchase = { id: purchaseKey, name, kind: name, type: 'New', quantity: Number(draft.newQuantity) };
+    facts.items = [...warehouse, purchase];
+    facts.quantity = facts.items.reduce((sum, line) => sum + Number(line.quantity), 0);
+    return facts;
+  }
+
+  const purchaseFor = facts => facts.items?.find(line => line.id === purchaseKey);
+  function estimateFor(purchase, values) {
+    const fieldError = (field, message) => { throw Object.assign(new Error(message), { field: 'purchase-' + field }); };
+    const amount = (field, label, allowZero = false) => {
+      const v = clean(values?.[field]);
+      const cents = Math.round(Number(v) * 100);
+      if (!/^\d+(?:\.\d{1,2})?$/.test(v) || (!allowZero && cents <= 0) ||
+          !Number.isSafeInteger(cents * purchase.quantity)) {
+        fieldError(field, 'Enter ' + label + ' per item' + (allowZero ? ' or 0.' : ' above zero.'));
+      }
+      return cents;
+    };
+    const unit = amount('unit', 'the furniture estimate');
+    const delivery = amount('delivery', 'the delivery estimate', true);
+    requireValue(Number.isSafeInteger((unit + delivery) * purchase.quantity), 'Check the quantity and estimates.');
+    const result = { ...purchase, unit, delivery, condition: 'New', note: clean(values.specification),
+      matchNote: clean(values.matchNote), timing: clean(values.timing, 160) };
+    for (const field of ['width','depth','height']) {
+      const mm = clean(values[field]);
+      if (!mm) continue;
+      if (!/^\d+(\.\d+)?$/.test(mm) || !(Number(mm) > 0) || !Number.isFinite(Number(mm))) {
+        fieldError(field, 'Enter a positive ' + field + ' in millimetres.');
+      }
+      result[field] = Number(mm);
+    }
+    return result;
+  }
+
+  function coverageIssue(facts, lines) {
+    const total = lines.reduce((n, line) => n + line.quantity, 0);
+    if (!facts.items?.length) return total > 0 && total === facts.quantity ? '' :
+      'The proposal quantity must match the ' + facts.quantity + ' requested items.';
+    const mixed = purchaseFor(facts);
+    const key = line => mixed ? JSON.stringify([line.type, line.kind]) : line.kind;
+    const count = rows => {
+      const totals = new Map();
+      for (const line of rows) totals.set(key(line), (totals.get(key(line)) || 0) + Number(line.quantity));
+      return totals;
+    };
+    const requested = count(facts.items), selected = count(lines);
+    for (const item of facts.items) {
+      const n = requested.get(key(item));
+      if (n !== (selected.get(key(item)) || 0)) {
+        return 'Match each requested furniture type: ' + n + ' × ' + item.kind +
+          (mixed ? ' (' + item.type.toLowerCase() + ')' : '') + ' required, ' +
+          (selected.get(key(item)) || 0) + ' included.';
+      }
+    }
+    if (total !== facts.quantity || requested.size !== selected.size) return 'Choose only the requested items and quantities.';
+    return '';
+  }
+
+  function incompleteProposal(request) {
+    const latest = request.proposals?.at(-1);
+    if (!latest || request.stage !== 'ready') return '';
+    const facts = submittedFacts(request);
+    return purchaseFor(facts) ? coverageIssue(facts, latest.lines) : '';
+  }
+
   function importSubmission(id, order) {
     const state = get();
     if (state.requests.some(request => request.id === id)) return;
@@ -133,7 +249,7 @@
       title: clean(draft.title, 180), subtype: clean(draft.subtype), item: clean(draft.item),
       quantity: Number(draft.quantity), building: clean(draft.building), room: clean(draft.floor),
       needed: clean(draft.date), description: clean(draft.description),
-      attachments: draft.files.map(file => ({ id: file.id, owner: id, name: clean(file.name, 180), size: file.size, type: file.type, ...(file.assetText !== undefined ? { assetText: file.assetText } : {}) }))
+      attachments: draft.files.map(file => ({ id: file.id, owner: id, name: String(file.name ?? ''), size: file.size, type: file.type, ...(file.assetText !== undefined ? { assetText: file.assetText } : {}) }))
     };
     Object.assign(facts,window.WORTS_TIMING?.toFacts(draft)||{});
     if (catalogue.held(draft)) facts.items = catalogue.selections(draft).map(l=>({...clone(l.snapshot),quantity:Number(l.quantity)}));
@@ -141,7 +257,7 @@
     const item = asset(selected);
     const preferenceId = ['Recycle', 'Combination'].includes(facts.subtype) &&
       catalogue.matches(item || {}, facts.item) && item ? item.id : '';
-    const imported = newRequest(id, facts, preferenceId);
+    const imported = newRequest(id, submittedFacts({id, facts}, draft), preferenceId);
     if (preferenceId) imported.preferenceSnapshot = draft.inventoryPreferenceSnapshot?.id === preferenceId ? clone(draft.inventoryPreferenceSnapshot) : catalogue.snapshot(preferenceId);
     state.requests.unshift(imported);
     save(state);
@@ -180,7 +296,7 @@
         request.activity.push(event('Jordan Bennett · FRC', 'Assigned the request to Joy, Furniture Coordinator.'));
         break;
       case 'prepare': {
-        requireValue(['assigned', 'changes'].includes(request.stage), 'This request is not ready for proposal preparation.');
+        requireValue(['assigned', 'changes'].includes(request.stage) || incompleteProposal(request), 'This request is not ready for proposal preparation.');
         const lines = inventory.flatMap(item => {
           const quantity = Number(input.quantities?.[item.id] || 0);
           requireValue(Number.isInteger(quantity) && quantity >= 0, 'Enter whole quantities of zero or more.');
@@ -191,18 +307,14 @@
           const matchNote = String(input.matchNotes?.[item.id] || '').trim();
           return [matchNote ? { ...line, matchNote } : line];
         });
-        requireValue(lines.length && lines.reduce((total, line) => total + line.quantity, 0) === request.facts.quantity,
-          'The proposal quantity must match the ' + request.facts.quantity + ' requested items.');
-        if (request.facts.items?.length) {
-          const required = new Map();
-          for (const line of request.facts.items) required.set(line.kind,(required.get(line.kind)||0)+line.quantity);
-          const proposed = new Map();
-          for (const line of lines) proposed.set(line.kind,(proposed.get(line.kind)||0)+line.quantity);
-          requireValue([...required].every(([kind,quantity])=>proposed.get(kind)===quantity) && [...proposed.keys()].every(kind=>required.has(kind)),
-            'Match each requested furniture type: '+[...required].map(([kind,n])=>n+' × '+kind).join(', ')+'.');
-        }
+        const facts = submittedFacts(request);
+        const purchase = purchaseFor(facts);
+        if (purchase) lines.push(estimateFor(purchase, input.purchase));
+        const issue = coverageIssue(facts, lines);
+        requireValue(!issue, issue);
         const version = (request.proposals.at(-1)?.version || 0) + 1;
         const proposal = proposalRecord(version, lines);
+        if (purchase) proposal.costSource = 'Coordinator estimate';
         request.proposals.push(proposal);
         request.stage = 'ready';
         request.activity.push({ ...event(proposal.preparedBy, 'Prepared proposal v' + version + ' for Kevin.', 'proposal'), proposalVersion: version });
@@ -210,6 +322,7 @@
       }
       case 'share': {
         requireValue(request.stage === 'ready', 'The current proposal has already been shared or is unavailable.');
+        requireValue(!incompleteProposal(request), 'The coordinator must cover all requested items before sharing.');
         requireValue(input.recipient === people.client.email, 'Choose Morgan Lee as the recipient.');
         const proposal = request.proposals.at(-1);
         request.emails.push(emailRecord(request, proposal, message));
@@ -252,5 +365,6 @@
     }, { furniture: 0, delivery: 0, quantity: 0, newQuantity: 0 });
   }
 
-  window.FurnitureDemo = { key, people, proposalRecipients, inventory, stages, stageFor, get, asset, act, preference, importSubmission, totals };
+  window.FurnitureDemo = { key, people, proposalRecipients, inventory, stages, stageFor, proposalLinks, linkUnavailableReason, decidedElsewhere, get, asset, act, preference, importSubmission, totals,
+    submittedFacts, purchaseFor, estimateFor, coverageIssue, incompleteProposal };
 })();

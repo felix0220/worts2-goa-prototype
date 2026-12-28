@@ -45,6 +45,42 @@
       return { ...l, accepted, damaged, unconfirmed, outstanding: Math.max(0, l.quantity - accepted) };
     });
   }
+  // Give a count only when the active issue has an unambiguous receiving record.
+  // Never add historical damage to a replacement, or infer missing units from stock.
+  function receivingOverview(r) {
+    if (!r?.fulfilment) return null;
+    const f = r.fulfilment, issues = (f.issues || []).filter(i => !i.resolved);
+    const rows = summary(r);
+    if (!issues.length || !rows.length || f.closure) return null;
+    const batches = f.deliveries || [];
+    // A clamped outstanding count cannot prove completion. Check every receipt
+    // against its own batch, including any later replacement.
+    if (rows.some(row => row.accepted > row.quantity || row.unconfirmed)) return null;
+    for (const batch of batches) {
+      const seen = new Set();
+      if (!batch.receipt?.lines?.length || batch.receipt.lines.length !== batch.lines.length) return null;
+      for (const item of batch.receipt.lines) {
+        const delivered = batch.lines.find(l => l.id === item.id);
+        if (!delivered || seen.has(item.id) || !rows.some(row => row.id === item.id) ||
+            ![item.damaged, item.missing, item.accepted].every(n => Number.isSafeInteger(n) && n >= 0) ||
+            item.damaged + item.missing + item.accepted !== delivered.quantity) return null;
+        seen.add(item.id);
+      }
+    }
+    if (batches.length && rows.every(row => row.quantity > 0 && row.accepted === row.quantity)) return { canConfirm: true };
+    if (issues.length !== 1) return null;
+    const batch = issues[0].batch ? batches.find(b => b.id === issues[0].batch)
+      : batches.length === 1 && (f.issues || []).length === 1 ? batches[0] : null;
+    if (!batch) return null;
+    const affected = [];
+    for (const item of batch.receipt.lines) {
+      const row = rows.find(l => l.id === item.id);
+      if (item.damaged + item.missing > row.outstanding) return null;
+      if (item.damaged || item.missing) affected.push({ ...item, name:row.name, kind:row.kind });
+    }
+    return affected.length ? { affected } : null;
+  }
+
   function state(r) {
     const f = data(r), rows = summary(r), outstanding = rows.reduce((n, x) => n + x.outstanding, 0);
     const waitingReceipt = (f.deliveries || []).some(b => !b.receipt);
@@ -54,7 +90,7 @@
       const s = D.stageFor(r);
       return { stage: r.stage === 'received' ? 'Submitted' : 'Reviewing', label: s.label, owner: s.owner,
         waiting: s.owner, next: s.next, needsProposalLink: !!s.needsProposalLink,
-        attention: !!s.needsProposalLink || ['information', 'ready'].includes(r.stage) };
+        attention: !s.incomplete && (!!s.needsProposalLink || ['information', 'ready'].includes(r.stage)) };
     }
     if (f.readiness?.confirmed === false && !f.deliveries?.length) return { stage: 'Reviewing', label: 'Authorisation / arrangements pending', owner: 'Joy · Furniture Coordinator', waiting: paid(r) ? 'Purchasing authorisation and availability' : 'Warehouse availability', next: 'The coordinator must record the required authorisation and arrangements before fulfilment starts.', attention: false };
     if (waitingReceipt) return { stage: 'Fulfilling', label: 'Confirm receipt', owner: 'Kevin · CMAC', waiting: 'Receiving-site confirmation', next: 'Check each reported delivery. Confirm accepted quantities or report damage and missing items.', attention: true };
@@ -129,6 +165,15 @@
       f.evidence.push(...files);
     });
   }
+  // Keep internal suitability notes off recipient snapshots. Older handoffs
+  // are filtered on read as well, without mutating the original record.
+  function clientCopy(proposal) {
+    if (!proposal) return null;
+    const result = copy(proposal);
+    for (const item of result.lines || []) delete item.matchNote;
+    return result;
+  }
+
   function share(id, input) {
     const { kind } = input;
     need(['proposal', 'information', 'delivery'].includes(kind), 'Choose a response form.');
@@ -147,13 +192,14 @@
       const proposal = latest(current);
       need(kind !== 'proposal' || proposal, 'No proposal is available.');
       if (kind === 'proposal') {
+        need(!D.incompleteProposal(current), 'The coordinator must cover all requested items before sharing.');
         const duplicates = contacts.filter(contact => (current.handoffs || []).some(h => h.kind === kind &&
           h.version === proposal.version && h.email.toLowerCase() === contact.email.toLowerCase() &&
           !h.response && !h.revoked && Date.parse(h.expires) > Date.parse(at)));
         need(!duplicates.length, 'An open link already exists for ' + duplicates.map(contact => contact.name).join(', ') + '. Copy or revoke that link first.');
         if (current.stage === 'ready') {
           current.emails.push({ id: current.id + '-v' + proposal.version, ref: current.id, title: current.facts.title,
-            to: names, address: contacts.map(person => person.email).join(', '), note, sentAt: at, proposal: copy(proposal), decision: null });
+            to: names, address: contacts.map(person => person.email).join(', '), note, sentAt: at, proposal: clientCopy(proposal), decision: null });
           current.stage = 'shared';
         }
       }
@@ -161,25 +207,18 @@
       const handoffs = current.handoffs ||= [];
       contacts.forEach((contact, index) => handoffs.push({ token: tokens[index], kind, recipient: contact.name, email: contact.email, note, at,
         expires, version: proposal?.version,
-        snapshot: { ref: current.id, title: current.facts.title, proposal: proposal ? copy(proposal) : null }, response: null }));
+        snapshot: { ref: current.id, title: current.facts.title, proposal: kind === 'proposal' ? clientCopy(proposal) : null }, response: null }));
     });
     return input.recipientIds ? tokens : tokens[0];
   }
-  function decidedElsewhere(r, handoff) {
-    return handoff.kind === 'proposal' && !handoff.response &&
-      !!r.emails?.some(email => email.proposal?.version === handoff.version && email.decision);
-  }
-  function linkUnavailableReason(r, handoff) {
-    if (decidedElsewhere(r, handoff)) return 'Decision recorded';
-    if (handoff.revoked) return 'Revoked';
-    if (Date.parse(handoff.expires) <= Date.now()) return 'Expired';
-    if (handoff.version !== latest(r)?.version) return handoff.version == null ? 'Proposal version not recorded' : 'Proposal version changed';
-    return '';
-  }
+  const { decidedElsewhere, linkUnavailableReason } = D;
   function external(token) {
     for (const r of D.get().requests) {
       const h = (r.handoffs || []).find(h => h.token === token);
-      if (h) return { ...copy(h), unavailable: !!linkUnavailableReason(r, h), closed: !!r.fulfilment?.closure, lines: summary(r).map(l => ({ id: l.id, quantity: Math.max(0, l.outstanding - l.unconfirmed), name: l.name })) };
+      if (h) return { ...copy(h), unavailable: !!linkUnavailableReason(r, h),
+        snapshot: { ...copy(h.snapshot), proposal: h.kind === 'proposal' ? clientCopy(h.snapshot.proposal) : null },
+        multipleLinks: h.kind === 'proposal' && D.proposalLinks(r).active.length > 1,
+        closed: !!r.fulfilment?.closure, lines: summary(r).map(l => ({ id: l.id, quantity: Math.max(0, l.outstanding - l.unconfirmed), name: l.name })) };
     }
     return null;
   }
@@ -313,5 +352,5 @@
     localStorage.setItem(D.key, JSON.stringify(state));
     return refs;
   }
-  window.FurnitureFulfilment = { record, data, summary, state, paid, evidence, act, share, decidedElsewhere, linkUnavailableReason, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples, isMessageLog };
+  window.FurnitureFulfilment = { record, data, summary, receivingOverview, state, paid, evidence, act, share, decidedElsewhere, linkUnavailableReason, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples, isMessageLog };
 })();

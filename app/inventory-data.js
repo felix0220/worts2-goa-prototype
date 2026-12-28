@@ -97,7 +97,7 @@
   }
   // A held list applies only to the inventory routes. It stays in the draft if the route changes,
   // so switching back restores it, but it must not describe a purchase or other service.
-  const held=draft=>draft.category==='Furniture'&&['Recycle','Combination'].includes(draft.subtype)&&Array.isArray(draft.inventorySelections)?draft.inventorySelections:null;
+  const held=draft=>draft.category==='Furniture'&&(window.WORTS_INTAKE?.inventoryRoute(draft) ?? ['Recycle','Combination'].includes(draft.subtype))&&Array.isArray(draft.inventorySelections)?draft.inventorySelections:null;
   const matches=(item,kind)=>item.kind===kind||(/chair/i.test(kind||'')&&/chair/i.test(item.kind));
   window.WORTS_INVENTORY=Object.freeze({schemaVersion:1,sample:true,items,get,snapshot,selections,held,matches});
 })();

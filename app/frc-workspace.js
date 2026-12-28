@@ -5,78 +5,157 @@
 
   const demo = window.FurnitureDemo;
   const view = window.FurnitureView;
-  const { esc, button, badge, timestamp, money, messageField, errorSlot } = view;
+  const { esc, button, badge, timestamp, money, errorSlot } = view;
   const main = document.querySelector('#main');
   let selectedRequest = '';
+  let selectedFacts;
   let queueQuery = '';
   let queueStage = 'all';
 
+  const purchaseFields = ['unit', 'delivery', 'width', 'depth', 'height', 'specification', 'timing', 'matchNote'];
+  function purchaseEditor(item, previous) {
+    const { input, text } = window.FurnitureCmacUI;
+    const cost = key => previous?.[key] == null ? '' : (previous[key] / 100).toFixed(2);
+    return `<section class="purchase-estimate" aria-label="New furniture estimate">
+      <div class="requirement-title"><h3>${esc(item.quantity)} × ${esc(item.name)}</h3>${badge('New', 'information')}</div>
+      <div class="purchase-amounts">
+        ${input('purchase-unit', 'Furniture per item (CAD)', cost('unit'))}
+        ${input('purchase-delivery', 'Delivery per item (CAD)', cost('delivery'), 'text', 'Enter 0 for free delivery.')}
+      </div>
+      <goa-details heading="Specifications and timing (optional)">
+        <div class="purchase-specs">
+          ${['width', 'depth', 'height'].map(key => input('purchase-' + key, key[0].toUpperCase() + key.slice(1) + ' (mm)', previous?.[key])).join('')}
+        </div>
+        ${text('purchase-specification', 'Materials and features', previous?.note)}
+        ${input('purchase-timing', 'Estimated delivery', previous?.timing)}
+      </goa-details>
+      ${text('purchase-matchNote', 'Match to request (internal, optional)', previous?.matchNote)}
+    </section>`;
+  }
+
+  function readPurchase() {
+    return Object.fromEntries(purchaseFields.map(key => [key, window.FurnitureCmacUI.read(main, 'purchase-' + key)]));
+  }
+
   function quoteEditor(request) {
     const previous = request.proposals.at(-1)?.lines || [];
-    const requested = request.facts.items || [];
-    const matching = demo.inventory.filter(item => ((requested.length ? requested.some(line=>line.kind===item.kind) : window.WORTS_INVENTORY.matches(item, request.facts.item)) || previous.some(line=>line.id===item.id)) && (request.facts.subtype !== 'Recycle' || item.type === 'Recycled'));
+    const purchase = demo.purchaseFor(request.facts);
+    const requested = (request.facts.items || []).filter(item => item !== purchase);
+    const matching = demo.inventory.filter(item => {
+      if ((purchase || request.facts.subtype === 'Recycle') && item.type !== 'Recycled') return false;
+      return previous.some(line => line.id === item.id) || (requested.length
+        ? requested.some(line => line.kind === item.kind)
+        : window.WORTS_INVENTORY.matches(item, request.facts.item));
+    });
     if (!matching.length) {
       return '<goa-callout type="information" heading="No matching catalogue items">' +
-        'No suitable sample inventory is listed for this furniture type. Specifications and sourcing still need confirmation.' +
+        'Confirm specifications and sourcing with the requester.' +
         '</goa-callout>';
     }
     const preferred = demo.asset(request.preference);
     const defaultQuantity = preferred ? Math.min(preferred.stock, request.facts.quantity) : 0;
     const rows = matching.map(item => {
-      const quantity = previous.length ? (previous.find(line => line.id === item.id)?.quantity || 0) :
-        requested.length ? Math.min(item.stock ?? Infinity, requested.find(line=>line.id===item.id)?.quantity || 0) : item.id === preferred?.id ? defaultQuantity : item.type === 'New' && request.facts.subtype !== 'Recycle' ? request.facts.quantity - defaultQuantity : 0;
-      return '<div class="furniture-estimator-row"><div><h3>' + esc(item.name) + '</h3>' +
-        '<p class="furniture-meta">' + (item.type === 'Recycled' ? 'Recycled · No charge · ' + item.stock + ' sample units' :
-          'New · ' + money(item.unit) + ' furniture + ' + money(item.delivery) + ' delivery per item') + '</p>' +
-        '<goa-details heading="Preview furniture">' + view.photo(item) + view.specs(item) + '</goa-details></div>' +
-        '<label class="furniture-field"><span>Quantity</span><input type="number" inputmode="numeric" min="0" step="1" ' +
-        'data-quantity="' + esc(item.id) + '" aria-label="' + esc(item.name + ' quantity') + '" value="' +
-        quantity + '"></label>' +
-        '<div class="frc-proposal-match"><goa-form-item label="Match to request (optional)" helptext="Describe known similarities, differences or fit checks for this item.">' +
-        '<goa-textarea data-match-note="' + esc(item.id) + '" arialabel="' + esc('Match to request for ' + item.name) +
-        '" value="' + esc(previous.find(line => line.id === item.id)?.matchNote || '') +
-        '" width="100%" maxwidth="100%" rows="2"></goa-textarea></goa-form-item></div></div>';
+      const prior = previous.find(line => line.id === item.id);
+      const expected = requested.find(line => line.id === item.id)?.quantity;
+      const quantity = previous.length ? (prior?.quantity || 0) :
+        requested.length ? Math.min(item.stock ?? Infinity, expected || 0) :
+        item.id === preferred?.id ? defaultQuantity : item.type === 'New' ? request.facts.quantity - defaultQuantity : 0;
+      return `<div class="furniture-estimator-row">
+        <div><div class="requirement-title"><h3>${esc(item.name)}</h3>${expected ? badge(expected + ' requested', 'information') : ''}</div>
+          <p class="furniture-meta">${item.type === 'Recycled' ? 'No charge · ' + item.stock + ' in warehouse' :
+            'New · ' + money(item.unit) + ' furniture + ' + money(item.delivery) + ' delivery per item'}</p>
+          <goa-details heading="Preview furniture">${view.photo(item)}${view.specs(item)}</goa-details></div>
+        <goa-form-item class="quote-quantity" label="Quantity">
+          <goa-input type="number" size="compact" name="quantity-${esc(item.id)}" debounce="0"
+            data-quantity="${esc(item.id)}" arialabel="${esc(item.name + ' quantity')}" value="${quantity}"
+            min="0" step="1" width="100%" textalign="right"></goa-input>
+        </goa-form-item>
+        <div class="frc-proposal-match" ${quantity || prior?.matchNote ? '' : 'hidden'}>
+          <goa-form-item label="Match to request (internal, optional)">
+            <goa-textarea data-match-note="${esc(item.id)}" arialabel="${esc('Match to request for ' + item.name)}"
+              value="${esc(prior?.matchNote || '')}" width="100%" maxwidth="100%" rows="2"></goa-textarea>
+          </goa-form-item>
+        </div></div>`;
     }).join('');
-    return '<section class="furniture-card"><h2>Prepare proposal</h2><p>Choose ' + request.facts.quantity +
-      (requested.length ? ' items, keeping each requested type and quantity. ' : ' items. ') + 'Warehouse recycled furniture is provided at no charge.</p><div class="furniture-estimator">' +
-      rows + '</div><p id="quote-estimate" aria-live="polite"></p>' + errorSlot() + '<div class="furniture-actions">' +
-      button('Prepare proposal', 'prepare') + '</div></section>';
+    const missing = demo.incompleteProposal(request);
+    return `<section class="furniture-card frc-quote"><h2>Prepare proposal</h2>
+      ${missing ? `<goa-callout type="important" heading="Previous proposal incomplete">${esc(missing)} Prepare a new version to continue.</goa-callout>` : ''}
+      <div class="furniture-estimator">${rows}</div>
+      ${purchase ? purchaseEditor(purchase, previous.find(item => item.id === purchase.id)) : ''}
+      <div class="estimate-review"><p id="quote-estimate" role="status"></p>
+        <div class="furniture-actions">${button('Prepare proposal', 'prepare')}</div>
+      </div>${errorSlot()}</section>`;
   }
 
   function staffActions(request) {
     if (request.stage === 'received') {
-      return '<section class="furniture-card"><h2>Initial review</h2><p>Review the request details and confirm any missing information.</p>' +
-        button('Start review', 'claim') + '</section>';
+      return `<section class="furniture-card intake-decision">
+        <h2>Initial review</h2>${button('Start review', 'claim')}</section>`;
     }
     if (['reviewing', 'response'].includes(request.stage)) {
-      return '<section class="furniture-card"><h2>' + (request.stage === 'response' ? 'Review response' : 'Review request') +
-        '</h2>' + messageField('frc-question', 'Information needed from Kevin', 'For example, confirm the desk clearance and seat height needed.') +
-        errorSlot() + '<div class="furniture-actions">' + button('Request information', 'ask', 'secondary') +
-        button('Assign to Furniture Coordinator', 'assign') + '</div></section>';
+      const requester = window.WORTS_PRODUCT.initial(request.id)?.order?.snapshot?.name || demo.people.requester?.name || 'the requester';
+      return `<section class="furniture-card intake-decision">
+        <h2>${request.stage === 'response' ? 'Review response' : 'Review request'}</h2>
+        ${button('Assign to Furniture Coordinator', 'assign')}
+        <goa-details heading="Ask for more information" maxwidth="100%">
+          <div class="frc-question">
+            <goa-form-item label="What do you need from ${esc(requester)}?" requirement="required">
+              <goa-textarea id="frc-question" name="frc-question" rows="3" width="100%" maxwidth="100%"
+                arialabel="Information needed from ${esc(requester)}"></goa-textarea>
+            </goa-form-item>
+            ${button('Request information', 'ask', 'secondary')}
+          </div>
+        </goa-details>${errorSlot()}</section>`;
     }
-    if (['assigned', 'changes'].includes(request.stage)) return quoteEditor(request);
+    if (['assigned', 'changes'].includes(request.stage) || demo.incompleteProposal(request)) return quoteEditor(request);
     return '';
   }
 
   function readQuantities() {
-    return Object.fromEntries([...main.querySelectorAll('[data-quantity]')].map(input => [input.dataset.quantity, input.value]));
+    return Object.fromEntries([...main.querySelectorAll('[data-quantity]')].map(input => [input.dataset.quantity, input.dataset.currentValue ?? input.value ?? input.getAttribute('value')]));
   }
 
   function updateEstimate() {
     const node = main.querySelector('#quote-estimate');
-    if (!node) return;
+    if (!node || !selectedFacts) return;
+    const error = main.querySelector('.frc-quote .furniture-error');
+    if (error) error.textContent = '';
     const quantities = readQuantities();
-    const lines = demo.inventory.map(item => ({ ...item, quantity: Math.max(0, Number(quantities[item.id]) || 0) }));
-    const total = demo.totals(lines);
-    const count = total.quantity + (total.quantity === 1 ? ' item' : ' items');
-    node.textContent = total.newQuantity ? count + ' · Estimated new-furniture total ' + money(total.furniture + total.delivery) + ' CAD' :
-      count + (total.quantity ? ' · No charge' : ' selected');
+    const lines = [];
+    let invalid = '';
+    for (const item of demo.inventory) {
+      if (!(item.id in quantities)) continue;
+      const quantity = Number(quantities[item.id]);
+      if (!Number.isSafeInteger(quantity) || quantity < 0) invalid ||= 'Use whole quantities';
+      else if (item.stock != null && quantity > item.stock) invalid ||= 'Above warehouse stock';
+      if (quantity > 0) lines.push({ ...item, quantity });
+    }
+    const purchase = demo.purchaseFor(selectedFacts);
+    let pending = '';
+    if (purchase) {
+      try { lines.push(demo.estimateFor(purchase, readPurchase())); }
+      catch (error) {
+        lines.push(purchase);
+        pending = ['purchase-unit', 'purchase-delivery'].includes(error.field) ?
+          'Estimate needed' : 'Check new item details';
+      }
+    }
+    const totals = demo.totals(lines);
+    const mismatch = demo.coverageIssue(selectedFacts, lines);
+    const missing = selectedFacts.quantity - totals.quantity;
+    const coverage = invalid || (missing > 0 ? missing + ' still needed' : missing < 0 ? -missing + ' too many' :
+      mismatch ? 'Check furniture types' : pending || 'Quantities matched');
+    const count = totals.quantity + ' of ' + selectedFacts.quantity + ' items';
+    const price = pending || invalid ? '' :
+      totals.newQuantity ? 'Estimated total ' + money(totals.furniture + totals.delivery) + ' CAD' :
+      totals.quantity ? 'No charge' : '';
+    node.innerHTML = `<span>${badge(coverage, invalid || mismatch || pending ? 'important' : 'success')} ${invalid ? '' : esc(count)}</span>${price ? `<strong>${esc(price)}</strong>` : ''}`;
   }
 
   const href = id => '#/request/' + encodeURIComponent(id) + '/activity';
   const updated = request => [request.createdAt, ...request.activity.map(event => event.at),
     ...request.thread.map(message => message.at)].sort().at(-1);
-  const label = request => demo.stages[request.stage].label;
+  const label = request => demo.stageFor(request).label;
   const requests = () => demo.get().requests.sort((a, b) => updated(b).localeCompare(updated(a)));
   const locationFor = request => [request.facts.building, request.facts.room].filter(Boolean).join(' · ');
 
@@ -160,6 +239,8 @@
     const records = requests();
     const request = page === 'request' && records.find(item => encodeURIComponent(item.id) === ref);
     selectedRequest = request?.id || '';
+    if (request) request.facts = demo.submittedFacts(request);
+    selectedFacts = request?.facts;
     const context = { dashboard: 'Dashboard', requests: 'Request Queue', admin: 'Admin', help: 'Get help' }[page] ||
       (request ? request.id : 'Work order');
     syncNavigation();
@@ -189,12 +270,29 @@
   }
 
   document.querySelector('[data-nav="requests"]').setAttribute('label', 'Request Queue');
-  main.addEventListener('input', event => {
-    if (event.target.matches('[data-quantity]')) updateEstimate();
-  });
-  for (const eventName of ['_input', '_change']) {
+  // GOA sends _change on a later tick, even at debounce=0. Use the latest edit
+  // for a submit in the same turn. Keep GOA events for steppers and keyboard input.
+  for (const eventName of ['input', '_input', '_change']) {
     main.addEventListener(eventName, event => {
-      const name = event.target.getAttribute('name');
+      const field = event.target;
+      const name = field.getAttribute('name');
+      const quantity = field.matches('[data-quantity]');
+      if (quantity || name?.startsWith('purchase-') || name === 'frc-question') {
+        const value = eventName === 'input' ? event.composedPath()[0]?.value : event.detail?.value;
+        if (value === undefined || field.dataset.currentValue === String(value)) return;
+        field.dataset.currentValue = value;
+        if (name === 'frc-question') return;
+        if (quantity) {
+          const row = field.closest('.furniture-estimator-row');
+          row.querySelector('.frc-proposal-match').hidden = !(Number(value) > 0);
+        } else {
+          field.removeAttribute('error');
+          field.closest('goa-form-item')?.removeAttribute('error');
+        }
+        updateEstimate();
+        return;
+      }
+      if (eventName === 'input') return;
       if (name === 'frcQueueSearch') queueQuery = event.detail?.value || '';
       else if (name === 'frcQueueStage') queueStage = event.detail?.value || 'all';
       else return;
@@ -210,7 +308,7 @@
     if (!control || !selectedRequest) return;
     try {
       const request = demo.act(selectedRequest, control.dataset.demoAction, {
-        message: main.querySelector('#frc-question')?.value, quantities: readQuantities(),
+        message: window.FurnitureCmacUI.read(main, 'frc-question'), quantities: readQuantities(), purchase: readPurchase(),
         matchNotes: Object.fromEntries([...main.querySelectorAll('[data-match-note]')].map(control =>
           [control.dataset.matchNote, control.value]))
       });
@@ -218,7 +316,15 @@
       document.querySelector('#announcer').textContent = label(request);
       main.querySelector('#case-title')?.focus({ preventScroll: true });
     } catch (error) {
-      view.showError(main, error);
+      const field = error.field && main.querySelector('[name="' + error.field + '"]');
+      if (field) {
+        field.setAttribute('error', 'true');
+        field.closest('goa-form-item').setAttribute('error', error.message);
+        const section = field.closest('goa-details');
+        if (section) section.setAttribute('open','true');
+        field.scrollIntoView({ block: 'nearest' });
+        window.WORTS_UI.focusControl(field);
+      } else view.showError(main, error);
     }
   });
   window.addEventListener('storage', event => { if (event.key === demo.key) refresh?.(); });

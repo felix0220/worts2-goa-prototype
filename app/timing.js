@@ -30,12 +30,18 @@
     const types=new Set(lines.map(l=>l.snapshot?.type||l.type));
     return types.has('Recycled')&&types.has('New');
   }
-  const supportsSplit = d => d.subtype==='Combination'||bothSources(d);
+  // A combination can also mean moving and rearranging existing furniture.
+  // Only a draft with both sources, or one with no source filter, needs the option.
+  function supportsSplit(d) {
+    if (bothSources(d)) return true;
+    if (d.subtype !== 'Combination') return false;
+    return !window.WORTS_INTAKE || window.WORTS_INTAKE.canAddPurchase(d);
+  }
   function separate(d) {
     if(!supportsSplit(d))return false;
     if(d.timingMode)return d.timingMode==='separate';
     if(d.requiredDates?.recycled!==undefined||d.requiredDates?.new!==undefined||d.dateRecycled!==undefined||d.dateNew!==undefined)return true;
-    return bothSources(d) || !String(d.date||d.needed||'').trim();
+    return bothSources(d) || Boolean(window.WORTS_INTAKE?.hasBoth(d) && !String(d.date||d.needed||'').trim());
   }
   function value(d,key) {
     if(key==='date')return String(d.date ?? d.needed ?? '');
@@ -118,7 +124,7 @@
   }
   function summary(d,context={},includeRequired=true) {
     const rows=[...(includeRequired?requiredRows(d):[]),...deliveryRows(context)];
-    return `<section class="f01-timing-summary" aria-label="Requested and delivery dates"><h3>${includeRequired?'Requested and delivery dates':'Delivery timing'}</h3><dl class="f01-date-facts">${rows.map(([label,val])=>`<div><dt>${esc(label)}</dt><dd${label === 'Confirmed delivery date' && context.reference ? ' data-confirmed-ref="' + esc(context.reference) + '"' : ''}>${esc(val)}</dd></div>`).join('')}</dl><p class="f01-timing-note">Required dates describe your need. Estimates can change. Delivery is confirmed separately by the furniture team.</p></section>`;
+    return `<section class="f01-timing-summary" aria-label="Requested and delivery dates"><h3>${includeRequired?'Requested and delivery dates':'Delivery timing'}</h3><dl class="f01-date-facts">${rows.map(([label,val])=>`<div><dt>${esc(label)}</dt><dd${label === 'Confirmed delivery date' && context.reference ? ' data-confirmed-ref="' + esc(context.reference) + '"' : ''}>${esc(val)}</dd></div>`).join('')}</dl></section>`;
   }
   const ready=fetch(new URL('timing-policy.json',scriptURL),{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Timing policy unavailable');return r.json();}).then(configure).catch(()=>{state='error';window.dispatchEvent(new Event('worts:timing-policy'));return null;});
   window.WORTS_TIMING=Object.freeze({ready,configure,policy:()=>config?copy(config):null,status:()=>state,keys,labels,validDate,supportsSplit,separate,value,setMode,setDate,active,plan,planning,errors,requiredRows,toFacts,confirmedDelivery,confirmedLabel,deliveryRows,summary});

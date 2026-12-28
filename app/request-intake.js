@@ -48,8 +48,15 @@ window.WORTS_INTAKE = (() => {
     if(d.subtype==='Recycle')return true;
     if(d.subtype!=='Combination')return false;
     const selected=sources(d);
-    return !selected.length || selected.includes('Recycle') && selected.includes('Purchase New');
+    return !selected.length || selected.includes('Recycle');
   }
+  function hasBoth(d) {
+    if (d.subtype !== 'Combination') return false;
+    const selected = sources(d);
+    return selected.length ? selected.includes('Recycle') && selected.includes('Purchase New')
+      : Boolean(d.newItem?.trim() || d.newQuantity);
+  }
+  const canAddPurchase = d => d.subtype === 'Combination' && (!sources(d).length || hasBoth(d));
   const inScope=d=>d.category==='Furniture' && inventoryRoute(d) && d.guidedIntake===true;
   const buys=d=>d.subtype==='Combination' && sources(d).includes('Purchase New');
   const warehouse='Choose furniture from the warehouse and enter how many you need. Recycled items are free.';
@@ -58,7 +65,7 @@ window.WORTS_INTAKE = (() => {
   function furnitureState(d){
     const lines=WORTS_INVENTORY.selections(d);
     const held=lines.length?lines.every(l=>/^[1-9]\d*$/.test(l.quantity)):!Array.isArray(d.inventorySelections)&&!!d.item && /^[1-9]\d*$/.test(String(d.quantity));
-    const buying=d.subtype==='Combination'&&(buys(d)||Boolean(d.newItem||d.newQuantity));
+    const buying=hasBoth(d);
     const validNew=!!d.newItem?.trim()&&/^[1-9]\d*$/.test(String(d.newQuantity));
     const facts=lines.map(l=>l.quantity+' × '+l.snapshot.name);
     if(!held)facts.push(warehouse);
@@ -77,22 +84,56 @@ window.WORTS_INTAKE = (() => {
   function types(d,rows){
     return '<section class="choice-section intake-types"><h2>Furniture request type</h2><div id="intake-picker">'+picker(d)+'</div><goa-form-item id="field-subtype" data-field="subtype" type="radio-group">'+group('subtype',rows.map(([key,,desc])=>[key,key,work[key]?.[1]||desc]),d.subtype)+'</goa-form-item><div id="intake-recommendation" aria-live="polite"></div><div id="intake-prep" aria-live="polite"></div></section>';
   }
+  function leadTimeLabels(d, key, rules) {
+    if (!rules) return [];
+    const mixed = key === 'Combination' && hasBoth(d);
+    const types = mixed ? ['Recycle', 'Purchase New'] : [key];
+    return types.flatMap(type => {
+      const rule = rules.leadTimes[type];
+      if (!rule) return [];
+      const prefix = mixed ? (type === 'Recycle' ? 'Recycled' : 'New') + ' · ' :
+        type === 'Combination' ? 'General estimate · ' : 'About ';
+      return [prefix + rule.weeks + (rule.weeks === 1 ? ' week' : ' weeks')];
+    });
+  }
+
+  function nextStep(d) {
+    if (!d.subtype) return '';
+    const split = WORTS_TIMING.separate(d);
+    const suggested = recommendation(d);
+    const heading = suggested && suggested !== d.subtype ? 'If you continue with ' + d.subtype : 'Next in Request Details';
+    let task = 'List the furniture, quantity and date.';
+    if (hasBoth(d)) task = 'List recycled and new items separately, with quantities and ' + (split ? 'dates.' : 'one date.');
+    else if (canAddPurchase(d)) task = 'Pick warehouse items, quantities and a date. Add new purchases separately if needed.';
+    else if (inventoryRoute(d)) task = 'Pick warehouse items, quantities and a date.';
+    return `<h3>${esc(heading)}</h3>
+      <p>Check the room and on-site contact. ${task}</p>
+      <goa-details heading="Which files would help?" maxwidth="100%">
+        <dl class="intake-materials">
+          <div><dt>Floor plan</dt><dd>Mark where the furniture goes on a PDF.</dd></div>
+          <div><dt>Room photo</dt><dd>Show tight entrances or spaces where fit matters.</dd></div>
+          <div><dt>Layout sketch</dt><dd>Show the new arrangement if the layout will change.</dd></div>
+        </dl>
+      </goa-details>`;
+  }
+
   function sync(d){
     const suggested=recommendation(d),ruleSet=WORTS_TIMING.policy();
     for(const card of document.querySelectorAll('[data-intake-card]')){
       const key=card.dataset.intakeCard, badge=card.querySelector('.intake-time');
       card.toggleAttribute('data-selected',key===(badge?d.subtype:d.category));
       if(!badge)continue;
-      const rule=ruleSet?.leadTimes[key];
-      badge.hidden=!rule || key!==(d.subtype||suggested);
-      badge.innerHTML=badge.hidden?'':'<goa-badge type="default" emphasis="subtle" content="About '+esc(rule.weeks)+(rule.weeks===1?' week':' weeks')+'"></goa-badge>';
+      const labels = key === (d.subtype || suggested) ? leadTimeLabels(d, key, ruleSet) : [];
+      badge.hidden = !labels.length;
+      badge.innerHTML = labels.map(label => `<goa-badge type="default" emphasis="subtle" content="${esc(label)}"></goa-badge>`).join('');
     }
     const rec=document.querySelector('#intake-recommendation'),prep=document.querySelector('#intake-prep');
     if(!rec||!prep)return;
-    rec.innerHTML=suggested?'<strong>Recommended type · '+esc(suggested)+'</strong>'+(suggested===d.subtype?' <span>Selected</span>':' <goa-button id="intake-apply" type="secondary" size="compact">Use recommendation</goa-button>'):'';
-    if(!inventoryRoute(d)){prep.innerHTML='';return;}
-    const split=d.subtype==='Combination'&&WORTS_TIMING.separate(d);
-    prep.innerHTML='<h3>Next in Request Details</h3><p>Check the delivery room and who will receive the furniture. '+warehouse+' '+(d.subtype==='Combination'?'If you’re buying furniture too, enter the item and quantity. ':'')+dates(split)+'</p><h4>Files to have handy</h4><p>'+documents.map(row=>row[1]).join(' ')+'</p>';
+    rec.innerHTML = suggested && suggested !== d.subtype
+      ? `<strong>Recommended type · ${esc(suggested)}</strong><goa-button id="intake-apply" type="secondary" size="compact">Use recommendation</goa-button>`
+      : '';
+    const content = nextStep(d);
+    if (prep.innerHTML !== content) prep.innerHTML = content;
   }
-  return {filePurposes,matchesFileName,services,types,picker,sync,chosen,needOptions,recommendation,inScope,buys,warehouse,purchase,dates,documents,furnitureState};
+  return {filePurposes,matchesFileName,services,types,picker,sync,chosen,needOptions,recommendation,inScope,buys,sources,inventoryRoute,hasBoth,canAddPurchase,warehouse,purchase,dates,documents,furnitureState};
 })();

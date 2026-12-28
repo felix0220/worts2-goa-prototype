@@ -228,7 +228,15 @@ async function flow(b) {
   await open(p, 'CMAC-2026-2106');
   await openHistoryPanel(p, 'settlement');
   check('Invoice receipt remains distinct from payment and shows a dated source', (await p.locator('#main').innerText()).includes('SAMPLE-INV-2106') && (await p.locator('#main').innerText()).includes('No payment confirmation recorded'));
+  await p.locator('[data-process-open="reported"]').click();
+  const inspection = await p.locator('[data-process-announcement]').textContent();
+  check('Milestone status announces both the viewed step and the actual current step',
+    inspection.startsWith('Viewing Reported. Current milestone: ') &&
+    inspection.includes(await p.locator('.process-tile.is-current .process-tile-name').innerText()));
   await open(p, 'CMAC-2026-2104');
+  check('Opening a different work order removes the previous milestone announcement',
+    !(await p.locator('#announcer').textContent()).includes(inspection) &&
+    !(await p.locator('[data-process-announcement]').textContent()).includes(inspection));
   const closedMilestone = p.locator('[data-process-record="closed"]');
   check('Recorded closure appears in Closed without a second history section',
     await closedMilestone.getByRole('heading', { name: 'Work order closed', exact: true }).count() === 1 &&
@@ -330,18 +338,37 @@ async function flow(b) {
   await printView.close();
   await proposalForm.locator('goa-checkbox[name="morgan"] .f04-contact-name').click();
   await proposalForm.getByRole('button', { name: 'Create proposal links' }).click();
-  const confirmations = p.locator('.cmac-external .f04-share-confirmation');
-  await confirmations.last().getByText('Pending', { exact: true }).waitFor();
-  check('Created proposal links stay with their own sharing event',
-    await costed.locator(':scope > ol > li').filter({
-      has: p.getByRole('heading', { name: 'Proposal links created', exact: true })
-    }).locator('.f04-share-confirmation').count() === 2);
-  const confirmationText = (await confirmations.allTextContents()).join(' ');
-  check('Sharing confirms separate proposal links and the message for both recipients',
-    await confirmations.count() === 2 &&
-    await p.locator('.cmac-external').getByText('Please review this proposal.', { exact: true }).count() === 2 &&
-    ['Morgan Lee', 'Cameron Brooks', 'Recorded (Alberta time)', 'in this demo browser', 'does not record client approval']
-      .every(fragment => confirmationText.includes(fragment)));
+  const shareEvent = costed.locator(':scope > ol > li').filter({
+    has: p.getByRole('heading', { name: 'Proposal links created', exact: true })
+  });
+  const recipients = shareEvent.locator('.proposal-recipient');
+  await recipients.last().getByRole('link', {name:'Open response form'}).waitFor();
+  check('The sharing event owns two usable recipient links and one Alberta timestamp',
+    await recipients.count() === 2 && await shareEvent.locator('time[datetime]').count() === 1 &&
+    (await shareEvent.locator('time[datetime]').innerText()).match(/M[SD]T/) !== null &&
+    await recipients.locator('goa-badge[content="Active link"]').count() === 2 &&
+    await recipients.getByText(/Expires .*M[SD]T/).count() === 2 &&
+    await recipients.getByRole('link', {name:'Open response form'}).count() === 2);
+  const confirmationText = await shareEvent.innerText();
+  check('One message and one first-decision rule apply to both recipients',
+    await shareEvent.locator('.f04-share-confirmation').count() === 1 &&
+    await shareEvent.getByText('Please review this proposal.', { exact: true }).count() === 1 &&
+    ['Morgan Lee', 'Cameron Brooks', '2 of 2 links active','in this browser', 'does not record client approval',
+      'No email sent','first decision closes'].every(fragment => confirmationText.includes(fragment)) &&
+    (await p.locator('.process-status').innerText()).includes('2 active proposal links'));
+  const morganCard = recipients.filter({hasText:'Morgan Lee'});
+  const cameronCard = recipients.filter({hasText:'Cameron Brooks'});
+  await morganCard.getByRole('button',{name:'Preview email'}).click();
+  await morganCard.locator('.cmac-email-preview').getByText(/Morgan Lee/).first().waitFor();
+  await cameronCard.getByRole('button',{name:'Preview email'}).click();
+  check('Switching email previews shows the selected recipient only',
+    await recipients.locator('.cmac-email-preview:visible').count() === 1 &&
+    (await cameronCard.locator('.cmac-email-preview').innerText()).includes('Cameron Brooks') &&
+    !await morganCard.locator('.cmac-email-preview').isVisible());
+  await cameronCard.getByRole('button',{name:'Hide preview'}).click();
+  check('A mail preview can be collapsed without revoking a link',
+    await recipients.locator('.cmac-email-preview:visible').count() === 0 &&
+    await recipients.locator('goa-badge[content="Active link"]').count() === 2);
   const revokeLinks = p.locator('.cmac-external [data-cmac-action="revoke"]');
   await revokeLinks.last().click();
   await revokeLinks.last().click();
@@ -360,7 +387,7 @@ async function flow(b) {
   const proposalInstructions = await proposalStatus.innerText();
   check('The direct shortcut focuses the current recipient and explains how to show the local proposal before waiting',
     (await activeCard.innerText()).includes('Alex Rivera') &&
-    (await activeCard.innerText()).includes('Open the response form for your client in this demo browser') &&
+    (await activeCard.locator('xpath=..').innerText()).includes('Open the response form for your client in this demo browser') &&
     proposalInstructions.includes('Client decision not recorded') &&
     proposalInstructions.includes('Open the link for your client in this demo browser, then wait for their decision. No email was sent.') &&
     await proposalStatus.locator('goa-badge[content="Action required from you"]').count() === 0);
@@ -536,6 +563,27 @@ async function flow(b) {
   check('A saved proposal identifies both recipients and leaves CMAC follow-up actionable',
     (await localStatus.innerText()).includes('No email was sent. Share the proposal with Alex Rivera and Cameron Brooks through your usual channel.') &&
     await localStatus.locator('goa-badge[content="Action required from you"]').count() === 1);
+  await localStatus.getByRole('button',{name:'View outbox'}).click();
+  const savedRecord = p.locator('[data-latest-outbox] .outbox-content');
+  await savedRecord.waitFor();
+  const savedDetails = await savedRecord.innerText();
+  check('The current outbox preserves both addresses for later follow-up',
+    ['alex.rivera@example.test','cameron.brooks@example.test'].every(email=>savedDetails.includes(email)));
+  const outboxViewport = p.viewportSize();
+  await p.setViewportSize({width:320,height:844});
+  await savedRecord.getByRole('button',{name:'View saved proposal'}).waitFor();
+  check('The saved proposal action fits the 320 px outbox',
+    await savedRecord.evaluate(el=>el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1));
+  const [savedPaper] = await Promise.all([
+    p.waitForEvent('popup'),
+    savedRecord.getByRole('button',{name:'View saved proposal'}).click()
+  ]);
+  await savedPaper.waitForLoadState();
+  const savedPrint = await savedPaper.locator('body').innerText();
+  check('Reopening the saved proposal retains the original recipients and work order',
+    ['Alex Rivera','Cameron Brooks','PR-2026-1016'].every(name=>savedPrint.includes(name)));
+  await savedPaper.close();
+  await p.setViewportSize(outboxViewport);
   await p.goto(origin+'requester.html#/dashboard');
   await attention.click();
   const proposalCard = p.locator('#dashboard-orders [data-card-reference="PR-2026-1016"]');

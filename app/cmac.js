@@ -7,9 +7,9 @@
   const urls = new Set();
   const button = (text, action, value = '', type = 'secondary') => `<goa-button type="${type}" data-cmac-action="${action}" data-value="${esc(value)}">${esc(text)}</goa-button>`;
   const input = (name, label, value = '', type = 'text', help = '') => `<goa-form-item label="${esc(label)}" ${help ? `helptext="${esc(help)}"` : ''}><goa-input name="${name}" type="${type}" value="${esc(value)}" width="100%" arialabel="${esc(label)}" debounce="0" ${type === 'number' ? 'min="0" step="1"' : ''}></goa-input></goa-form-item>`;
-  const text = (name, label, value = '') => `<goa-form-item label="${esc(label)}"><goa-textarea name="${name}" value="${esc(value)}" rows="3" width="100%" maxwidth="100%" arialabel="${esc(label)}"></goa-textarea></goa-form-item>`;
+  const text = (name, label, value = '', help = '') => `<goa-form-item label="${esc(label)}"${help ? ` helptext="${esc(help)}"` : ''}><goa-textarea name="${name}" value="${esc(value)}" rows="3" width="100%" maxwidth="100%" arialabel="${esc(label)}"></goa-textarea></goa-form-item>`;
   const select = (name, label, choices) => `<goa-form-item label="${esc(label)}"><goa-dropdown name="${name}" value="${esc(choices[0][0])}" width="100%" arialabel="${esc(label)}">${choices.map(([v, l]) => `<goa-dropdown-item value="${esc(v)}" label="${esc(l)}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item>`;
-  const upload = () => '<goa-form-item label="Supporting evidence (optional)" helptext="PDF, PNG, JPG or TXT · up to 10 MB per file"><goa-file-upload-input variant="button" maxfilesize="10MB"></goa-file-upload-input></goa-form-item><div class="cmac-selected-files" role="status"></div>';
+  const upload = () => '<goa-form-item label="Supporting evidence (optional)" helptext="PDF, PNG, JPG or TXT"><goa-file-upload-input variant="button" maxfilesize="10MB"></goa-file-upload-input></goa-form-item><div class="cmac-selected-files" role="status"></div>';
   const feedback = () => '<div class="cmac-form-feedback" role="alert" tabindex="-1"></div>';
   const proofFields = () => input('proof-person', 'Confirmed or reported by', '', 'text', 'Name the person who supplied the information; you remain the recorder.') + input('proof-source', 'Source reference', '', 'text', 'For example, the email subject and date or delivery reference. A reference or file is required.') + upload();
   const read = (form, name) => { const c = form.querySelector(`[name="${name}"]`); return c?.dataset.currentValue ?? c?.value ?? c?.getAttribute('value') ?? ''; };
@@ -19,7 +19,8 @@
   }
   function evidence(files, owner, includeIcon = false) {
     return files.length ? `<ul class="cmac-evidence">${files.map(f => `<li data-evidence-id="${esc(f.id || '')}" data-evidence-owner="${esc(f.owner || owner)}">
-      ${includeIcon ? '<goa-icon class="file-card-icon" type="goa-file" size="xlarge" ariahidden="true"></goa-icon>' : ''}<span class="evidence-name">${esc(f.name)}</span>
+      ${includeIcon ? '<goa-icon class="file-card-icon" type="goa-file" size="xlarge" ariahidden="true"></goa-icon>' : ''}<span class="evidence-name"><span>${esc(f.name)}</span>${f.docType && Object.hasOwn(window.WORTS_INTAKE?.filePurposes || {}, f.docType)
+        ? `<span class="evidence-purpose"><goa-badge type="default" emphasis="subtle" content="${esc(WORTS_INTAKE.filePurposes[f.docType])}"></goa-badge></span>` : ''}</span>
       <span class="furniture-meta" data-evidence-status>Loading saved file…</span><span data-evidence-controls></span>
     </li>`).join('')}</ul>` : '';
   }
@@ -49,7 +50,7 @@
     const sorted = entries.slice().sort((a, b) =>
       (Number.isFinite(time(a)) ? time(a) : -Infinity) - (Number.isFinite(time(b)) ? time(b) : -Infinity));
     return `<div class="cmac-record request-history">
-      ${sorted.length ? `<ol>${sorted.map(entry => `<li>
+      ${sorted.length ? `<ol>${sorted.map(entry => `<li${entry.feedback ? ' data-client-feedback tabindex="-1"' : ''}>
         <h3>${esc(entry.title)}</h3>
         <p class="furniture-meta">${Number.isFinite(time(entry)) ? `<time datetime="${esc(entry.at)}">${esc(timestamp(entry.at))}</time>` : 'Date not recorded'} · ${esc(entry.by || 'Person not recorded')}</p>
         ${entry.note ? `<p>${esc(entry.note)}</p>` : ''}
@@ -82,7 +83,8 @@
     const links = Object.groupBy(r.handoffs || [], h => h.kind === 'proposal' ? h.at : 'other');
     for (const [at, group] of Object.entries(links)) {
       if (at === 'other') continue;
-      entries.push({ title: 'Proposal links created', at, action: responseDetails(group), note: [version(group[0].version), group.map(h => h.recipient).join(', ')].filter(Boolean).join(' · ') });
+      const createdBy = r.activity.find(event => event.at === at && event.text?.startsWith('Prepared external proposal'))?.actor;
+      entries.push({ by: createdBy, title: group.length === 1 ? 'Proposal link created' : 'Proposal links created', at, action: responseDetails(group), note: [version(group[0].version), group.map(h => h.recipient).join(', ')].filter(Boolean).join(' · ') });
     }
     for (const link of links.other || []) {
       entries.push({ title: link.kind === 'delivery' ? 'Delivery update requested' : 'Information request link created',
@@ -96,7 +98,7 @@
       const matching = d.recordedBy && (f.decisions || []).find(record => record.type === 'client' &&
         record.version === email.proposal?.version && record.person === d.person && record.text === d.note && record.source === d.source);
       if (matching) reflectedDecisions.add(matching);
-      entries.push({ ...d, title: d.choice === 'accepted' ? 'Client confirmed selection' : d.choice === 'changes' ? 'Client requested changes' : 'Client decision recorded',
+      entries.push({ ...d, feedback: d.choice === 'changes' && latest?.version === email.proposal?.version, title: d.choice === 'accepted' ? 'Client confirmed selection' : d.choice === 'changes' ? 'Client requested changes' : 'Client decision recorded',
         by: d.person || d.by, files: d.files || matching?.files,
         note: [version(email.proposal?.version), d.note, d.recordedBy && 'Recorded by ' + d.recordedBy].filter(Boolean).join(' · ') });
     }
@@ -175,7 +177,22 @@
   }
   function issues(r) {
     const f = F.data(r);
-    return `<section class="furniture-card"><h2 id="cmac-delivery-issues" tabindex="-1">Delivery issues</h2>${(f.issues || []).map(i => `<article class="cmac-delivery"><div class="furniture-card-heading"><h3>${esc(i.text)}</h3>${badge(i.resolved ? 'Resolved' : 'Coordinator follow-up', i.resolved ? 'success' : 'important')}</div><p class="furniture-meta">${esc(i.by)} · ${timestamp(i.at)} · ${esc(i.source || 'Receiving-site report')}</p>${evidence(i.files || [], r.id)}${i.resolved ? `<p>Resolution confirmed by ${esc(i.resolved.person)}. ${esc(i.resolved.source)}</p>` : `<p>The Furniture Coordinator will follow up on this delivery issue.</p><goa-details heading="Confirm this issue is resolved">${form(r, 'Confirm the resolution with a source', 'resolve', text('resolve-note', 'Resolution details') + proofFields(), i.id, 'Confirm resolution')}</goa-details>`}</article>`).join('') || '<p>No delivery issues reported.</p>'}${!f.closure && f.readiness ? `<goa-details heading="Report a delivery issue">${form(r, 'Tell the coordinator what needs attention', 'issue', text('issue-note', 'What is damaged, missing or incorrect?') + input('proof-source', 'Source reference (optional)') + upload(), '', 'Report issue')}</goa-details>` : ''}</section>`;
+    const canResolve = F.receivingOverview(r)?.canConfirm;
+    const record = issue => {
+      const followup = issue.resolved
+        ? `<p>Resolution confirmed by ${esc(issue.resolved.person)}. ${esc(issue.resolved.source)}</p>`
+        : canResolve ? `<goa-details heading="Confirm this issue is resolved">
+            ${form(r, 'Confirm the resolution with a source', 'resolve', text('resolve-note', 'Resolution details') + proofFields(), issue.id, 'Confirm resolution')}
+          </goa-details>` : '';
+      return `<article class="cmac-delivery">
+        <div class="furniture-card-heading"><h3>${esc(issue.text)}</h3>
+          ${badge(issue.resolved ? 'Resolved' : canResolve ? 'Ready to confirm' : 'Coordinator follow-up', issue.resolved ? 'success' : 'important')}
+        </div><p class="furniture-meta">${esc(issue.by)} · ${timestamp(issue.at)} · ${esc(issue.source || 'Receiving-site report')}</p>
+        ${evidence(issue.files || [], r.id)}${followup}</article>`;
+    };
+    return `<section class="furniture-card"><h2 id="cmac-delivery-issues" tabindex="-1">Delivery issues</h2>
+      ${(f.issues || []).map(record).join('') || '<p>No delivery issues reported.</p>'}
+      ${!f.closure && f.readiness ? `<goa-details heading="Report a delivery issue">${form(r, 'Tell the coordinator what needs attention', 'issue', text('issue-note', 'What is damaged, missing or incorrect?') + input('proof-source', 'Source reference (optional)') + upload(), '', 'Report issue')}</goa-details>` : ''}</section>`;
   }
   function settlement(r) {
     const f = F.data(r);
@@ -185,18 +202,23 @@
   const proposalSnapshot = request => ({ ref: request.id, title: request.facts.title, proposal: request.proposals.at(-1) });
   const contactsFor = form => V.selectedRecipients(form).map(id => permittedContacts.find(contact => contact.id === id));
   function proposalSharing(r) {
+    const gap = window.FurnitureDemo.incompleteProposal(r);
+    if (gap) return `<goa-callout type="important" heading="Proposal incomplete">${esc(gap)} The coordinator needs to update this version before you can share it.</goa-callout>`;
     if (!['ready', 'shared'].includes(r.stage) || !r.proposals.length || F.data(r).closure) return '';
     const { ref } = proposalSnapshot(r);
     const body = `
-      <p class="furniture-meta f04-demo-note">No email is sent. Each client gets a demo link. The first decision closes the other links.</p>
+      <p class="furniture-meta f04-demo-note">Links work in this browser only. No email is sent.
+        <span class="f04-decision-rule" role="status" hidden>The first decision closes the other links for version ${esc(r.proposals.at(-1).version)}.</span></p>
       ${feedback()}${V.proposalRecipients(permittedContacts)}
+      ${V.proposalScope()}
       ${V.proposalAttachment(ref, 'data-cmac-action')}
       ${V.proposalMessage('handoff-note')}`;
     return `<div class="f04-share-section">
       ${V.shareHint('links')}
       ${button('Share with client', 'jump', 'share', 'primary')}
       <goa-modal id="cmac-proposal-sharing" heading="Share proposal with client" maxwidth="540px" closable="true">
-        <form class="cmac-form furniture-stack" data-ref="${esc(r.id)}" data-revision="${r.revision || 0}" onsubmit="return false">
+        <form class="cmac-form furniture-stack" data-ref="${esc(r.id)}" data-revision="${r.revision || 0}"
+            data-active-recipients="${esc(JSON.stringify(window.FurnitureDemo.proposalLinks(r).active.map(h => h.email.toLowerCase())))}" onsubmit="return false">
           ${body}
         </form>
         <goa-button-group slot="actions" class="modal-actions product-action-group" alignment="end" gap="relaxed">
@@ -213,13 +235,61 @@
       text('handoff-note', 'What do they need to review or provide?'), '', 'Create response link');
   }
 
+  function proposalCard(r, h) {
+    const unavailable = F.linkUnavailableReason(r, h);
+    const live = !h.response && !unavailable && !F.data(r).closure && r.stage === 'shared';
+    const status = h.response ? 'Response received' : unavailable || (F.data(r).closure ? 'Work order closed' : live ? 'Active link' : 'Closed');
+    const href = new URL('external.html#' + h.token, location.href).href;
+    const decision = h.response && (h.response.choice === 'changes' ? 'Changes requested' : 'Selection confirmed');
+    const expiry = live ? `<span>Expires ${timestamp(h.expires)}</span>` : '';
+    return `<article class="cmac-delivery proposal-recipient" data-f04-handoff="${esc(h.token)}" tabindex="-1">
+      <div class="furniture-card-heading">
+        <h3>${esc(h.recipient)}</h3>${badge(status, h.response ? 'success' : live ? 'information' : 'default')}
+      </div>
+      <div class="furniture-meta recipient-contact"><span>${esc(h.email)}</span>${expiry}</div>
+      ${h.response ? `<p><strong>${decision}</strong> · ${esc(h.response.person)} · ${timestamp(h.response.at)}</p>
+        ${h.response.note ? `<p class="furniture-copy">${esc(h.response.note)}</p>` : ''}${evidence(h.response.files || [], r.id)}` : ''}
+      ${live ? `<div class="cmac-link-row">
+        <goa-link><a href="${esc(href)}" target="_blank" rel="noopener">Open response form</a></goa-link>
+        ${linkActions(h, href)}
+      </div><div class="cmac-email-preview" role="status"></div>` : ''}
+    </article>`;
+  }
+
+  function linkActions(handoff, href) {
+    const control = (label, action, value, type) =>
+      `<goa-button type="${type}" size="compact" data-cmac-action="${action}" data-value="${esc(value)}">${label}</goa-button>`;
+    return control('Copy link', 'copy', href, 'tertiary') +
+      control('Preview email', 'email', handoff.token, 'tertiary') +
+      control('Revoke link', 'revoke', handoff.token, 'text');
+  }
+
+  function proposalGroup(r, group) {
+    const { active } = window.FurnitureDemo.proposalLinks(r);
+    const open = group.filter(h => active.includes(h)).length;
+    const otherOpen = active.length - open;
+    const same = group.every(link => link.note === group[0].note);
+    const note = message => message ? `<p class="furniture-copy"><strong>Client message</strong><br><span>${esc(message)}</span></p>` : '';
+    const plural = n => n === 1 ? 'link' : 'links';
+    const other = otherOpen && open ? ` <span>${otherOpen} more active ${plural(otherOpen)} in another sharing record.</span>` : '';
+    return `<div class="cmac-external furniture-stack proposal-links">
+      ${open ? `<div class="f04-share-confirmation">
+        <strong>${group.length === 1 ? 'Link created' : `${open} of ${group.length} links active`} · No email sent</strong>${other}
+        <p>${active.length > 1 ? 'Open each form in this browser. The first decision closes the other links for this version.' : 'Open the response form for your client in this demo browser.'}</p>
+        <p class="furniture-meta">Sharing does not record client approval or authorize purchasing.</p>
+      </div>` : ''}
+      ${same ? note(group[0].note) : ''}
+      ${group.map(h => (same ? '' : note(h.note)) + proposalCard(r, h)).join('')}
+    </div>`;
+  }
+
   function handoffs(r, list) {
+    if (list[0].kind === 'proposal') return proposalGroup(r, list);
     const closed = !!F.data(r).closure;
     return `<div class="cmac-external furniture-stack">${list.map(h => {
       const unavailable = F.linkUnavailableReason(r, h);
       const href = new URL('external.html#' + h.token, location.href).href;
       const open = !h.response && !unavailable && !closed;
-      const activeProposal = h.kind === 'proposal' && open;
       const label = h.kind === 'delivery' ? 'Delivery update' : h.kind === 'information' ? 'Information request' : 'Proposal';
       const status = h.response ? 'Response received' : unavailable || (closed ? 'Work order closed' : 'Demo link created');
       const responseGuidance = h.kind === 'delivery'
@@ -230,23 +300,20 @@
         : 'The recipient can provide the requested information using the form. Review their response here once it is recorded.';
       return `<article class="cmac-delivery" data-f04-handoff="${esc(h.token)}" tabindex="-1">
         <div class="furniture-card-heading">
-          <h3>${activeProposal ? 'Proposal link created · no email sent' : esc(h.recipient) + ' · ' + label}</h3>
-          ${activeProposal ? '' : badge(status, h.response ? 'success' : 'information')}
+          <h3>${esc(h.recipient)} · ${label}</h3>
+          ${badge(status, h.response ? 'success' : 'information')}
         </div>
-        ${activeProposal ? V.shareConfirmation({
-          ref: h.snapshot.ref, version: h.version, recipients: [{ name: h.recipient, email: h.email }], time: h.at, expires: h.expires,
-          next: 'Open the response form for your client in this demo browser. Then wait for their decision.'
-        }) : `<p class="furniture-meta">${esc(h.email)}${h.version != null ? ' · Proposal v' + esc(h.version) : ''} · ${timestamp(h.at)}</p>`}
-        ${h.note ? `<p>${activeProposal ? '<strong>Message</strong><br>' : ''}<span>${esc(h.note)}</span></p>` : ''}
+        <p class="furniture-meta">${esc(h.email)} · ${timestamp(h.at)}</p>
+        ${h.note ? `<p>${esc(h.note)}</p>` : ''}
         ${h.response ? `<p><strong>${esc(h.response.person)}</strong> · ${timestamp(h.response.at)}</p><p>${esc(h.response.choice || '')} ${esc(h.response.note)}</p>${evidence(h.response.files || [], r.id)}${responseGuidance ? `<p>${responseGuidance}</p>` : ''}` : open ? `
-          ${activeProposal ? '' : `<p>${requestGuidance}</p>`}
+          <p>${requestGuidance}</p>
           <div class="cmac-link-row">
             <goa-link><a href="${esc(href)}" target="_blank" rel="noopener">Open response form</a></goa-link>
-            ${button('Copy link', 'copy', href, 'tertiary')}${button('Preview email', 'email', h.token, 'tertiary')}${button('Revoke link', 'revoke', h.token, 'tertiary')}
+            ${linkActions(h, href)}
           </div>
-          ${activeProposal ? '' : `<p class="furniture-meta">This link works in this demo browser. No email was sent. Expires ${timestamp(h.expires)}.</p>`}` : ''}
+          <p class="furniture-meta">This link works in this demo browser. No email was sent. Expires ${timestamp(h.expires)}.</p><div class="cmac-email-preview" role="status"></div>` : ''}
       </article>`;
-    }).join('')}<div class="cmac-email-preview" role="status"></div></div>`;
+    }).join('')}</div>`;
   }
   function messages(r, conversation, question, replyForm, closed) {
     const history = conversation.filter(entry => entry !== question);
@@ -268,6 +335,7 @@
     </section>${activity(r)}</div>`;
   }
   function request(r) {
+    r = { ...r, facts: window.FurnitureDemo.submittedFacts(r) };
     const s = F.state(r), f = F.data(r), status = WORTS_REQUEST_STATUS.forReference(r.id);
     const events = r.activity.map(e => ({ kind: e.kind === 'fulfilment' ? 'fulfilling' : e.kind === 'status' ? (/proposal|selection|shared/i.test(e.text) ? 'proposal' : 'review-complete') : e.kind, author: e.actor, text: e.text, time: e.at }));
     const order = window.WORTS_PRODUCT?.initial(r.id)?.order;
@@ -281,7 +349,10 @@
     const actions = needsReply ? WORTS_PROCESS.messageButton(r.id, conversation, {reply:!!question?.text})
       : s.label === 'Confirm receipt' ? button('Confirm receipt', 'jump', 'receipt', 'primary')
       : shareNeeded ? button('Share proposal', 'jump', 'share', 'primary')
-      : status.proposalLink ? button('View proposal links', 'jump', 'links', 'secondary') : '';
+      : status.receiving?.canConfirm ? button('Review resolution', 'jump', 'issues', 'secondary')
+      : status.proposalLink ? button('View proposal links', 'jump', 'links', 'secondary')
+      : s.label === 'Changes requested' && r.emails.some(email => email.decision?.choice === 'changes' &&
+          email.proposal?.version === r.proposals.at(-1)?.version) ? button('View client feedback', 'jump', 'feedback', 'secondary') : '';
     const receipt = s.label === 'Confirm receipt' && f.deliveries?.find(batch => !batch.receipt);
     const referenceFiles = WORTS_PROCESS.referenceFiles(evidence(receipt?.files || [], r.id, true), 'Delivery evidence');
     const fields = `<div class="reply-fields">
@@ -321,7 +392,7 @@
         work: !f.closure ? `<goa-details heading="Request information or a delivery update">${otherRequestForm(r)}<p class="furniture-meta">This local prototype creates a response link. No live email is sent.</p></goa-details>` : ''
       },
       action: actions+referenceFiles,
-      summary: `<section class="furniture-card record-summary"><h2>Request Summary</h2>${V.facts(original, status.deliveryTiming)}${snapshot.subtype && snapshot.subtype !== r.facts.subtype ? `<p class="furniture-meta">Coordination record sourcing route: ${esc(r.facts.subtype)}. The original submitted request type is shown above; no saved record has been rewritten.</p>` : ''}<dl class="furniture-specs cmac-original-context">${[['Requester', snapshot.name], ['Facility reference', snapshot.facility], ['Site contact', [snapshot.site, snapshot.sitePhone].filter(Boolean).join(' · ')], ['Funding source', snapshot.funding], ['Available budget', snapshot.budgetAmount ? money(Number(snapshot.budgetAmount) * 100) + ' · ' + (snapshot.budgetStatus || 'Confirmation status unknown') : 'Not confirmed']].filter(([,value]) => value).map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>${history.requestDetails}</section>`,
+      summary: `<section class="furniture-card record-summary"><h2>Request Summary</h2>${V.facts(original, status.deliveryTiming)}<dl class="furniture-specs cmac-original-context">${[['Requester', snapshot.name], ['Facility reference', snapshot.facility], ['Site contact', [snapshot.site, snapshot.sitePhone].filter(Boolean).join(' · ')], ['Funding source', snapshot.funding], ['Available budget', snapshot.budgetAmount ? money(Number(snapshot.budgetAmount) * 100) + ' · ' + (snapshot.budgetStatus || 'Confirmation status unknown') : 'Not confirmed']].filter(([,value]) => value).map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>${history.requestDetails}</section>`,
       thread: messages(r, conversation, question, replyForm, !!f.closure),
       files: `<section class="furniture-card"><h2>Documents and evidence</h2>${evidence([...(r.facts.attachments || []), ...F.evidence(r)], r.id) || '<p>No additional supporting files recorded.</p>'}<goa-link><a href="#/request/${encodeURIComponent(r.id)}/attachments">View original submitted files</a></goa-link></section>`
     };
@@ -346,7 +417,14 @@
     const c = e.target.closest('.cmac-form [name]');
     if (!c || e.detail?.value === undefined) return;
     if (c.matches('goa-checkbox-list[name="proposal-recipient"]')) {
-      c.closest('form').querySelector('.cmac-form-feedback').textContent = '';
+      const form = c.closest('form');
+      form.querySelector('.cmac-form-feedback').textContent = '';
+      const rule = form.querySelector('.f04-decision-rule');
+      if (rule) queueMicrotask(() => {
+        const active = JSON.parse(form.dataset.activeRecipients);
+        const selected = contactsFor(form).map(contact => contact.email.toLowerCase());
+        rule.hidden = !selected.length || new Set([...active,...selected]).size < 2;
+      });
       return;
     }
     c.dataset.currentValue = String(e.detail.value);
@@ -399,19 +477,30 @@
       }
       return;
     }
+    if (action === 'jump' && value === 'feedback') {
+      const target = section.querySelector('[data-client-feedback]');
+      if (target) {
+        WORTS_PROCESS.showMilestone(target.closest('.work-order-process'), target.closest('[data-process-record]').dataset.processRecord);
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'center'});
+      }
+      return;
+    }
     if (action === 'jump' && value === 'links') {
       const token = WORTS_REQUEST_STATUS.forReference(id).proposalLink;
       const card = token && section.querySelector('[data-f04-handoff="' + CSS.escape(token) + '"]');
       if (card) {
         openHistoryPanel(card);
         card.focus({preventScroll:true});
-        card.scrollIntoView({block:'nearest'});
+        (card.closest('.proposal-links') || card).scrollIntoView({block:'start'});
       }
       return;
     }
     if (action === 'jump') {
       const reply = value === 'message';
-      const target = section.querySelector(reply ? '#cmac-messages goa-details' : '[data-history-panel="delivery"] .cmac-delivery goa-details');
+      const target = section.querySelector(reply ? '#cmac-messages goa-details'
+        : value === 'issues' ? '[data-history-panel="issues"] goa-details[heading="Confirm this issue is resolved"]'
+        : '[data-history-panel="delivery"] .cmac-delivery goa-details');
       if (!target) return;
       if (reply) WORTS_PROCESS.showResource(target.closest('.work-order-process'),'messages');
       else openHistoryPanel(target);
@@ -433,10 +522,34 @@
       return;
     }
     if (action === 'email') {
-      const h = r.handoffs.find(h => h.token === value);
-      const box = c.closest('.cmac-external').querySelector('.cmac-email-preview');
-      box.innerHTML = `<goa-callout type="information" heading="Email preview · not sent"><p>To: ${esc(h.recipient)} &lt;${esc(h.email)}&gt;</p><p>Subject: ${esc(r.id)} — ${esc(h.kind)} response requested</p>${h.snapshot.proposal ? `<p>Proposal v${h.snapshot.proposal.version} · ${WORTS_PRICING.normalize(h.snapshot.proposal).totals.newQuantity ? V.money(WORTS_PRICING.total(h.snapshot.proposal)) + ' CAD' : 'No charge'}</p>` : ''}<p>${esc(h.note)}</p><p>Open the task link to review the shared details and respond.</p><goa-link><a href="${esc(new URL('external.html#' + h.token, location.href).href)}" target="_blank" rel="noopener">Open response form</a></goa-link></goa-callout>`;
-      box.scrollIntoView({ block: 'nearest' }); return;
+      const list = c.closest('.cmac-external');
+      const box = c.closest('[data-f04-handoff]').querySelector('.cmac-email-preview');
+      const isOpen = box.hasChildNodes();
+      for (const open of list.querySelectorAll('.cmac-email-preview:not(:empty)')) {
+        const toggle = open.closest('[data-f04-handoff]').querySelector('[data-cmac-action="email"]');
+        open.replaceChildren();
+        toggle.textContent = 'Preview email';
+      }
+      if (isOpen) return;
+      const h = r.handoffs.find(entry => entry.token === value);
+      if (!h || F.linkUnavailableReason(r,h) || h.response || F.data(r).closure) {
+        box.textContent = 'This link is no longer active.';
+      } else {
+        const quote = h.kind === 'proposal' && h.snapshot.proposal ? WORTS_PRICING.normalize(h.snapshot.proposal) : null;
+        const amount = !quote || quote.total == null ? 'Estimate unavailable' : quote.totals.newQuantity
+          ? V.money(quote.total) + ' CAD' : 'No charge';
+        const href = new URL('external.html#' + h.token, location.href).href;
+        box.innerHTML = `<goa-callout type="information" heading="Email preview · not sent" maxwidth="100%">
+          <p>To: <strong>${esc(h.recipient)}</strong><br>${esc(h.email)}</p>
+          <p>Subject: ${esc(r.id)} — ${esc(h.kind)} response requested</p>
+          ${quote ? `<p>Proposal v${esc(quote.version)} · ${esc(amount)}</p>` : ''}
+          ${h.note ? `<p class="furniture-copy">${esc(h.note)}</p>` : ''}
+          <goa-link><a href="${esc(href)}" target="_blank" rel="noopener">Open response form</a></goa-link>
+        </goa-callout>`;
+      }
+      c.textContent = 'Hide preview';
+      box.scrollIntoView({ block: 'nearest' });
+      return;
     }
     if (c.dataset.busy) return;
     c.dataset.busy = 'true'; c.setAttribute('disabled', 'true');
@@ -476,7 +589,7 @@
         const first = document.querySelector('[data-f04-handoff="' + CSS.escape(createdTokens[0]) + '"]');
         if (first) openHistoryPanel(first);
         first?.focus({ preventScroll: true });
-        first?.scrollIntoView({ block: 'start' });
+        (first?.closest('.proposal-links') || first)?.scrollIntoView({ block: 'start' });
       }
       document.querySelector('#announcer').textContent = proposalTokens ? proposalTokens.length + (proposalTokens.length === 1 ? ' proposal link' : ' proposal links') + ' created. No live email was sent.' : action === 'message'
         ? 'Message sent in the demo. ' + (r.stage === 'information' ? 'FRC will review your reply.' : 'The furniture team can read it here.')

@@ -87,7 +87,11 @@ async function search(page, phone) {
     await requests.fill(query);
     await result.filter({ hasText: /^PR-2026-1027$/ }).waitFor();
     assert.equal(await result.count(), 1);
-    assert.match(await feedback.innerText(), /Page 1 of 1/);
+    assert.equal(await feedback.innerText(), '1 request');
+    const pagination = page.locator('#request-pagination');
+    assert.equal(await pagination.getAttribute('pagenumber'), '1');
+    assert.equal(await pagination.getAttribute('itemcount'), '1');
+    assert.equal(await pagination.isHidden(), true);
   }
   if (phone) {
     assert.equal(await page.locator('.requests-card-region .request-card__description').textContent(), 'Fourteen task chairs');
@@ -107,7 +111,10 @@ async function search(page, phone) {
     'PR-2026-1016', 'PR-2026-1027', 'PR-2026-1038',
   ]);
   await requests.fill('zzzz');
-  await page.getByText('No requests match these filters', { exact: true }).waitFor();
+  await page.getByText('No matching work orders', { exact: true }).waitFor();
+  assert.equal(await feedback.textContent(), '0 matching work orders');
+  assert.equal(await feedback.evaluate(el => el.classList.contains('sr-only')), true);
+  assert.equal(await page.getByRole('button', {name:'Clear search and filters'}).count(), 1);
   await page.getByRole('button', { name: 'Clear search and filters', exact: true }).click();
   await feedback.getByText(/1–5 of 6 requests/).waitFor();
   assert.equal(await requests.inputValue(), '');
