@@ -121,11 +121,25 @@
   }
   const badge = (label,type='information') => `<goa-badge type="${type}" emphasis="subtle" content="${esc(label)}"></goa-badge>`;
   function flags(s) { return (s.overdueDays ? badge('Delivery overdue · '+s.overdueDays+'d','emergency') : '') + (s.stagnant ? badge('No stage change · '+s.inactiveDays+'d','important') : ''); }
-  function badges(s) { return `<div class="f02-status-badges" data-f02-render="badges" data-f02-ref="${esc(s.reference)}">${badge(s.stage,s.stage==='Closed'?'success':'information')}${s.status!==s.stage?badge(s.status):''}${s.attention?badge('Action required','important'):''}${flags(s)}</div>`; }
+  function badges(s) {
+    const stage = s.attention && s.status !== s.stage
+      ? `<span class="f02-stage-label">${esc(s.stage)}</span>`
+      : badge(s.stage,s.stage === 'Closed' ? 'success' : 'information');
+    return `<div class="f02-status-badges" data-f02-render="badges" data-f02-ref="${esc(s.reference)}">${stage}${s.status !== s.stage ? badge(s.status) : ''}${s.attention ? badge('Action required','important') : ''}${flags(s)}</div>`;
+  }
   const handlerLabel = s => s.handler === 'Not assigned' ? 'Handler not recorded' : s.handler;
-  function people(s, {includeNext = true} = {}) { return `<dl class="f02-people"><div><dt>Handled by</dt><dd>${esc(handlerLabel(s))}</dd></div>${includeNext && s.actionBy ? `<div><dt>Next action by</dt><dd>${esc(s.actionBy)}</dd></div>` : ''}</dl>`; }
-  function updated(s, short=false, prefix=true) { return `<time class="f02-updated" data-f02-render="updated" data-f02-short="${short}" data-f02-ref="${esc(s.reference)}"${s.updatedAt?` datetime="${esc(s.updatedAt)}"`:''} title="${esc(format(s.updatedAt))}">${prefix ? '<span class="update-prefix">Updated </span>' : ''}${esc(format(s.updatedAt,short))}</time>`; }
-  function context(s) { return `${people(s)}<p class="f02-next">${s.queuedReply ? '' : '<span>Next:</span> '}${esc(s.next)}</p>`; }
+  function people(s, {includeNext = true} = {}) {
+    const actor = includeNext && s.hasNext && s.actionBy && s.actionBy !== 'Not assigned' ? s.actionBy : '';
+    const handler = handlerLabel(s);
+    const shared = actor === handler;
+    return `<dl class="f02-people"><div><dt>${shared ? 'Handling the next step' : 'Handled by'}</dt><dd>${esc(handler)}</dd></div>${actor && !shared ? `<div><dt>Next action by</dt><dd>${esc(actor)}</dd></div>` : ''}</dl>`;
+  }
+  function updated(s, short=false, prefix=true) { return `<time class="f02-updated" data-f02-render="updated" data-f02-short="${short}" data-f02-prefix="${prefix}" data-f02-ref="${esc(s.reference)}"${s.updatedAt?` datetime="${esc(s.updatedAt)}"`:''} title="${esc(format(s.updatedAt))}">${prefix ? '<span class="update-prefix">Updated </span>' : ''}${esc(format(s.updatedAt,short))}</time>`; }
+  function nextInstruction(s) {
+    return String(s.next || '').replace(/^The next step is for (.+) to review the proposal/, (_, name) =>
+      (name === 'the client' ? 'The client' : name) + ' will review the proposal');
+  }
+  function context(s) { return `${people(s)}<div class="f02-next">${s.queuedReply || !s.hasNext ? '' : '<span>Next</span> '}${esc(nextInstruction(s))}</div>`; }
   const roleName = label => String(label ?? '').replace(/\bFRC\b/g, 'Furniture Request Coordinator');
   const workOrderInstructions = {
     'Received': 'The Furniture Request Coordinator will review your request.',
@@ -144,7 +158,7 @@
     const local = s.queuedReply;
     let title = roleName(s.status);
     let state = s.hasNext ? 'No action needed from you right now' : 'Next step not recorded';
-    let instruction = s.hasNext ? workOrderInstructions[s.status] || roleName(s.next) : '';
+    let instruction = s.hasNext ? workOrderInstructions[s.status] || roleName(nextInstruction(s)) : '';
 
     if (closed) {
       state = 'No further action required';
@@ -184,9 +198,8 @@
       : s.hasNext && s.actionBy !== 'Not assigned' ? roleName(s.actionBy) : '';
     const handler = roleName(handlerLabel(s));
     return `<div class="f02-overview">
-      <div class="f02-status-heading"><h2>${esc(title)}</h2></div>
+      <div class="f02-status-heading"><h2>${esc(title)}</h2><span class="f02-stage">Stage: ${esc(s.stage)}</span></div>
       ${s.attention ? badge('Action required from you','important') : `<p class="f07-action-state">${esc(state)}</p>`}
-      <span class="f02-stage">Stage: <strong>${esc(s.stage)}</strong></span>
       ${closed ? '' : `<dl class="f02-people"><div><dt>Handled by</dt><dd${!local && nextActor === handler ? ' class="f02-next-actor"' : ''}>${esc(handler)}</dd></div>
         ${local || !nextActor || nextActor === handler ? '' : `<div><dt>${s.proposalLink ? 'Intended recipient' : 'Next action by'}</dt><dd class="f02-next-actor">${esc(nextActor)}</dd></div>`}</dl>`}
       ${!instruction && !actions ? '' : `<div class="process-now-next"><section class="cmac-next" aria-label="Next step">
@@ -213,7 +226,7 @@
     for (const node of document.querySelectorAll('[data-f02-render]')) {
       if (!node.isConnected || node.parentElement?.closest('[data-f02-render]')) continue;
       const s = forReference(node.dataset.f02Ref), renderer = node.dataset.f02Render;
-      node.outerHTML = renderer === 'detail' ? detail(s) : renderer === 'alerts' ? alerts(s) : renderer === 'badges' ? badges(s) : updated(s,node.dataset.f02Short === 'true');
+      node.outerHTML = renderer === 'detail' ? detail(s) : renderer === 'alerts' ? alerts(s) : renderer === 'badges' ? badges(s) : updated(s,node.dataset.f02Short === 'true',node.dataset.f02Prefix !== 'false');
     }
   }
   window.addEventListener('storage', event => {

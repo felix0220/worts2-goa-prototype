@@ -2841,14 +2841,19 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
     for (const control of root.querySelectorAll('.work-column goa-input,.work-column goa-dropdown,.request-filters goa-input,.request-filters goa-dropdown')) {
       if (control.getAttribute('size') !== 'normal') control.setAttribute('size', 'normal');
     }
-    const table = root.querySelector('.requests-table-region goa-table'), striped = matchMedia('(max-width:900px)').matches ? 'false' : 'true';
-    if (table && table.getAttribute('striped') !== striped) table.setAttribute('striped', striped);
     requestView(root);
   }
+  // A four-column list needs space for both the next action and its owner.
+  // The side menu can change that space without resizing the viewport.
+  const requestWidth = new ResizeObserver(([entry]) => {
+    const main = entry.target.closest('#main');
+    if (main) requestView(main);
+  });
   function requestView(root) {
     const table = root.querySelector('.requests-table-region'), cards = root.querySelector('.requests-card-region');
     if (!table || !cards) return;
-    const narrow = matchMedia('(max-width:900px)').matches, changed = table.hidden !== narrow;
+    const available = root.querySelector('.request-filters')?.clientWidth || root.clientWidth;
+    const narrow = available < 980, changed = table.hidden !== narrow;
     const active = document.activeElement, row = active?.closest?.('[data-request-row],[data-card-reference]');
     const reference = row?.dataset.reference || row?.dataset.cardReference;
     const ownsFocus = table.contains(active) || cards.contains(active);
@@ -2865,10 +2870,15 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
     root.classList.toggle('product-official-list', requests);
     root.classList.toggle('product-official-intake', creation);
     root.classList.toggle('case-detail__page_template', detail);
+    requestWidth.disconnect();
     if (!root.classList.contains('product-official')) { root.removeAttribute('data-official-surfaces'); return; }
     root.setAttribute('data-official-surfaces', source);
     title(root);
-    if (requests) list(root);
+    if (requests) {
+      list(root);
+      const filters = root.querySelector('.request-filters');
+      if (filters) requestWidth.observe(filters);
+    }
     if (creation) intake(root);
     if (detail) record(root);
     syncSizes();
@@ -3102,7 +3112,7 @@ function proposal(data) {
     <aside class="proposal-side">
       <dl><dt>Client decision</dt><dd>${esc(order.clientDecision?.status || 'Pending')}</dd>
       <dt>Confirmed delivery</dt><dd data-confirmed-ref="${esc(order.reference)}">${esc(WORTS_TIMING.confirmedLabel(deliveryTiming))}</dd></dl>
-      ${order.stage === 'Closed' ? '' : button('Share with client', 'share', 'primary')}
+      ${order.stage === 'Closed' ? '' : window.FurnitureView.shareHint('outbox') + button('Share with client', 'share', 'primary')}
     </aside>
   </div>`;
 }
@@ -3152,7 +3162,7 @@ function workspace(data,page,h){
  const o=data.order,m=meta(data),closed=m.stage==='Closed';
  const detail=page==='request/proposal' && destinationAvailable(o.reference,data,'proposal',h.actionKey);
  const attachments=detail||page==='request/attachments';
- const summary=document.createElement('template');summary.innerHTML=WORTS_UI.recordSummary(o.snapshot,'Received '+fmt(o.submitted));
+ const summary=document.createElement('template');summary.innerHTML=WORTS_UI.recordSummary(o.snapshot,'Received '+WORTS_PROCESS.when(o.submitted));
  const source=summary.content.querySelector('.record-metadata');
  source.classList.add('product-summary-source');
  source.querySelector('goa-link').remove();
@@ -3170,14 +3180,15 @@ function workspace(data,page,h){
  const editor=closed ? text('This work order is closed and read-only.') : composer?.outerHTML || text('Messaging becomes available when a reviewing team is assigned.');
  const history=`<div class="message-history">${text('Messages and activity','h3','heading-xs')}
    <div id="activity-events">${activityEvents(data,h.sentMessages,h.filesList)}</div>
-   ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}</div>`;
+   ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(WORTS_PROCESS.when(o.clientDecision.time),'p','body-xs')}</article>`:''}</div>`;
  const thread=`<div class="process-thread"><section class="conversation">${needsReply ? editor+history : history+editor}</section></div>`;
  const files=`<goa-container class="request-files" type="non-interactive" padding="compact">
-   ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):proposalCard(o)+'<h3>Submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
- const shortcut=needsReply ? WORTS_PROCESS.messageButton(o.reference,{reply:m.clarification}) :
-   o.proposal&&!detail ? button('View proposal','proposal') : '';
+   ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):'<h2>Documents and evidence</h2>'+proposalCard(o)+'<h3>Original submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
+ const conversation=WORTS_PROCESS.messageHistory(o);
+ const shortcut=needsReply ? WORTS_PROCESS.messageButton(o.reference,conversation,{reply:m.clarification}) :
+   o.proposal&&!detail ? button('Open proposal in Files','proposal',m.actionLabel==='Review proposal' ? 'primary' : 'secondary') : '';
  const summaryTitle=summary.content.querySelector('h2,goa-text[as="h2"]');
- if(summaryTitle)summaryTitle.textContent='Request details';
+ if(summaryTitle)summaryTitle.textContent='Request Summary';
  if(m.pending && ![m.status,m.next].includes(m.pending)){
    summary.content.querySelector('.record-summary').insertAdjacentHTML('beforeend',`<section class="record-pending"><h3 data-goa-size="heading-xs">What is pending</h3>${text(m.pending)}</section>`);
  }
@@ -3198,7 +3209,7 @@ function workspace(data,page,h){
  const latestProposalEvent=o.events.findLast(entry=>entry.kind==='proposal');
  const historyEntries=o.events.filter(entry=>Object.hasOwn(historyLabels,entry.kind)).map(entry=>({
    title:historyLabels[entry.kind], stage:historyStages[entry.kind], at:entry.time, by:entry.author, note:entry.kind.startsWith('information-') ? '' : entry.text,
-   action:entry===latestProposalEvent && o.proposal && !detail ? button('View recorded proposal','proposal','tertiary') : ''
+   action:entry===latestProposalEvent && o.proposal && !detail ? button('Open proposal in Files','proposal','tertiary') : ''
  }));
  if(o.clientDecision && !o.events.some(entry=>entry.kind==='client-decision')) historyEntries.push({
    title:'Client decision recorded', at:o.clientDecision.time, by:o.clientDecision.by, note:o.clientDecision.status
@@ -3207,9 +3218,10 @@ function workspace(data,page,h){
  const milestoneContent=window.WORTS_FRC ? {} : Object.fromEntries(Object.entries(groupedHistory).map(([stage,entries])=>
    [stage,FurnitureCmacUI.milestoneEntries(entries,o.reference)]));
  const content={action:shortcut,messageTitle:o.snapshot.title,thread,summary:summary.innerHTML,files,openResource:attachments?'files':null,milestoneContent,operations:'<div id="feedback" class="notice" role="status"></div>'};
- const header=`<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(o.reference)}</span></nav><header class="request-header product-review-header"><div class="furniture-card-heading"><div><h1 data-goa-size="heading-l">${esc(o.reference)}</h1><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></div>${window.WORTS_FRC || needsReply ? '' : WORTS_PROCESS.messageButton(o.reference)}</div></header>`;
+ const header=WORTS_PROCESS.requestHeader(o.reference,o.snapshot.title,
+   window.WORTS_FRC || needsReply ? '' : WORTS_PROCESS.messageButton(o.reference,conversation));
  const demoNotice=o.submission?.mode==='demo'?'<goa-callout type="information" heading="Demo submission" mb="m">This request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.</goa-callout>':'';
- return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+fmt(o.submitted),events:o.events}),o.snapshot);
+ return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+WORTS_PROCESS.when(o.submitted),events:o.events}),o.snapshot);
 }
 function shareContents(data, result) {
   const order = data.order, proposal = projectedProposal(order);
@@ -4627,7 +4639,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     return Product.searchRecords(requestScope==='attention').filter(row => !row.draft);
   }
   function requestTableRows(items = requestRows()) {
-    return items.map(r => {const status=WORTS_REQUEST_STATUS.forReference(r.reference);return `<tr role="row" data-request-row data-grid="row" data-reference="${esc(r.reference)}" data-stage="${status.stage}" data-updated="${status.updatedAt}"><td role="cell" data-grid="cell">${requestLink(r.reference, r.reference === REF && db.order?.unread, r.action)}${textHtml(r.shortTitle, 'div', 'body-xs', 'secondary')}<div class="f02-list-context">${WORTS_REQUEST_STATUS.context(status)}</div></td><td role="cell" data-grid="cell">${esc(r.location)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.badges(status)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.updated(status)}</td></tr>`;}).join('');
+    return items.map(r => {const status=WORTS_REQUEST_STATUS.forReference(r.reference);return `<tr role="row" data-request-row data-grid="row" data-reference="${esc(r.reference)}" data-stage="${status.stage}" data-updated="${status.updatedAt}"><td role="cell" data-grid="cell">${requestLink(r.reference, r.reference === REF && db.order?.unread, r.action)}${textHtml(r.shortTitle, 'div', 'body-s')}<div class="f02-list-context">${WORTS_REQUEST_STATUS.context(status)}</div></td><td role="cell" data-grid="cell">${textHtml(r.location, 'div', 'body-xs', 'secondary')}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.badges(status)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.updated(status,false,false)}</td></tr>`;}).join('');
   }
   function requestsPage() {
     return `<div class="header-row">${pageHead('My Requests')}${btn('Create Work Order', 'create', 'primary')}</div><div id="feedback" class="notice" role="status"></div>${""}<section class="request-filters" aria-label="Find requests"><goa-form-item label="Search requests"><goa-input name="requestSearch" type="search" value="${esc(requestQuery)}" placeholder="Reference, title or location" width="100%" arialabel="Search requests" debounce="0"></goa-input></goa-form-item><goa-form-item label="Stage"><goa-dropdown name="requestStage" value="${requestStage}" width="100%" arialabel="Filter by stage"><goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${(Product?.enabled ? ['Submitted', 'Reviewing', 'Fulfilling', 'Closed'] : ['Submission pending', 'Reviewing', 'Closed']).map(v => `<goa-dropdown-item value="${v}" label="${v}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item><goa-form-item label="Sort"><goa-dropdown name="requestSort" value="${requestSort}" width="100%" arialabel="Sort requests"><goa-dropdown-item value="updated" label="Recently updated"></goa-dropdown-item><goa-dropdown-item value="reference" label="Reference number"></goa-dropdown-item></goa-dropdown></goa-form-item></section>
@@ -4640,7 +4652,13 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (!requestSortExplicit) Product.prioritizeExactReference(matches,requestQuery);
     const scopeTitle = {all:'Your requests',active:'Active requests',attention:'Needs your attention',closed:'Closed requests'}[requestScope];
     const resultsHeading = document.querySelector('.results-summary goa-text[as="h2"],.results-summary h2');
-    if(resultsHeading) resultsHeading.textContent=scopeTitle;
+    if (resultsHeading) {
+      resultsHeading.textContent = scopeTitle;
+      resultsHeading.hidden = requestScope === 'all';
+    }
+    const clear = document.querySelector('.results-summary [data-action="clear-filters"]');
+    const filtered = requestScope !== 'all' || requestQuery.trim() || requestStage !== 'all' || requestSortExplicit;
+    if (clear) clear.hidden = !filtered || !matches.length;
     const total = matches.length,
       pages = Math.max(1, Math.ceil(total / requestPerPage));
     requestListPage = Math.min(pages, Math.max(1, requestListPage));
@@ -4660,6 +4678,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
     const list = $('.requests-table-region');
     if (list) {
+      list.toggleAttribute('data-empty', !total);
       list.closest('#main').classList.add('product-request-list');
       list.querySelector('table').setAttribute('role', 'table');
       list.querySelectorAll('thead,tbody').forEach(el => el.setAttribute('role', 'rowgroup'));

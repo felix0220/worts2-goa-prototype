@@ -216,6 +216,10 @@ async function flow(b) {
   check('CMAC records resolution but does not invent coordinator closure or payment', await p.evaluate(() => !FurnitureFulfilment.data(FurnitureFulfilment.record('CMAC-2026-2102')).closure && FurnitureFulfilment.state(FurnitureFulfilment.record('CMAC-2026-2102')).label.includes('Closure pending')));
   check('Accepted recycled items stay at Verified until a closure is recorded', await p.locator('.process-tile.is-current').getAttribute('data-process-open') === 'verified');
   await open(p, 'CMAC-2026-2103');
+  check('An unconfirmed handoff stays at pending clearance despite the original Fulfilling stage',
+    await p.locator('[data-process-open="clearance"].is-current[aria-selected="true"]').count() === 1 &&
+    (await p.locator('[data-process-record="clearance"]').innerText()).includes('No clearance has been recorded.') &&
+    await p.locator('.work-order-process').getAttribute('data-process-current') === '4');
   await openHistoryPanel(p, 'arrangements');
   await openHistoryPanel(p, 'settlement');
   check('Mixed request clearly waits for purchasing authorisation and has no payment confirmation', (await p.locator('#main').innerText()).includes('purchasing authorisation') && (await p.locator('#main').innerText()).includes('No payment confirmation recorded'));

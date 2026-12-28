@@ -1,7 +1,8 @@
 (() => {
   'use strict';
   const F = window.FurnitureFulfilment, V = window.FurnitureView;
-  const { esc, badge, timestamp, money } = V;
+  const { esc, badge, money } = V;
+  const timestamp = window.WORTS_PROCESS?.when || V.timestamp;
   const filesFor = new WeakMap();
   const urls = new Set();
   const button = (text, action, value = '', type = 'secondary') => `<goa-button type="${type}" data-cmac-action="${action}" data-value="${esc(value)}">${esc(text)}</goa-button>`;
@@ -50,7 +51,7 @@
     return `<div class="cmac-record request-history">
       ${sorted.length ? `<ol>${sorted.map(entry => `<li>
         <h3>${esc(entry.title)}</h3>
-        <p class="furniture-meta">${Number.isFinite(time(entry)) ? `<time datetime="${esc(entry.at)}">${/^\d{4}-\d{2}-\d{2}$/.test(entry.at) ? esc(entry.at) : timestamp(entry.at)}</time>` : 'Date not recorded'} · ${esc(entry.by || 'Person not recorded')}</p>
+        <p class="furniture-meta">${Number.isFinite(time(entry)) ? `<time datetime="${esc(entry.at)}">${esc(timestamp(entry.at))}</time>` : 'Date not recorded'} · ${esc(entry.by || 'Person not recorded')}</p>
         ${entry.note ? `<p>${esc(entry.note)}</p>` : ''}
         ${entry.source ? `<p class="furniture-meta">Source: ${esc(entry.source)}</p>` : ''}
         ${evidence(entry.files || [], owner)}${entry.action || ''}
@@ -192,6 +193,7 @@
       ${V.proposalAttachment(ref, 'data-cmac-action')}
       ${V.proposalMessage('handoff-note')}`;
     return `<div class="f04-share-section">
+      ${V.shareHint('links')}
       ${button('Share with client', 'jump', 'share', 'primary')}
       <goa-modal id="cmac-proposal-sharing" heading="Share proposal with client" maxwidth="540px" closable="true">
         <form class="cmac-form furniture-stack" data-ref="${esc(r.id)}" data-revision="${r.revision || 0}" onsubmit="return false">
@@ -246,8 +248,8 @@
       </article>`;
     }).join('')}<div class="cmac-email-preview" role="status"></div></div>`;
   }
-  function messages(r, question, replyForm, closed) {
-    const history = r.thread.filter(entry => entry !== question);
+  function messages(r, conversation, question, replyForm, closed) {
+    const history = conversation.filter(entry => entry !== question);
     const entries = history.map(entry => {
       const sent = entry.kind === 'reply';
       const awaiting = sent && r.stage === 'response' && entry === r.thread.at(-1);
@@ -268,14 +270,15 @@
   function request(r) {
     const s = F.state(r), f = F.data(r), status = WORTS_REQUEST_STATUS.forReference(r.id);
     const events = r.activity.map(e => ({ kind: e.kind === 'fulfilment' ? 'fulfilling' : e.kind === 'status' ? (/proposal|selection|shared/i.test(e.text) ? 'proposal' : 'review-complete') : e.kind, author: e.actor, text: e.text, time: e.at }));
-    const order = window.WORTS_PRODUCT?.initial()?.order;
+    const order = window.WORTS_PRODUCT?.initial(r.id)?.order;
+    const conversation = WORTS_PROCESS.messageHistory(order, r.thread);
     const snapshot = order?.snapshot || {};
     const activeFulfilment = !!f.readiness || !!f.deliveries?.length || !!f.closure;
     const original = { ...r, facts: V.submittedFacts(r, snapshot) };
     const shareNeeded = s.attention && (r.stage === 'ready' || s.needsProposalLink);
     const needsReply = s.attention && r.stage === 'information';
     const question = needsReply && r.thread.findLast(entry => entry.kind === 'question');
-    const actions = needsReply ? WORTS_PROCESS.messageButton(r.id, {reply:!!question?.text})
+    const actions = needsReply ? WORTS_PROCESS.messageButton(r.id, conversation, {reply:!!question?.text})
       : s.label === 'Confirm receipt' ? button('Confirm receipt', 'jump', 'receipt', 'primary')
       : shareNeeded ? button('Share proposal', 'jump', 'share', 'primary')
       : status.proposalLink ? button('View proposal links', 'jump', 'links', 'secondary') : '';
@@ -303,7 +306,7 @@
       <summary>${label}</summary><div class="furniture-stack">${body}</div>
     </details>` : '';
     const history = coordinatedHistory(r, order, question, {
-          proposal: detailPanel('proposal', 'View proposal', V.coordinatedProposal(r, original.facts, status.deliveryTiming) + proposalSharing(r)),
+          proposal: detailPanel('proposal', 'Proposal details', V.coordinatedProposal(r, original.facts, status.deliveryTiming) + proposalSharing(r)),
           arrangements: detailPanel('arrangements', 'View fulfilment arrangements', activeFulfilment || r.stage === 'accepted' ? arrangement(r) : ''),
           delivery: detailPanel('delivery', 'View delivery and receipt', activeFulfilment ? deliveries(r) : ''),
           issues: detailPanel('issues', 'View delivery issues', activeFulfilment ? issues(r) : ''),
@@ -319,11 +322,11 @@
       },
       action: actions+referenceFiles,
       summary: `<section class="furniture-card record-summary"><h2>Request Summary</h2>${V.facts(original, status.deliveryTiming)}${snapshot.subtype && snapshot.subtype !== r.facts.subtype ? `<p class="furniture-meta">Coordination record sourcing route: ${esc(r.facts.subtype)}. The original submitted request type is shown above; no saved record has been rewritten.</p>` : ''}<dl class="furniture-specs cmac-original-context">${[['Requester', snapshot.name], ['Facility reference', snapshot.facility], ['Site contact', [snapshot.site, snapshot.sitePhone].filter(Boolean).join(' · ')], ['Funding source', snapshot.funding], ['Available budget', snapshot.budgetAmount ? money(Number(snapshot.budgetAmount) * 100) + ' · ' + (snapshot.budgetStatus || 'Confirmation status unknown') : 'Not confirmed']].filter(([,value]) => value).map(([label,value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>${history.requestDetails}</section>`,
-      thread: messages(r, question, replyForm, !!f.closure),
+      thread: messages(r, conversation, question, replyForm, !!f.closure),
       files: `<section class="furniture-card"><h2>Documents and evidence</h2>${evidence([...(r.facts.attachments || []), ...F.evidence(r)], r.id) || '<p>No additional supporting files recorded.</p>'}<goa-link><a href="#/request/${encodeURIComponent(r.id)}/attachments">View original submitted files</a></goa-link></section>`
     };
     const journey = window.WORTS_UI.recordJourney(s.stage, content, { reference: r.id, snapshot, submitted: timestamp(r.createdAt), events });
-    return `<section id="furniture-coordination" class="furniture-bridge" data-ref="${esc(r.id)}"><nav class="breadcrumb" aria-label="Breadcrumb"><goa-link><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(r.id)}</span></nav><header class="request-header"><div class="furniture-card-heading"><div><p class="furniture-meta">${esc(r.id)}</p><h1 id="case-title" tabindex="-1">${esc(r.facts.title)}</h1></div>${needsReply ? '' : WORTS_PROCESS.messageButton(r.id)}</div></header>${journey}<div id="cmac-feedback" role="status"></div></section>`;
+    return `<section id="furniture-coordination" class="furniture-bridge" data-ref="${esc(r.id)}">${WORTS_PROCESS.requestHeader(r.id, r.facts.title, needsReply ? '' : WORTS_PROCESS.messageButton(r.id, conversation))}${journey}<div id="cmac-feedback" role="status"></div></section>`;
   }
   function openHistoryPanel(target) {
     const panel = target.closest('[data-history-panel]');

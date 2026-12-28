@@ -8,6 +8,9 @@
 .f02-updated { font-size:14px; line-height:1.5; }
 .request-card__header .f02-updated { flex-shrink:0; color:var(--goa-color-text-secondary); }
 .f02-status-badges { display:flex; flex-wrap:wrap; gap:6px; }
+.f02-stage-label { font:var(--goa-typography-body-xs); align-self:center; color:var(--goa-color-text-secondary); }
+.requests-table-region .f02-stage-label { align-self:flex-start; }
+#main .results-summary > [hidden], #main .requests-table-region[data-empty] { display:none !important; }
 .f02-overview { min-width:0; }
 .f02-overview .f02-people { grid-template-columns:minmax(0,1fr); margin:var(--goa-space-s) 0 0; }
 .f02-overview .f02-people dd { font-size:var(--goa-font-size-3); font-weight:600; }
@@ -22,13 +25,16 @@
 .f02-detail goa-callout { display:block; }
 .f02-detail goa-callout p { margin:0; }
 .f02-last-update { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px var(--goa-space-xs); border-top:1px solid var(--goa-color-greyscale-200); padding-top:var(--goa-space-s); }
-.f02-list-context { margin-top:8px; }
-.f02-list-context .f02-people { grid-template-columns:1fr; gap:6px; margin-top:8px; }
-.f02-list-context .f02-people div { display:flex; flex-wrap:wrap; gap:0 6px; }
+#main.product-official .requests-table-region th:first-child { width:40%; }
+#main.product-official .requests-table-region th:nth-child(2) { width:21%; }
+#main.product-official .requests-table-region th:last-child { width:17%; }
+.f02-list-context .f02-people { grid-template-columns:1fr; gap:var(--goa-space-2xs); margin-top:var(--goa-space-xs); }
+.f02-list-context .f02-people div { display:flex; flex-wrap:wrap; gap:0 var(--goa-space-xs); }
 .f02-list-context .f02-people dd { margin:0; }
 .requests-table-region .f02-status-badges { flex-direction:column; align-items:flex-start; }
-.requests-table-region .f02-next { max-width:48ch; }
-.requests-table-region .f02-updated { display:block; min-width:110px; }
+.requests-table-region .f02-next { margin-top:var(--goa-space-xs); font:var(--goa-typography-body-xs); }
+.requests-table-region .f02-next > span { font-weight:600; margin-inline-end:var(--goa-space-2xs); }
+.requests-table-region .f02-updated { display:block; min-width:110px; color:var(--goa-color-text-secondary); }
 @media(max-width:767px) {
  .request-card__header .f02-updated { white-space:normal; text-align:right; max-width:125px; }
 }
@@ -72,10 +78,10 @@
 #main [data-history-panel="issues"] goa-badge[content="Coordinator follow-up"] {
   --goa-badge-font-size:var(--goa-font-size-3);
 }
-#main .process-now .f02-stage { margin:0; font:var(--goa-typography-body-s); }
-#main .process-now .f02-stage strong { color:var(--goa-color-text-default); }
-#main .process-now .f07-action-state { font:var(--goa-typography-body-m); font-weight:var(--goa-font-weight-bold); }
-#main .process-now .f02-people dt { font:var(--goa-typography-body-s); color:var(--goa-color-text-default); }
+#main .process-now .f02-status-heading { align-items:baseline; justify-content:space-between; }
+#main .process-now .f02-stage { margin:0; font:var(--goa-typography-body-xs); }
+#main .process-now .f07-action-state { font:var(--goa-typography-body-s); }
+#main .process-now .f02-people dt { font:var(--goa-typography-body-xs); color:var(--goa-color-text-secondary); }
 #main .process-now .f02-people {
   grid-template-columns:repeat(auto-fit,minmax(min(100%, 15rem),1fr));
   margin-block:var(--goa-space-xs);
@@ -198,16 +204,18 @@
 }
 
 /* Keep the pending filter and results within reach on phones. */
-@media (min-width: 410px) and (max-width: 480px) {
+@media (min-width: 390px) and (max-width: 480px) {
   #main.product-official .request-filters:has(+ goa-checkbox[name="requestAttention"]) {
     grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
     gap: var(--goa-space-s);
   }
 }
-@media (max-width: 409px) {
+@media (max-width: 480px) {
   #main.product-official .request-filters:has(+ goa-checkbox[name="requestAttention"]) { gap:var(--goa-space-s); margin-bottom:var(--goa-space-m); }
 }
 @media (max-width: 623px) {
   #main.product-official .results-summary:has(#search-feedback) { display:grid; align-items:center; gap:var(--goa-space-2xs) var(--goa-space-xs); grid-template-columns: minmax(0,1fr) auto; }
-  #main.product-official .results-summary #search-feedback { grid-area:2 / 1 / 3 / -1; }
+  #main.product-official .results-summary:has(> [hidden]) #search-feedback { grid-area:1 / 1; }
+  #main.product-official .results-summary:not(:has(> [hidden])) #search-feedback { grid-area:2 / 1 / 3 / -1; }
+  #main.product-official .results-summary > goa-button { grid-area:1 / 2; }
 }

@@ -12,7 +12,13 @@
   ];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = value => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(value / 100);
-  const when = value => !value || !Number.isFinite(Date.parse(value)) ? 'Not recorded' : /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + 'T12:00:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', dateStyle: 'medium' }) : new Date(value).toLocaleString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' });
+  function when(value) {
+    if (!value || !Number.isFinite(Date.parse(value))) return 'Not recorded';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return new Date(value + 'T12:00:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', dateStyle: 'medium' });
+    }
+    return window.WORTS_REQUEST_STATUS?.format(value) ?? new Date(value).toISOString();
+  }
   const text = value => value === undefined || value === null || value === '' ? 'Not recorded' : String(value);
   function read(reference, aggregate, options = {}) {
     const P = window.WORTS_PRODUCT;
@@ -67,6 +73,11 @@
     s.tender.details = [['Procurement route', tender?.route || (pureRecycle ? 'Warehouse reuse · no purchase' : 'Not yet determined')], ['Related proposal / cost version', tender?.version || proposal?.version], ['External procurement reference', tender?.reference]];
     decision(s.clearance, clearance, ['approved', 'cleared', 'recorded']);
     if (!clearance && f.readiness) s.clearance.reason = 'Availability or delivery arrangements are recorded; a separate formal clearance decision has not been supplied.';
+    const awaitingReadiness = f.readiness?.confirmed === false && !deliveries.length && !clearance;
+    if (awaitingReadiness) {
+      s.clearance.state = 'pending';
+      s.clearance.reason = 'Waiting for authorisation or delivery arrangements. No clearance has been recorded.';
+    }
     if (clearance?.version && proposal && String(clearance.version) !== String(proposal.version)) { s.clearance.state = 'blocked'; s.clearance.reason = 'This clearance refers to an earlier proposal version. A current decision is required.'; }
     s.clearance.next = 'The authorised team confirms the basis to proceed and instructs the executor; CMAC does not grant purchasing authority.';
     s.clearance.details = [['Availability', f.readiness?.availability], ['Delivery window', f.readiness?.window], ['Clearance basis', clearance?.reason], ['Applies to version', clearance?.version], ['Executor notified', clearance?.notified ? `${clearance.notified.to} · ${when(clearance.notified.at)} · ${clearance.notified.source}` : 'Not recorded']];
@@ -93,7 +104,8 @@
     else if (receipts.length && !outstanding && !openIssues.length) current = pureRecycle ? 6 : 7;
     else if (deliveries.length || openIssues.length) current = 6;
     else if (claim) current = 7;
-    else if (s.clearance.state === 'blocked') current = 4;
+    // An older snapshot may already say Fulfilling while arrangements are still pending.
+    else if (s.clearance.state === 'blocked' || awaitingReadiness) current = 4;
     else if (s.clearance.state === 'recorded' || f.readiness?.confirmed || order.stage === 'Fulfilling') current = 5;
     else if (f.readiness || clearance) current = 4;
     else if (tender) current = 3;
@@ -130,7 +142,7 @@
   function render(reference, aggregate, content, options) {
     const context = read(reference, aggregate, options), step = context.current;
     const status = WORTS_REQUEST_STATUS.forReference(reference);
-    const tab = stage => `<li role="presentation"><button type="button" role="tab" id="process-tab-${esc(reference)}-${stage.id}" class="process-tile process-tile--${stage.state}${stage.index === step ? ' is-current' : ''}" data-process-open="${stage.id}" aria-selected="${stage.index === step}" aria-controls="process-panel-${esc(reference)}-${stage.id}" tabindex="${stage.index === step ? 0 : -1}"><span class="process-tile-top"><span class="process-tile-num">${stage.index}${stage.index === step ? ' · Current' : ''}</span></span><span class="process-tile-name">${esc(stage.label)}</span><span class="process-tile-state">${stage.state === 'not_recorded' ? '' : icon(stage.state)}<span>${statusLabel(stage.state)}</span></span></button></li>`;
+    const tab = stage => `<li role="presentation"><button type="button" role="tab" id="process-tab-${esc(reference)}-${stage.id}" class="process-tile process-tile--${stage.state}${stage.index === step ? ' is-current' : ''}" data-process-open="${stage.id}" aria-selected="${stage.index === step}" aria-controls="process-panel-${esc(reference)}-${stage.id}" tabindex="${stage.index === step ? 0 : -1}"><span class="process-tile-top"><span class="process-tile-num">${stage.index}${stage.index === step ? ' · Current' : '<span data-inspecting hidden> · Viewing</span>'}</span></span><span class="process-tile-name">${esc(stage.label)}</span><span class="process-tile-state">${stage.state === 'not_recorded' ? '' : icon(stage.state)}<span>${statusLabel(stage.state)}</span></span></button></li>`;
     const currentStatus = `<div class="process-status">
       <div class="process-now">${WORTS_REQUEST_STATUS.workOrder(status, content.action)}</div>
       ${WORTS_REQUEST_STATUS.alerts(status)}${WORTS_REQUEST_STATUS.detail(status)}</div>`;
@@ -151,18 +163,31 @@
       <div class="process-print-milestone">Current milestone · ${step} of ${context.stages.length} · ${esc(context.stages[step-1].label)}</div>
       <div class="process-main">
       ${currentStatus}
-      <div class="process-overview-head"><h2>Milestones</h2><span class="process-count">Step ${step} of ${context.stages.length}</span></div>
+      <div class="process-overview-head"><goa-text as="h2" size="heading-xs" mt="none" mb="none">Milestones</goa-text><span class="process-count">Step ${step} of ${context.stages.length}</span></div>
       <ol class="process-tiles" role="tablist" aria-label="Work order milestones">${context.stages.map(tab).join('')}</ol>
       <div class="process-panels">${context.stages.map(panel).join('')}</div></div>
       ${resources(reference,content)}${content.operations || ''}
     </section>`;
   }
   // The requester inbox and coordinated requests share a presentation, not a delivery service.
+  function requestHeader(reference, title, action) {
+    return `<nav class="breadcrumb" aria-label="Breadcrumb">
+      <goa-link size="small" data-workspace-root><a href="#/dashboard">WORTS 2</a></goa-link><span aria-hidden="true">/</span>
+      <goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span>
+      <span aria-current="page">${esc(reference)}</span>
+    </nav>
+    <header class="request-header">
+      <div class="furniture-card-heading work-order-heading">
+        <h1 id="case-title" tabindex="-1" data-goa-size="heading-l">${esc(title || reference)}</h1>
+        ${action}
+      </div>
+    </header>`;
+  }
   function messageHeader(author, at, label = '') {
     const name = String(author || '');
     const person = name.replace(/ · FRC$/, ' · Furniture Request Coordinator');
-    const fullTime = at && WORTS_REQUEST_STATUS.format(at);
-    const time = at ? `<time datetime="${esc(at)}" title="${esc(fullTime)}">${esc(label ? fullTime : WORTS_REQUEST_STATUS.format(at, true))}</time>` : '';
+    const fullTime = at && when(at);
+    const time = at ? `<time datetime="${esc(at)}" title="${esc(fullTime)}">${esc(fullTime)}</time>` : '';
     return `<div class="response-heading"><strong title="${esc(person)}">${esc(label ? person : name)}</strong>${time}</div>${label ? `<span class="response-label">${esc(label)}</span>` : ''}`;
   }
   function question(author, at, body, files) {
@@ -173,17 +198,31 @@
   function referenceFiles(content, title = 'Attached to this question') {
     return content ? `<div class="question-files"><span class="file-heading">${esc(title)}</span>${content}</div>` : '';
   }
-  function messageButton(reference, {reply = false} = {}) {
-    const { order, r } = read(reference);
-    const incoming = [...(order.inbound || []),
-      ...(order.events || []).filter(event => event.kind === 'information-requested'),
-      ...(r?.thread || []).filter(message => message.kind === 'question')];
-    const latest = Math.max(0, ...incoming.map(message => Date.parse(message.time || message.at)).filter(Number.isFinite));
+  // Native inbox items may predate the coordination thread. Keep one read-only
+  // view, preferring the thread's own question object (and its attachments).
+  function messageHistory(order, thread = []) {
+    const entries = thread.filter(m => m && (m.text?.trim() || m.files?.length));
+    const key = m => JSON.stringify([m.actor, Date.parse(m.at) || m.at, m.text?.trim()]);
+    const seen = new Set(entries.filter(m => m.kind === 'question').map(key));
+    const incoming = [...(order?.inbound || []),
+      ...(order?.events || []).filter(e => e.kind === 'information-requested')];
+    for (const item of incoming) {
+      if (!item || (!item.text?.trim() && !item.files?.length)) continue;
+      const message = {actor:item.author, at:item.time, text:item.text, files:item.files, kind:'question'};
+      const id = key(message);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      entries.push(message);
+    }
+    return entries.sort((a,b) => Date.parse(a.at) - Date.parse(b.at));
+  }
+  function messageButton(reference, history, {reply = false} = {}) {
+    const latest = history.reduce((time, entry) => entry.kind === 'question'
+      ? Math.max(time, Date.parse(entry.at) || 0) : time, 0);
     const unread = latest > Number(localStorage.getItem('work-order-messages-read:' + reference) || 0);
     return `<div class="work-order-message-control${reply ? ' work-order-message-control--reply' : ''}">
       <button class="work-order-message-trigger" type="button" data-resource-toggle="messages" data-message-time="${latest}"${reply ? ' data-reply-shortcut' : ''}
-        aria-haspopup="dialog" aria-expanded="false" aria-controls="resource-${esc(reference)}-messages"
-        aria-describedby="resource-${esc(reference)}-unread"><goa-icon type="chatbubbles" size="small" ariahidden="true"></goa-icon><span>${reply ? 'Reply in Messages' : 'View messages'}</span></button>
+        aria-haspopup="dialog" aria-expanded="false" aria-controls="resource-${esc(reference)}-messages"${unread ? ` aria-describedby="resource-${esc(reference)}-unread"` : ''}><goa-icon type="chatbubbles" size="small" ariahidden="true"></goa-icon><span>${reply ? 'Reply in Messages' : 'View messages'}</span></button>
       <div class="work-order-message-unread" id="resource-${esc(reference)}-unread"${unread ? '' : ' hidden'}>New message</div>
     </div>`;
   }
@@ -209,13 +248,15 @@
     if (!scope) return;
     const dialog = scope.querySelector('.work-order-messages');
     if (key === 'messages') {
-      if (dialog && !dialog.open) dialog.showModal();
+      if (!dialog) return;
+      if (!dialog.open) dialog.showModal();
       const opener = scope.parentElement.querySelector('[data-resource-toggle="messages"]');
       opener?.setAttribute('aria-expanded', 'true');
       if (opener && Number(opener.dataset.messageTime) > 0) {
         const key = 'work-order-messages-read:' + scope.dataset.processReference;
         localStorage.setItem(key, String(Math.max(Number(localStorage.getItem(key) || 0), Number(opener.dataset.messageTime))));
         opener.parentElement.querySelector('.work-order-message-unread').hidden = true;
+        opener.removeAttribute('aria-describedby');
       }
       return;
     }
@@ -248,13 +289,16 @@
     const list = tile.closest('[role="tablist"]'), scope = tile.closest('.work-order-process');
     for (const other of list.querySelectorAll('[role="tab"]')) {
       const on = other === tile;
+      const inspection = other.querySelector('[data-inspecting]');
+      if (inspection) inspection.hidden = !on;
       other.setAttribute('aria-selected', String(on)); other.tabIndex = on ? 0 : -1;
       scope.querySelector('#' + CSS.escape(other.getAttribute('aria-controls'))).hidden = !on;
     }
     if (focus) tile.focus();
     tile.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const announcer = document.querySelector('#announcer');
-    if (announcer) announcer.textContent = 'Showing the ' + tile.querySelector('.process-tile-name').textContent + ' record. The work-order status is unchanged.';
+    const current = list.querySelector('.is-current .process-tile-name');
+    if (announcer && current) announcer.textContent = 'Viewing ' + tile.querySelector('.process-tile-name').textContent + '. Current milestone: ' + current.textContent + '.';
   }
   function showMilestone(scope, key) {
     const tile = [...scope.querySelectorAll('[data-process-open]')].find(item => item.dataset.processOpen === key);
@@ -313,5 +357,5 @@
     printDetails.forEach(node => node.removeAttribute('open'));
     printDetails = [];
   });
-  window.WORTS_PROCESS = Object.freeze({ definitions, read, render, bind, showResource, showMilestone, messageButton, messageHeader, question, referenceFiles });
+  window.WORTS_PROCESS = Object.freeze({ definitions, read, render, bind, when, showResource, showMilestone, requestHeader, messageHistory, messageButton, messageHeader, question, referenceFiles });
 })();

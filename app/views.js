@@ -222,6 +222,12 @@
       </div></div>`;
   }
 
+  function shareHint(mode) {
+    const text = mode === 'links'
+      ? 'Creates a link for each client in this browser. No email is sent.'
+      : 'Saves to your outbox on this device. No email is sent.';
+    return `<p class="f04-share-hint">${text}</p>`;
+  }
   function proposalRecipients(contacts) {
     return `<goa-form-item label="Client recipients" requirement="required" class="f04-recipients">
       <goa-checkbox-list name="proposal-recipient" arialabel="Client recipients" size="compact">
@@ -564,6 +570,6 @@
 
   window.FurnitureView = {
     esc, money, timestamp, button, badge, icon, photo, specs, catalogueCard, facts, preferredItem, requestedItems, status,
-    thread, feedback, quote, clientProposal, openProposalPDF, proposalPDFAction, proposalAttachment, proposalRecipients, proposalMessage, selectedRecipients, shareConfirmation, proposalDetails, submittedFacts, coordinatedProposal, requestPanel, messageField, errorSlot, showError
+    thread, feedback, quote, clientProposal, openProposalPDF, proposalPDFAction, proposalAttachment, shareHint, proposalRecipients, proposalMessage, selectedRecipients, shareConfirmation, proposalDetails, submittedFacts, coordinatedProposal, requestPanel, messageField, errorSlot, showError
   };
 })();
