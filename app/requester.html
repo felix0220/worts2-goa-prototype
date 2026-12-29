@@ -1418,8 +1418,9 @@ goa-work-side-menu{--goa-work-side-menu-width-open:min(17.5rem,100vw)}
 /* Dashboard reporting context and same-page summary destinations. */
 #main.dashboard-example .dashboard-summary{min-width:0;margin:0;padding:0;}
 #main.dashboard-example .dashboard-summary-toolbar{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--goa-space-m);margin-bottom:var(--goa-space-m);}
-#main.dashboard-example .dashboard-period{width:180px;max-width:100%;margin:0;}
-#main.dashboard-example .dashboard-asof,#main.dashboard-example .dashboard-stat-card__period,#main.dashboard-example .dashboard-order-scope{font:var(--goa-typography-body-xs);color:var(--goa-color-text-secondary);}
+#main.dashboard-example .dashboard-period{display:flex;align-items:center;gap:var(--goa-space-s);width:auto;max-width:100%;margin:0;font:var(--goa-typography-body-s);}
+#main.dashboard-example .dashboard-period goa-dropdown{width:180px;max-width:100%}
+#main.dashboard-example .dashboard-asof,#main.dashboard-example .dashboard-order-scope{font:var(--goa-typography-body-xs);color:var(--goa-color-text-secondary);}
 #main.dashboard-example .dashboard-asof{display:block;margin-top:var(--goa-space-3xs);}
 #main.dashboard-example .dashboard-order-scope{margin:0 0 var(--goa-space-s);}
 #main.dashboard-example .dashboard-target-title{position:relative;isolation:isolate;}
@@ -1428,7 +1429,15 @@ goa-work-side-menu{--goa-work-side-menu-width-open:min(17.5rem,100vw)}
 #main.dashboard-example .dashboard-target-title[data-jump-tone="important"]{--jump-wash:var(--goa-color-warning-background);--goa-color-text-default:var(--goa-color-important-text-dark);}
 #main.dashboard-example .dashboard-target-title[data-jump-tone="success"]{--jump-wash:var(--goa-color-success-background);--goa-color-text-default:var(--goa-color-success-text-dark);}
 #main.dashboard-example .dashboard-jump-wash{position:absolute;inset:-4px -8px;z-index:-1;pointer-events:none;border-radius:var(--goa-border-radius-s);background:var(--jump-wash);opacity:1;}
-@media(max-width:623px){#main.dashboard-example .dashboard-summary-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:var(--goa-space-xs);}#main.dashboard-example .dashboard-period{width:180px;}}
+@media(max-width:623px){
+  #main.dashboard-example .dashboard-summary-toolbar{gap:var(--goa-space-xs);display:grid;grid-template-columns:minmax(0,1fr) 180px;align-items:center}
+  #main.dashboard-example .dashboard-period{align-items:stretch;flex-direction:column;gap:var(--goa-space-2xs);font:var(--goa-typography-body-xs)}
+  #main.dashboard-example .dashboard-period goa-dropdown{width:180px}
+}
+@media(max-width:351px) {
+  #main.dashboard-example .dashboard-summary-toolbar{display:flex;flex-wrap:wrap}
+  #main.dashboard-example .dashboard-period{align-items:center;flex-direction:row;justify-content:space-between;width:100%}
+}
 #main.dashboard-example .dashboard-draft-content goa-link{min-width:0;max-width:100%;}
 #main.dashboard-example .product-draft-card a{white-space:normal;overflow-wrap:anywhere;max-width:100%;}
 
@@ -2152,7 +2161,7 @@ html[data-theme="dark"] .recharts-cartesian-axis-line,html[data-theme="dark"] .r
 <main><h1 id="f17-home-title" tabindex="-1">PRISM home</h1>
 <goa-container type="non-interactive" accent="thin" padding="relaxed">
 <h2 slot="title">PRISM Requests</h2>
-<goa-text as="p" mt="none" mb="m">Create and track work orders.</goa-text>
+<goa-text as="p" mt="none" mb="m">Request office furniture, track deliveries and review proposals.</goa-text>
 <goa-button type="primary" id="f17-enter">Open PRISM Requests</goa-button>
 </goa-container></main></section>
 <section id="f17-guide" role="dialog" aria-modal="false" tabindex="-1" aria-labelledby="f17-title" aria-describedby="f17-step f17-body" hidden>
@@ -2614,17 +2623,28 @@ Error generating stack: `+n.message+`
     return frame('draft',id,primary,date(d.saved,'draft'),body);
   }
   function order({id,d,shortTitle=cardTitle(d.order.snapshot),location},action) {
-    const o=d.order, status=window.WORTS_REQUEST_STATUS.read(d), unread=o.unread ? '<span class="unread-dot" aria-label="Unread update"></span>' : '';
-    const body=`<span class="request-card__description">${esc(shortTitle)}</span>${WORTS_REQUEST_STATUS.badges(status)}<span class="request-card__location">${esc(location ?? [o.snapshot.building,o.snapshot.city,o.snapshot.floor].filter(Boolean).join(' · '))}</span>${WORTS_REQUEST_STATUS.people(status,{includeNext:false})}`;
-    const label=action ? `<span class="request-card__reference">${esc(id)}<span class="request-card__task">${esc(action.label)}</span></span>` : esc(id);
-    return frame('order',id,link(unread+label,action?.href || recordHref(id)),WORTS_REQUEST_STATUS.updated(status,true),body);
+    const o=d.order, status=window.WORTS_REQUEST_STATUS.read(d);
+    const unread=o.unread ? '<span class="unread-dot" aria-label="Unread update"></span>' : '';
+    const name=action
+      ? `<span class="request-card__action"><span class="request-card__task">${esc(action.label)}</span><span class="request-card__reference">${esc(id)}</span></span>`
+      : esc(id);
+    const primary=link(unread+name,action?.href || recordHref(id));
+    const place=location ?? [o.snapshot.building,o.snapshot.city,o.snapshot.floor].filter(Boolean).join(' · ');
+    const body=`<span class="request-card__description">${esc(shortTitle)}</span>
+      ${WORTS_REQUEST_STATUS.badges(status,{task:!!action})}
+      ${place ? `<span class="request-card__location">${esc(place)}</span>` : ''}
+      ${WORTS_REQUEST_STATUS.people(status,{includeNext:false})}`;
+    return frame('order',id,primary,WORTS_REQUEST_STATUS.updated(status,true),body);
   }
   function activity(event) {
     const type={submitted:'document-text',completed:'checkmark-circle',reply:'chatbubble',message:'chatbubble',shared:'share'}[event.kind] || 'time';
     const summary={review:'Initial review started',assigned:'Coordinator assigned',proposal:'Proposal prepared','information-requested':'Additional information requested','review-complete':'Review completed',fulfilling:'Fulfilment updated',completed:'Work order closed',reply:'Reply saved — not sent',message:'Message sent · Demo',shared:'Sharing request saved — not sent'}[event.kind] || event.text;
-    const location=event.location ? `<span class="request-card__location">${esc(event.location)}</span>` : '';
-    const body=`<div class="request-card__event"><goa-icon type="${type}" size="small" fillcolor="var(--goa-color-text-secondary)" ariahidden="true"></goa-icon><span class="request-card__description">${esc(summary)}</span></div>${event.title ? `<span class="request-card__context">${esc(event.title)}</span>` : ''}${location}`;
-    return frame('activity',event.id,link(esc(event.action ? event.id + ' — ' + event.action.label : event.id),event.action?.href || recordHref(event.id)),date(event.time,'activity'),body);
+    const eventHeading=`<div class="request-card__event"><goa-icon type="${type}" size="small" fillcolor="var(--goa-color-text-secondary)" ariahidden="true"></goa-icon><span class="request-card__description">${esc(summary)}</span></div>`;
+    const label=event.action ? event.id + ' — ' + event.action.label : event.id;
+    const body=`<div class="request-card__origin">${link(esc(event.id),event.action?.href || recordHref(event.id),label)}
+        ${event.title ? `<span class="request-card__context">${esc(event.title)}</span>` : ''}</div>
+      ${event.location ? `<span class="request-card__location">${esc(event.location)}</span>` : ''}`;
+    return frame('activity',event.id,eventHeading,date(event.time,'activity'),body);
   }
   function drafts(rows,id) {
     return `<goa-container class="request-card-collection dashboard-panel" id="${esc(id)}" type="non-interactive" accent="thick" padding="compact" mb="none"><div slot="title"><goa-text as="h2" id="${esc(id)}-heading" size="heading-xs" mt="none" mb="none">Drafts</goa-text></div><div class="request-card-list">${rows.length ? rows.map(draft).join('') : '<goa-text as="p" size="body-s" mt="none" mb="none">No saved drafts.</goa-text>'}</div></goa-container>`;
@@ -2670,7 +2690,7 @@ function model(records,meta,{period='month',now=new Date(),describe}={}){
 function definitions(m){return [{key:'active',value:m.active.length,label:'Active requests',type:'briefcase',tint:'info',context:'Current'},{key:'attention',value:m.attention.length,label:'Needs your attention',type:'alert-circle',tint:'important',context:'Current'},{key:'drafts',value:m.drafts.length,label:'Drafts',type:'document-text',tint:'info',context:'Current'},{key:'closed',value:m.closedInPeriod.length,label:'Closed',type:'checkmark-circle',tint:'success',context:m.reporting.label}];}
 function stat({key,value,label,type,tint,context}){
  const fill={info:'var(--goa-color-info-default)',important:'var(--goa-color-important-text-dark)',success:'var(--goa-color-success-default)'}[tint];
- return `<button type="button" class="dashboard-stat-card dashboard-stat-card--${tint} dashboard-stat-card--clickable" data-dashboard-jump="${key}" aria-controls="${key==='drafts'?'dashboard-drafts':'dashboard-orders'}-heading" aria-label="${esc(label)}: ${value}. ${context}"><span class="dashboard-stat-card__icon">${icon(type,'medium',fill)}</span><span class="dashboard-stat-card__content"><span class="dashboard-stat-card__value dashboard-stat-card__value--${tint}">${value}</span><span class="dashboard-stat-card__label dashboard-stat-card__label--${tint}">${esc(label)}</span><span class="dashboard-stat-card__period">${context}</span></span></button>`;
+ return `<button type="button" class="dashboard-stat-card dashboard-stat-card--${tint} dashboard-stat-card--clickable" data-dashboard-jump="${key}" aria-controls="${key==='drafts'?'dashboard-drafts':'dashboard-orders'}-heading" aria-label="${esc(label)}: ${value}. ${context}"><span class="dashboard-stat-card__icon">${icon(type,'medium',fill)}</span><span class="dashboard-stat-card__content"><span class="dashboard-stat-card__value dashboard-stat-card__value--${tint}">${value}</span><span class="dashboard-stat-card__label dashboard-stat-card__label--${tint}">${esc(label)}${key==='closed' ? ` <span class="dashboard-stat-card__period">${esc(context.toLowerCase())}</span>` : ''}</span></span></button>`;
 }
 function widget(title,body,action='',id=''){
  return `<goa-container class="dashboard-panel" type="non-interactive" accent="thick" padding="compact" mb="none" ${id?`id="${id}"`:''}><div slot="title" class="dashboard-target-title"><goa-text as="h2" size="heading-xs" mt="none" mb="none"${id?` id="${id}-heading"`:''}>${esc(title)}</goa-text></div>${action?`<div slot="actions">${action}</div>`:''}${body}</goa-container>`;
@@ -2680,20 +2700,20 @@ function activityItem(event){return WORTS_REQUEST_CARD.activity(event);}
 function orderSelection(m){
  const rows=scope==='closed'?m.closedInPeriod:scope==='active'?m.queue.filter(r=>r.m.stage!=='Closed'):scope==='attention'?m.queue.filter(r=>r.m.attention&&r.m.stage!=='Closed'):m.queue;
  const title={all:'Your work orders',active:'Active requests',attention:'Needs your attention',closed:'Closed '+m.reporting.label.toLowerCase()}[scope];
- const note=scope==='closed'?m.reporting.dates:scope==='all'?'All stages':scope==='attention'?rows.length+' waiting for you':'Current';
+ const note=scope==='closed'?m.reporting.dates:scope==='all'?'All stages':scope==='attention'?rows.length+' waiting for you':'';
  const empty=scope==='closed'?'No work orders were closed '+m.reporting.label.toLowerCase()+'.':scope==='attention'?'No requests currently need your attention.':scope==='active'?'No active requests.':'No work orders yet.';
  return {rows,title,note,empty};
 }
-function orders(m){const s=orderSelection(m);return widget(s.title,`<p class="dashboard-order-scope">${esc(s.note)}</p><div class="dashboard-queue">${s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`}</div>`,`<goa-button type="tertiary" size="compact" data-action="dashboard-filter:${scope==='attention'?'attention':'all'}">View all</goa-button>`,'dashboard-orders');}
+function orders(m){const s=orderSelection(m);return widget(s.title,`<p class="dashboard-order-scope" ${s.note?'':'hidden'}>${esc(s.note)}</p><div class="dashboard-queue">${s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`}</div>`,`<goa-button type="tertiary" size="compact" data-action="dashboard-filter:${scope==='attention'?'attention':'all'}">View all</goa-button>`,'dashboard-orders');}
 function render(records,{meta,describe}){
  const now=new Date(),m=model(records,meta,{period,now,describe}),hour=Number(new Intl.DateTimeFormat('en-CA',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(now)),greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
  view={records,meta,describe};
- const name=window.WORTS_CONTENT.profile.name||'CMAC',date=new Intl.DateTimeFormat('en-CA',{timeZone:zone,weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(now);
+ const name=window.WORTS_CONTENT.profile.name||'CMAC',date=new Intl.DateTimeFormat('en-CA',{timeZone:zone,dateStyle:'medium'}).format(now);
  const title=`${greeting}, ${name}`;
  const range=m.hasEvents?short(m.start+'T18:00:00Z')+'–'+short(m.end+'T18:00:00Z')+', '+m.end.slice(0,4):'No recorded activity';
  const chart=`<div class="dashboard-chart" role="group" aria-label="Request activity for the latest recorded seven-day period"><div id="dashboard-chart" data-series="${esc(JSON.stringify(m.series))}"></div></div><goa-text class="dashboard-chart-period" as="p" size="body-xs" color="secondary" mt="s" mb="none">${esc(m.hasEvents?'Latest recorded week · '+range:'No request events have been recorded.')}</goa-text><goa-details heading="View chart data" mt="xs" mb="none"><ul class="dashboard-chart-data">${m.series.map(row=>`<li>${esc(row.key)}: ${row.newCases} recorded, ${row.completed} closed, ${row.updated} updated</li>`).join('')}</ul></goa-details>`;
  const stats=definitions(m).map(stat).join('');
- return `<div class="dashboard-page" data-official-dashboard="9e552a03a833a85061dfbb70006bec2867834dbf"><header class="dashboard-greeting"><div class="dashboard-greeting__content">${text(title,'h1','heading-m')}<span class="dashboard-greeting__subtitle">Here's your workload overview</span></div><div class="dashboard-greeting__actions"><span class="dashboard-greeting__date">${esc(date)}</span><goa-button type="primary" data-action="create">Create Work Order</goa-button></div></header><div id="feedback" class="notice" role="status"></div><section class="dashboard-summary" aria-labelledby="dashboard-summary-heading"><div class="dashboard-summary-toolbar"><div><goa-text as="h2" id="dashboard-summary-heading" size="heading-xs" mt="none" mb="none">Workload</goa-text><span class="dashboard-asof">As of ${esc(short(now)+', '+m.reporting.today.slice(0,4))}</span></div><goa-form-item label="Closed period" class="dashboard-period"><goa-dropdown name="dashboardClosedPeriod" value="${period}" width="100%" size="compact" arialabel="Closed period"><goa-dropdown-item value="month" label="This month"></goa-dropdown-item><goa-dropdown-item value="week" label="This week"></goa-dropdown-item></goa-dropdown></goa-form-item></div><goa-grid class="dashboard-desktop-stats" minchildwidth="180px" gap="m">${stats}</goa-grid><div class="dashboard-stats-grid dashboard-mobile-stats">${stats}</div></section><div class="dashboard-main"><div class="dashboard-main__left">${widget('Request activity',chart)}${orders(m)}</div><div class="dashboard-main__right">${WORTS_REQUEST_CARD.drafts(m.drafts,'dashboard-drafts')}${widget('Recent activity',`<div class="dashboard-activity">${m.events.length?m.events.slice(0,5).map(activityItem).join(''):'<p class="dashboard-empty">No recorded activity.</p>'}</div>`,`<goa-button type="tertiary" size="compact" data-action="dashboard-filter:all">View all</goa-button>`)}</div></div></div>`;
+ return `<div class="dashboard-page" data-official-dashboard="9e552a03a833a85061dfbb70006bec2867834dbf"><header class="dashboard-greeting"><div class="dashboard-greeting__content">${text(title,'h1','heading-m')}</div><div class="dashboard-greeting__actions"><goa-button type="primary" data-action="create">Create Work Order</goa-button></div></header><div id="feedback" class="notice" role="status"></div><section class="dashboard-summary" aria-labelledby="dashboard-summary-heading"><div class="dashboard-summary-toolbar"><div><goa-text as="h2" id="dashboard-summary-heading" size="heading-xs" mt="none" mb="none">Workload</goa-text><span class="dashboard-asof">As of ${esc(date)}</span></div><div class="dashboard-period"><span>Closed period</span><goa-dropdown name="dashboardClosedPeriod" value="${period}" width="180px" size="compact" arialabel="Closed period"><goa-dropdown-item value="month" label="This month"></goa-dropdown-item><goa-dropdown-item value="week" label="This week"></goa-dropdown-item></goa-dropdown></div></div><goa-grid class="dashboard-desktop-stats" minchildwidth="180px" gap="m">${stats}</goa-grid><div class="dashboard-stats-grid dashboard-mobile-stats">${stats}</div></section><div class="dashboard-main"><div class="dashboard-main__left">${widget('Request activity',chart)}${orders(m)}</div><div class="dashboard-main__right">${WORTS_REQUEST_CARD.drafts(m.drafts,'dashboard-drafts')}${widget('Recent activity',`<div class="dashboard-activity">${m.events.length?m.events.slice(0,5).map(activityItem).join(''):'<p class="dashboard-empty">No recorded activity.</p>'}</div>`,`<goa-button type="tertiary" size="compact" data-action="dashboard-filter:all">View all</goa-button>`)}</div></div></div>`;
 }
 function afterRender(root){
  if(!root){clearFlash();view=null;window.WORTS_DASHBOARD_CHART?.unmount();return;}
@@ -2707,10 +2727,10 @@ function afterRender(root){
 }
 function current(){return model(view.records,view.meta,{period,describe:view.describe});}
 function refresh(root){
- const m=current();for(const def of definitions(m))for(const button of root.querySelectorAll(`[data-dashboard-jump="${def.key}"]`)){button.querySelector('.dashboard-stat-card__value').textContent=def.value;button.querySelector('.dashboard-stat-card__period').textContent=def.context;button.setAttribute('aria-label',`${def.label}: ${def.value}. ${def.context}`);}
+ const m=current();for(const def of definitions(m))for(const button of root.querySelectorAll(`[data-dashboard-jump="${def.key}"]`)){button.querySelector('.dashboard-stat-card__value').textContent=def.value;if(def.key==='closed')button.querySelector('.dashboard-stat-card__period').textContent=def.context.toLowerCase();button.setAttribute('aria-label',`${def.label}: ${def.value}. ${def.context}`);}
  const s=orderSelection(m),panel=root.querySelector('#dashboard-orders');panel.querySelector('#dashboard-orders-heading').textContent=s.title;
  panel.querySelector('[slot="actions"] goa-button').dataset.action=scope==='attention'?'dashboard-filter:attention':'dashboard-filter:all';
- panel.querySelector('.dashboard-order-scope').textContent=s.note;const queue=panel.querySelector('.dashboard-queue');queue.innerHTML=s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`;window.WORTS_UI.enhance(queue);
+ const caption=panel.querySelector('.dashboard-order-scope');caption.textContent=s.note;caption.hidden=!s.note;const queue=panel.querySelector('.dashboard-queue');queue.innerHTML=s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`;window.WORTS_UI.enhance(queue);
 }
 function announce(value){const target=document.querySelector('#announcer');if(target)target.textContent=value;}
 function clearFlash(){if(!flash)return;const old=flash;flash=null;clearTimeout(old.timer);old.animation?.cancel();old.wash.remove();delete old.title.dataset.jumpTone;}
@@ -2841,14 +2861,19 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
     for (const control of root.querySelectorAll('.work-column goa-input,.work-column goa-dropdown,.request-filters goa-input,.request-filters goa-dropdown')) {
       if (control.getAttribute('size') !== 'normal') control.setAttribute('size', 'normal');
     }
-    const table = root.querySelector('.requests-table-region goa-table'), striped = matchMedia('(max-width:900px)').matches ? 'false' : 'true';
-    if (table && table.getAttribute('striped') !== striped) table.setAttribute('striped', striped);
     requestView(root);
   }
+  // A four-column list needs space for both the next action and its owner.
+  // The side menu can change that space without resizing the viewport.
+  const requestWidth = new ResizeObserver(([entry]) => {
+    const main = entry.target.closest('#main');
+    if (main) requestView(main);
+  });
   function requestView(root) {
     const table = root.querySelector('.requests-table-region'), cards = root.querySelector('.requests-card-region');
     if (!table || !cards) return;
-    const narrow = matchMedia('(max-width:900px)').matches, changed = table.hidden !== narrow;
+    const available = root.querySelector('.request-filters')?.clientWidth || root.clientWidth;
+    const narrow = available < 980, changed = table.hidden !== narrow;
     const active = document.activeElement, row = active?.closest?.('[data-request-row],[data-card-reference]');
     const reference = row?.dataset.reference || row?.dataset.cardReference;
     const ownsFocus = table.contains(active) || cards.contains(active);
@@ -2865,10 +2890,15 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
     root.classList.toggle('product-official-list', requests);
     root.classList.toggle('product-official-intake', creation);
     root.classList.toggle('case-detail__page_template', detail);
+    requestWidth.disconnect();
     if (!root.classList.contains('product-official')) { root.removeAttribute('data-official-surfaces'); return; }
     root.setAttribute('data-official-surfaces', source);
     title(root);
-    if (requests) list(root);
+    if (requests) {
+      list(root);
+      const filters = root.querySelector('.request-filters');
+      if (filters) requestWidth.observe(filters);
+    }
     if (creation) intake(root);
     if (detail) record(root);
     syncSizes();
@@ -3086,8 +3116,8 @@ function recordCards(rows){const records=currentStore().records;return rows.map(
 function dashboard(data){const records=currentStore().records;return WORTS_DASHBOARD.render(window.FurnitureFulfilment?FurnitureFulfilment.projectRecords(records):records,{meta,describe:(id,d)=>describeRequest(id,d,true)});}
 function planning(data){return window.WORTS_TIMING.planning(data);}
 const projectedProposal=o=>!window.WORTS_FRC&&window.WORTS_PRICING?WORTS_PRICING.forOrder(o):o.proposal;
-const total=p=>window.WORTS_PRICING?WORTS_PRICING.total(p)/100:p.items.reduce((sum,item)=>sum+item.furniture+item.delivery,0);
-const priceLabel=p=>p.items?.length&&p.items.every(item=>item.type==='Recycled')?'No charge':money(total(p));
+const total=p=>{const cents=WORTS_PRICING.total(p);return cents == null ? null : cents/100;};
+const priceLabel=p=>p.items?.length&&p.items.every(item=>item.type==='Recycled')?'No charge':total(p)==null?'Not recorded':money(total(p));
 function proposalCard(o){const p=projectedProposal(o);if(!p)return '';return `<goa-container type="info" accent="thin" padding="compact" class="product-proposal-card"><div class="product-proposal-layout"><goa-icon class="product-proposal-icon" type="document-text" size="large" ariahidden="true"></goa-icon><div class="product-proposal-copy">${text(typeof p.version==='number'?'Version '+p.version:p.version,'p','body-xs')}<h3 data-goa-size="heading-xs">${esc(p.title)}</h3>${text('Prepared by '+p.preparedBy,'p','body-xs')}</div><div class="product-proposal-action"><strong class="product-proposal-total">${priceLabel(p)}</strong>${button('View proposal','proposal')}</div></div></goa-container>`;}
 function proposal(data) {
   const order = data.order, proposal = projectedProposal(order);
@@ -3102,7 +3132,7 @@ function proposal(data) {
     <aside class="proposal-side">
       <dl><dt>Client decision</dt><dd>${esc(order.clientDecision?.status || 'Pending')}</dd>
       <dt>Confirmed delivery</dt><dd data-confirmed-ref="${esc(order.reference)}">${esc(WORTS_TIMING.confirmedLabel(deliveryTiming))}</dd></dl>
-      ${order.stage === 'Closed' ? '' : button('Share with client', 'share', 'primary')}
+      ${order.stage === 'Closed' ? '' : window.FurnitureView.shareHint('outbox') + button('Share with client', 'share', 'primary')}
     </aside>
   </div>`;
 }
@@ -3148,11 +3178,37 @@ function activityEvents(data,renderSent,renderFiles){
  for(const m of outbound)if(!grouped || m!==queued)entries.push({time:m.time,html:renderSent([m])});
  return entries.sort((a,b)=>Date.parse(b.time)-Date.parse(a.time)).map(e=>e.html).join('');
 }
+// The local outbox is a saved handoff, not a live proposal link. Keep the exact
+// snapshot and message together so a newer version cannot change a past save.
+function outboxBatches(order) {
+  const batches = new Map();
+  for (const entry of order.shares || []) {
+    if (entry.deliveryStatus !== 'held' || !entry.proposal) continue;
+    const key = entry.batchId || JSON.stringify([entry.time, entry.proposal.version, entry.message]);
+    if (!batches.has(key)) batches.set(key, {...entry, recipients:[]});
+    batches.get(key).recipients.push(entry.recipient);
+  }
+  return [...batches.values()].reverse();
+}
+function outboxRecord(saved, index, current) {
+  const { recipients, proposal, message } = saved;
+  const list = recipients.map(person => `<li>${esc(person?.name || 'Recipient not recorded')}
+    ${person?.email ? `<span>${esc(person.email)}</span>` : ''}</li>`).join('');
+  const document = proposal.lines?.length || proposal.items?.length;
+  const version = proposal.version == null ? 'Version not recorded' : String(proposal.version);
+  return `<goa-details class="proposal-outbox" heading="Outbox · ${esc(version)}"${current ? ' data-latest-outbox' : ''} maxwidth="100%">
+    <div tabindex="-1" class="outbox-content">
+      <ul>${list}</ul>
+      ${message ? `<p class="furniture-copy">${esc(message)}</p>` : ''}
+      ${document ? button('View saved proposal', 'outbox-preview:' + index, 'tertiary') : ''}
+    </div>
+  </goa-details>`;
+}
 function workspace(data,page,h){
  const o=data.order,m=meta(data),closed=m.stage==='Closed';
  const detail=page==='request/proposal' && destinationAvailable(o.reference,data,'proposal',h.actionKey);
  const attachments=detail||page==='request/attachments';
- const summary=document.createElement('template');summary.innerHTML=WORTS_UI.recordSummary(o.snapshot,'Received '+fmt(o.submitted));
+ const summary=document.createElement('template');summary.innerHTML=WORTS_UI.recordSummary(o.snapshot,'Received '+WORTS_PROCESS.when(o.submitted));
  const source=summary.content.querySelector('.record-metadata');
  source.classList.add('product-summary-source');
  source.querySelector('goa-link').remove();
@@ -3170,14 +3226,16 @@ function workspace(data,page,h){
  const editor=closed ? text('This work order is closed and read-only.') : composer?.outerHTML || text('Messaging becomes available when a reviewing team is assigned.');
  const history=`<div class="message-history">${text('Messages and activity','h3','heading-xs')}
    <div id="activity-events">${activityEvents(data,h.sentMessages,h.filesList)}</div>
-   ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(fmt(o.clientDecision.time),'p','body-xs')}</article>`:''}</div>`;
+   ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(WORTS_PROCESS.when(o.clientDecision.time),'p','body-xs')}</article>`:''}</div>`;
  const thread=`<div class="process-thread"><section class="conversation">${needsReply ? editor+history : history+editor}</section></div>`;
  const files=`<goa-container class="request-files" type="non-interactive" padding="compact">
-   ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):proposalCard(o)+'<h3>Submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
- const shortcut=needsReply ? WORTS_PROCESS.messageButton(o.reference,{reply:m.clarification}) :
-   o.proposal&&!detail ? button('View proposal','proposal') : '';
+   ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):'<h2>Documents and evidence</h2>'+proposalCard(o)+'<h3>Original submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
+ const conversation=WORTS_PROCESS.messageHistory(o);
+ const shortcut=needsReply ? WORTS_PROCESS.messageButton(o.reference,conversation,{reply:m.clarification}) :
+   m.localShare ? button('View outbox','open-outbox','primary') :
+   o.proposal&&!detail ? button('Open proposal in Files','proposal',m.actionLabel==='Review proposal' ? 'primary' : 'secondary') : '';
  const summaryTitle=summary.content.querySelector('h2,goa-text[as="h2"]');
- if(summaryTitle)summaryTitle.textContent='Request details';
+ if(summaryTitle)summaryTitle.textContent='Request Summary';
  if(m.pending && ![m.status,m.next].includes(m.pending)){
    summary.content.querySelector('.record-summary').insertAdjacentHTML('beforeend',`<section class="record-pending"><h3 data-goa-size="heading-xs">What is pending</h3>${text(m.pending)}</section>`);
  }
@@ -3196,34 +3254,47 @@ function workspace(data,page,h){
  const historyStages={submitted:'reported', 'information-requested':'reported','information-received':'reported',
    delivery:'work',delivered:'work',fulfilling:'work',completed:'closed'};
  const latestProposalEvent=o.events.findLast(entry=>entry.kind==='proposal');
+ const batches=outboxBatches(o);
+ const currentBatch=batches.find(batch=>batch.proposal.version===o.proposal?.version);
  const historyEntries=o.events.filter(entry=>Object.hasOwn(historyLabels,entry.kind)).map(entry=>({
+   sourceEvent:entry,
    title:historyLabels[entry.kind], stage:historyStages[entry.kind], at:entry.time, by:entry.author, note:entry.kind.startsWith('information-') ? '' : entry.text,
-   action:entry===latestProposalEvent && o.proposal && !detail ? button('View recorded proposal','proposal','tertiary') : ''
+   action:entry===latestProposalEvent && o.proposal && !detail ? button('Open proposal in Files','proposal','tertiary') : ''
  }));
  if(o.clientDecision && !o.events.some(entry=>entry.kind==='client-decision')) historyEntries.push({
    title:'Client decision recorded', at:o.clientDecision.time, by:o.clientDecision.by, note:o.clientDecision.status
+ });
+ // Attach the saved message to its own event. Older saves may have no event id.
+ batches.forEach((batch,index)=>{
+   const event=historyEntries.find(e=>e.sourceEvent?.kind==='shared' && !e.action &&
+     (batch.batchId ? batch.batchId===e.sourceEvent.batchId : batch.time===e.at));
+   const action=outboxRecord(batch,index,batch===currentBatch);
+   if (event) event.action=action;
+   else historyEntries.push({title:'Saved in outbox',at:batch.time,note:'No email was sent.',action});
  });
  const groupedHistory=Object.groupBy(historyEntries, entry=>entry.stage || 'costed');
  const milestoneContent=window.WORTS_FRC ? {} : Object.fromEntries(Object.entries(groupedHistory).map(([stage,entries])=>
    [stage,FurnitureCmacUI.milestoneEntries(entries,o.reference)]));
  const content={action:shortcut,messageTitle:o.snapshot.title,thread,summary:summary.innerHTML,files,openResource:attachments?'files':null,milestoneContent,operations:'<div id="feedback" class="notice" role="status"></div>'};
- const header=`<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span><span aria-current="page">${esc(o.reference)}</span></nav><header class="request-header product-review-header"><div class="furniture-card-heading"><div><h1 data-goa-size="heading-l">${esc(o.reference)}</h1><p class="request-description" data-goa-size="body-m">${esc(o.snapshot.title)}</p></div>${window.WORTS_FRC || needsReply ? '' : WORTS_PROCESS.messageButton(o.reference)}</div></header>`;
+ const header=WORTS_PROCESS.requestHeader(o.reference,o.snapshot.title,
+   window.WORTS_FRC || needsReply ? '' : WORTS_PROCESS.messageButton(o.reference,conversation));
  const demoNotice=o.submission?.mode==='demo'?'<goa-callout type="information" heading="Demo submission" mb="m">This request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.</goa-callout>':'';
- return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+fmt(o.submitted),events:o.events}),o.snapshot);
+ return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+WORTS_PROCESS.when(o.submitted),events:o.events}),o.snapshot);
 }
 function shareContents(data, result) {
   const order = data.order, proposal = projectedProposal(order);
   if (!proposal) return text('No proposal is available for this work order.');
   const view = window.FurnitureView;
   if (result) {
-    return `<div class="share-success">${WORTS_COMPONENTS.completionMark('prominent')}${text('Not sent. The sharing service is not connected.')}</div>
+    return `<div class="share-success">${WORTS_COMPONENTS.completionMark('prominent')}${text('Saved to your outbox. No email was sent.')}</div>
       ${view.shareConfirmation({ref: order.reference, version: result.proposal.version, recipients: result.recipients,
-        time: result.time, decision: order.clientDecision?.status, next: 'Follow up with the client through your usual channel.'})}
+        time: result.time, decision: order.clientDecision?.status, next: 'Send the proposal through your usual channel.'})}
       ${result.message ? text(result.message) : ''}<div slot="actions">${button('Done','done','primary')}</div>`;
   }
-  return `${text('No email is sent. This demo saves your sharing request to the outbox.', 'p', 'body-xs')}
+  return `${text('Save to the outbox on this device. No email or response link will be sent.', 'p', 'body-xs')}
     <div id="share-feedback" role="alert"></div>
     ${view.proposalRecipients(clients)}
+    ${view.proposalScope()}
     ${view.proposalAttachment(order.reference, 'data-action')}
     ${view.proposalMessage('shareMessage', data.share.message)}
     <goa-button-group slot="actions" class="modal-actions product-action-group" alignment="end" gap="relaxed">${button('Cancel','cancel-share')}${button('Save to outbox','send-share','primary')}</goa-button-group>`;
@@ -3300,7 +3371,7 @@ shortDialogQuery.addEventListener('change',()=>document.querySelectorAll('[data-
 function layoutModal(modal){if(!modal)return;modal=fitDialogSurface(modal);const small=matchMedia('(max-height:650px)').matches;modal.classList.toggle('product-short-modal',small);for(const actions of modal.querySelectorAll(':scope > [slot="actions"]')){if(actions.matches('goa-button-group.product-action-group'))actions.setAttribute('gap',small?'compact':'relaxed');for(const control of actions.querySelectorAll('goa-button')){if(!control.hasAttribute('data-modal-size'))control.setAttribute('data-modal-size',control.getAttribute('size')||'normal');control.setAttribute('size',small?'compact':control.getAttribute('data-modal-size'));}}}
 function focusModalIntro(modal){if(!modal?.classList.contains('product-short-modal'))return false;const intro=modal.querySelector(':scope > goa-text,:scope > p,:scope > .share-success');if(!intro)return false;intro.tabIndex=-1;requestAnimationFrame(()=>{if(intro.isConnected){intro.focus({preventScroll:true});intro.scrollIntoView({block:'nearest'});}});return true;}
 function afterRender(data,page){WORTS_DASHBOARD.afterRender(page==='dashboard'?document.querySelector('#main'):null);if(page==='requests'&&!document.querySelector('.product-drafts'))document.querySelector('.request-filters')?.insertAdjacentHTML('beforebegin',draftCards());document.querySelectorAll('#modal-root goa-modal,#modal-root goa-drawer[data-height-dialog]').forEach(layoutModal);WORTS_SURFACES.prepare(document.querySelector('#main'),page);}
-window.WORTS_PRODUCT={enabled:true,connected:false,content:C,key:KEY,get ref(){return selected;},get selected(){return selected;},get failure(){return failure;},fresh:empty,initial,resolveRoute,route,persist,checkpoint:()=>copy(store.checkpoints[selected]||empty().draft),startCreate,meta,searchRecords,matchesRequest,prioritizeExactReference,openRequestDestination,facilities,intakeOptions,furnitureItems,requestTypes:C.types,clients,planning,storeFile,restoreFiles,fileRecovery,questionFiles,isUnverified:id=>unverified.has(selected+':'+id),dashboard,recordCards,workspace,shareContents,activityEvents,proposal,layoutModal,focusModalIntro,afterRender,shareSnapshot:data=>({reference:data.order.reference,...copy(projectedProposal(data.order)),total:total(projectedProposal(data.order))})};
+window.WORTS_PRODUCT={enabled:true,connected:false,content:C,key:KEY,get ref(){return selected;},get selected(){return selected;},get failure(){return failure;},fresh:empty,initial,resolveRoute,route,persist,checkpoint:()=>copy(store.checkpoints[selected]||empty().draft),startCreate,meta,searchRecords,matchesRequest,prioritizeExactReference,openRequestDestination,facilities,intakeOptions,furnitureItems,requestTypes:C.types,clients,planning,storeFile,restoreFiles,fileRecovery,questionFiles,isUnverified:id=>unverified.has(selected+':'+id),dashboard,recordCards,workspace,outboxBatches,shareContents,activityEvents,proposal,layoutModal,focusModalIntro,afterRender,shareSnapshot:data=>({reference:data.order.reference,...copy(projectedProposal(data.order)),total:total(projectedProposal(data.order))})};
 })();
 
 </script><script>
@@ -3514,7 +3585,7 @@ const sideMenu=document.querySelector('goa-work-side-menu');sideMenu.setAttribut
 const roleLabel=profile.role+' · '+profile.ministry;
 const serviceName=staff?'WORTS 2':'PRISM';
 if(!staff)sideMenu.setAttribute('heading','PRISM Requests');
-root.innerHTML=`<goa-app-header heading="${serviceName}" secondarytext="Work order requests" url="#/dashboard"></goa-app-header><main class="demo-login-main"><h1 id="demo-signin-heading" tabindex="-1">Sign in to ${serviceName}</h1><p class="demo-intro">Continue with the sample ${escape(profile.role)} account.</p><goa-container type="non-interactive" accent="thin" padding="relaxed"><div class="demo-sample-label"><goa-icon type="person-circle" size="small" ariahidden="true"></goa-icon>Sample account</div><div class="demo-profile"><goa-icon type="person-circle" size="large" ariahidden="true"></goa-icon><div><h2>${escape(profile.name)}</h2><p class="demo-role">${escape(roleLabel)}</p>${profile.email?`<p>${escape(profile.email)}</p>`:''}</div></div><div class="demo-login-actions"><goa-button id="demo-signin" type="primary">Continue as ${escape(profile.name)}</goa-button></div><p class="demo-login-note">No password is needed for this local demo.</p><div id="demo-login-error" class="demo-login-error" role="alert" hidden></div></goa-container></main>`;
+root.innerHTML=`<goa-app-header heading="${serviceName}" secondarytext="Work order requests" url="#/dashboard"></goa-app-header><main class="demo-login-main"><h1 id="demo-signin-heading" tabindex="-1">Sign in to ${serviceName}</h1><goa-container type="non-interactive" accent="thin" padding="relaxed"><div class="demo-sample-label">Sample account</div><div class="demo-profile"><goa-icon type="person-circle" size="large" ariahidden="true"></goa-icon><div><h2>${escape(profile.name)}</h2><p class="demo-role">${escape(roleLabel)}</p>${profile.email?`<p>${escape(profile.email)}</p>`:''}</div></div><div class="demo-login-actions"><goa-button id="demo-signin" type="primary">Continue as ${escape(profile.name)}</goa-button></div><p class="demo-login-note">No password is needed for this local demo.</p><div id="demo-login-error" class="demo-login-error" role="alert" hidden></div></goa-container></main>`;
 document.querySelector('.demo-account-menu').innerHTML=`<p>${escape(profile.name)} · ${escape(profile.role)}</p><goa-button id="demo-account-details" type="tertiary" size="compact">Account details</goa-button><goa-button id="demo-signout" type="text" size="compact">Sign out</goa-button>`;
 function signedIn(){try{return JSON.parse(sessionStorage.getItem(SESSION)||'null')?.account===account;}catch{return false;}}
 function showSession(value,focus=false){
@@ -3526,7 +3597,7 @@ function errorMessage(error){const node=document.querySelector('#demo-login-erro
 function dismissDialog(){document.querySelector('#demo-account-modal-root').innerHTML='';window.WORTS_UI.focusControl(accountReturn||document.querySelector('#demo-account-details'));accountReturn=null;}
 function dialog(title,body,trigger){
  accountReturn=trigger||document.querySelector('#demo-account-details');
- document.querySelector('#demo-account-modal-root').innerHTML=`<goa-modal id="demo-account-modal" open="true" heading="${escape(title)}" maxwidth="480px">${body}<div slot="actions"><goa-button type="primary" id="demo-account-close">Close</goa-button></div></goa-modal>`;
+ document.querySelector('#demo-account-modal-root').innerHTML=`<goa-modal id="demo-account-modal" open="true" closable="true" heading="${escape(title)}" maxwidth="480px">${body}<div slot="actions"><goa-button type="primary" id="demo-account-close">Close</goa-button></div></goa-modal>`;
 }
 async function signIn(){
  if(busy)return;busy=true;document.querySelector('#demo-signin').setAttribute('disabled','true');
@@ -3549,7 +3620,7 @@ function signOut(){
 }
 function accountDetails(trigger){dialog('Account details',`<dl class="demo-account-fields">${[['Name',profile.name],['Role',profile.role],['Ministry',profile.ministry],['Email',profile.email],['Phone',profile.phone]].filter(([,value])=>value).map(([label,value])=>`<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl><p class="demo-login-note">Sample account used for this local demonstration.</p>`,trigger);}
 document.addEventListener('_click',event=>{const id=event.target.id;if(id==='demo-signin')signIn();else if(id==='demo-signout')signOut();else if(id==='demo-account-details')accountDetails();else if(id==='demo-account-close')dismissDialog();});
-document.addEventListener('_close',event=>{if(event.target.id==='demo-account-modal')dismissDialog();});
+document.addEventListener('_close',event=>{if(event.target.id==='demo-account-modal')dismissDialog();},true);
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.source!==parent||event.data?.type!=='worts-demo-switch')return;
  if(!signOut())parent.postMessage({type:'worts-demo-switch-failed'},location.origin);
@@ -3590,13 +3661,14 @@ function search(query=''){
   const q=query.trim(), product=window.WORTS_PRODUCT, staff=window.WORTS_FRC;
   const items=records().filter(r=>staff ? [r.id,r.title,r.location,r.type,r.stage].join(' ').toLocaleLowerCase().includes(q.toLocaleLowerCase()) : product.matchesRequest(r,q,true));
   if(!staff)product.prioritizeExactReference(items,q);
+  count.classList.toggle('sr-only',items.length===0);
   count.textContent=items.length+' '+(items.length===1?'result':'results');
   root.innerHTML=items.length ? '<ul class="workspace-search-list">'+items.map(r=>{
    const reference=esc(r.reference || r.id), title=esc(r.shortTitle || r.title);
    return `<li><div class="workspace-search-identity"><goa-link><a href="${r.href}" data-workspace-result aria-label="${reference} ${title}">${reference}</a></goa-link><goa-badge type="${r.draft?'light':r.stage==='Closed'?'success':'information'}" content="${esc(r.statusLabel || r.stage)}" emphasis="subtle"></goa-badge></div><span class="workspace-search-title">${title}</span><span class="workspace-search-location">${esc(r.location||r.type||'Location not provided')}</span></li>`;
-  }).join('')+'</ul>' : '<p class="workspace-search-empty">No work orders or drafts match this search.</p>';
+  }).join('')+'</ul>' : '<p class="workspace-search-empty">No matching work orders or drafts</p>';
  }catch(error){
-  count.textContent='Search unavailable';
+  count.classList.remove('sr-only');count.textContent='Search unavailable';
   root.innerHTML='<goa-callout type="emergency" heading="Could not search">'+esc(error.message)+'</goa-callout>';
  }
 }
@@ -4452,37 +4524,80 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     return `<div class="subsection product-funding-section" aria-labelledby="funding-heading"><h3 id="funding-heading" data-goa-size="heading-xs">Funding and budget</h3><div class="fields">${field('funding', 'Funding source', {
       options: C.intakeOptions.funding,
       wide: true
-    })}<goa-form-item label="Available budget (CAD)" helptext="Leave blank if the amount is not yet known." id="field-budgetAmount" data-field="budgetAmount"><goa-input name="budgetAmount" type="number" min="0" step="0.01" value="${esc(db.draft.budgetAmount)}" width="100%" arialabel="Available budget (CAD)" debounce="0"></goa-input></goa-form-item><goa-form-item label="Budget confirmation" helptext="Confirmation of the amount, not spending approval." id="field-budgetStatus" data-field="budgetStatus"><goa-dropdown name="budgetStatus" value="${esc(db.draft.budgetStatus || budget.statuses[0])}" width="100%" arialabel="Budget confirmation">${budget.statuses.map(value => `<goa-dropdown-item value="${value}" label="${value}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item></div></div>`;
+    })}<goa-form-item label="Available budget (CAD)" helptext="Leave blank if unknown." id="field-budgetAmount" data-field="budgetAmount"><goa-input name="budgetAmount" type="number" min="0" step="0.01" value="${esc(db.draft.budgetAmount)}" width="100%" arialabel="Available budget (CAD)" debounce="0"></goa-input></goa-form-item><goa-form-item label="Budget confirmation" helptext="Confirming a budget does not authorize spending." id="field-budgetStatus" data-field="budgetStatus"><goa-dropdown name="budgetStatus" value="${esc(db.draft.budgetStatus || budget.statuses[0])}" width="100%" arialabel="Budget confirmation">${budget.statuses.map(value => `<goa-dropdown-item value="${value}" label="${value}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item></div></div>`;
   }
   const section = (title, body) => `<section><h2 data-goa-size="heading-s">${title}</h2>${body}</section>`;
+  function planningItem(key) {
+    const plan = timing.plan(db.draft,key);
+    if (!plan) return timing.policy() ? '<p class="f01-timing-note">No lead time set.</p>' : '';
+    const target = timing.separate(db.draft) ? key : 'date';
+    const selected = dateValue(target);
+    const date = new Intl.DateTimeFormat('en-CA',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(plan.date+'T12:00:00Z'));
+    const earlier = timing.validDate(selected) && selected < plan.date;
+    const label = target === key ? '' : key === 'dateRecycled' ? 'Recycled · ' : 'New · ';
+    return `<div class="f01-planning-item">
+      <div class="f01-suggested"><strong>${esc(label + date)}</strong>
+        <span>${plan.weeks} ${plan.weeks===1?'week':'weeks'}</span>
+      </div>
+      ${plan.shiftedDays ? textHtml('Next open day after ' + plan.reasons.join(', ') + '.', 'p', 'body-xs') : ''}
+      ${selected === plan.date ? '<span class="suggestion-applied"><goa-icon type="checkmark" size="small" aria-hidden="true"></goa-icon> Suggested date selected</span>' :
+        compact('Use suggested date', dateAction('use-planning-date', key), 'text')}
+      ${earlier ? textHtml('Earlier than suggested. You can still request this date.', 'p', 'body-xs') : ''}
+    </div>`;
+  }
+  function planningItems(key) {
+    const sharedMix = key === 'date' && WORTS_INTAKE.hasBoth(db.draft);
+    return sharedMix ? ['dateRecycled','dateNew'].map(planningItem).join('') : planningItem(key);
+  }
   function requiredDateFields() {
-    if(!timing.separate(db.draft))return `<div class="fields">${field('date','Date required on site',{required:true,type:'date',help:'When you need the furniture at the receiving location. Delivery is confirmed separately.'})}</div>`;
-    return `<div class="f01-source-dates">${[['dateRecycled','Recycled furniture'],['dateNew','New furniture']].map(([key,name])=>`<fieldset class="f01-source-date"><legend>${name}</legend>${field(key,'Date required on site',{required:true,type:'date',help:'When these items are needed at the receiving location.'})}</fieldset>`).join('')}</div>`;
+    const source = key => `${field(key, 'Date required on site', {required:true,type:'date'})}
+      <div data-planning-key="${key}">${planningItems(key)}</div>`;
+    if (!timing.separate(db.draft)) return `<div class="f01-one-date">${source('date')}</div>`;
+    return `<div class="f01-source-dates">${[['dateRecycled','Recycled furniture'],['dateNew','New furniture']].map(([key,name])=>
+      `<fieldset class="f01-source-date"><legend>${name}</legend>${source(key)}</fieldset>`).join('')}</div>`;
+  }
+  function dateEntry() {
+    const split = timing.separate(db.draft);
+    const mode = timing.supportsSplit(db.draft) ? `<goa-form-item class="f01-mode" label="Date requirements">
+      <goa-radio-group name="timingMode" value="${split?'separate':'shared'}" arialabel="Date requirements">
+        <goa-radio-item value="shared" label="One date for all furniture" maxwidth="100%"></goa-radio-item>
+        <goa-radio-item value="separate" label="Separate dates for recycled and new furniture" maxwidth="100%"></goa-radio-item>
+      </goa-radio-group></goa-form-item>` : '';
+    const legacy = split && !('dateRecycled' in db.draft) && !!db.draft.date
+      ? textHtml('Both dates start with the date in your saved request.','p','body-s') : '';
+    return `${mode}${legacy}<div id="f01-required-fields">${requiredDateFields()}</div>`;
   }
   function timingSection() {
-    const split=timing.separate(db.draft);
-    const mode=timing.supportsSplit(db.draft)?`<goa-form-item class="f01-mode" label="Date requirements"><goa-radio-group name="timingMode" value="${split?'separate':'shared'}" arialabel="Date requirements"><goa-radio-item value="shared" label="One date for all furniture" maxwidth="100%"></goa-radio-item><goa-radio-item value="separate" label="Separate dates for recycled and new furniture" maxwidth="100%"></goa-radio-item></goa-radio-group></goa-form-item>`:'';
-    const legacy=split&&!('dateRecycled' in db.draft)&&!!db.draft.date?textHtml('This saved request has one shared required date. It remains unchanged until you edit the dates.','p','body-s'):'';
-    return formSection('timing','06','Timing','',`${mode}${legacy}<div id="f01-required-fields">${requiredDateFields()}</div>${planningGuidance()}${timing.summary(db.draft,{},false)}<div class="subsection"><div class="fields">${field('timingNote','Timing explanation (optional)',{wide:true,help:'Add flexibility or sequencing needs, such as receiving recycled items before new items.'})}</div></div>`);
+    const note = `<div class="subsection">${field('timingNote','Timing explanation (optional)',{wide:true,help:'Include access restrictions or dates that can change.'})}</div>`;
+    return formSection('timing','06','Timing','',`<div id="date-entry">${dateEntry()}</div>${planningGuidance()}${note}`);
   }
   function planningGuidance() {
-    const policy=timing.policy();
-    if(!policy)return `<div id="date-planning" class="f01-planning" role="status">${textHtml(timing.status()==='loading'?'Loading planning guidance…':'Planning guidance is unavailable. Your requested dates are retained; delivery is confirmed separately.','p','body-s')}</div>`;
-    const plans=timing.active(db.draft).map(key=>{
-      const plan=timing.plan(db.draft,key);if(!plan)return textHtml('No lead time configured for this request type.','p','body-s');
-      const date=new Intl.DateTimeFormat('en-CA',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(plan.date+'T12:00:00Z'));
-      const earlier=timing.validDate(dateValue(key))&&dateValue(key)<plan.date;
-      return `<div class="f01-planning-item"><strong>${key==='dateRecycled'?'Recycled furniture':key==='dateNew'?'New furniture':esc(plan.type)}</strong>${textHtml(plan.weeks+' weeks · Suggested required date: '+date,'p','body-s')}${plan.shiftedDays?textHtml('Moved to the next open day: '+plan.reasons.join('; ')+'.','p','body-s'):''}${compact('Use suggested date',dateAction('use-planning-date',key),'text')}${earlier?textHtml('Your requested date is earlier than this planning reference. You can still submit; the furniture team must confirm what is possible.','p','body-s'):''}</div>`;
-    }).join('');
-    return `<div id="date-planning" class="f01-planning"><p class="f01-timing-note">${policy.status==='provisional'?'Provisional planning guidance — current lead times need GOA confirmation.':'Planning guidance — not a delivery commitment.'}</p><div class="f01-planning-grid">${plans}</div><p class="f01-timing-note">${policy.closureCalendar.status==='configured'?'Suggested dates avoid the configured closure calendar.':'GOA closure calendar is not configured. These suggestions have not been checked against closures.'}</p><goa-details heading="Planning rules and calendar"><p>${esc(policy.source)}</p><p>Calendar: ${esc(policy.closureCalendar.source)} · Policy ${esc(policy.revision)}</p><p>Lead times and closure periods are configurable. Selecting a suggestion does not confirm delivery.</p></goa-details></div>`;
+    const policy = timing.policy();
+    if (!policy) return `<div id="date-planning" class="f01-planning" role="status">${textHtml(timing.status()==='loading'?'Loading planning guidance…':'Suggestions unavailable. Enter the date you need.','p','body-s')}</div>`;
+    const calendar = policy.closureCalendar;
+    return `<div id="date-planning" class="f01-planning">
+      <p class="f01-timing-note">${policy.status==='provisional'?'Provisional estimates. ':''}${calendar.status==='configured'?'Configured closures applied.':'Closures haven’t been checked.'} Delivery is confirmed separately.</p>
+      <goa-details heading="Planning rules and calendar" maxwidth="100%">
+        <p>${esc(policy.source)}</p><p>${esc(calendar.source)} · ${esc(policy.revision)}</p>
+      </goa-details></div>`;
+  }
+  function refreshSuggestions() {
+    for (const node of document.querySelectorAll('[data-planning-key]')) {
+      const content = planningItems(node.dataset.planningKey);
+      if (node.dataset.rendered === content) continue;
+      node.dataset.rendered = content;
+      node.innerHTML = content;
+      ui.enhance(node);
+    }
   }
   function refreshTimingPolicy() {
-    const panel=$('#date-planning');if(panel){panel.outerHTML=planningGuidance();ui.enhance($('#date-planning'));}
+    const panel=$('#date-planning');
+    if(panel){panel.outerHTML=planningGuidance();ui.enhance($('#date-planning'));refreshSuggestions();}
     if(page==='create/1')WORTS_INTAKE.sync(db.draft);
     if(page.startsWith('create/'))syncProgress();
   }
   window.addEventListener('worts:timing-policy',()=>{if(typeof page==='string')refreshTimingPolicy();});
-  const inventoryIntake = () => db.draft.category === 'Furniture' && ['Recycle', 'Combination'].includes(db.draft.subtype);
+  const inventoryIntake = () => db.draft.category === 'Furniture' && WORTS_INTAKE.inventoryRoute(db.draft);
   function furnitureRequirement() {
     if (!inventoryIntake()) return formSection('furniture', '05', 'Furniture requirement', '', `<div class="fields">${field('item', 'Furniture item', {
       required: true
@@ -4495,7 +4610,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       options: ['Prefer recycled where suitable', 'No preference']
     })}${field('preferenceNote', 'Recycled preference note (optional)', {
       wide: true,
-      help: 'Tell us whether you can accept a partial quantity of recycled items and consider new items for the remainder.'
+      help: 'Can you accept fewer items or buy the rest new?'
     })}</div><div class="subsection"><div class="fields">${field('title', 'Request title', {
       required: true,
       wide: true,
@@ -4503,9 +4618,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     })}${field('description', 'Additional information (optional)', {
       type: 'textarea',
       wide: true,
-      help: 'Add any requirements or project context not already covered above, such as material preferences, matching needs or the reason for the request.'
+      help: 'Include any other requirements, such as matching existing finishes.'
     })}</div></div>`);
-    return formSection('furniture', '05', 'Furniture requirement', '', `<goa-form-item id="field-item" data-field="item" label="Select furniture" requirement="required"><div id="inventory-primary-slot" tabindex="-1"></div></goa-form-item>${WORTS_INTAKE.inScope(db.draft) && db.draft.subtype==='Combination' ? `<div class="subsection"><h3>New furniture</h3><div class="fields">${field('newItem','Item to buy',{required:WORTS_INTAKE.buys(db.draft),help:'For example, a meeting table.'})}${field('newQuantity','Quantity to buy',{type:'number',required:WORTS_INTAKE.buys(db.draft)})}</div></div>` : ''}<div class="subsection inventory-request-notes"><goa-details heading="Request title and notes"><div class="fields">${field('title', 'Request title', {required:true,wide:true,help:'Suggested from the selected furniture and location. You can edit it.'})}${field('description', 'Additional information (optional)', {type:'textarea',wide:true,help:'Add project context or requirements not covered by the selected furniture specifications.'})}${field('preferenceNote', 'Recycled preference note (optional)', {wide:true,help:'Tell us whether you can accept a partial quantity of recycled items and consider new items for the remainder.'})}</div></goa-details></div>`);
+    return formSection('furniture', '05', 'Furniture requirement', '', `<goa-form-item id="field-item" data-field="item" label="Select furniture" requirement="required"><div id="inventory-primary-slot" tabindex="-1"></div></goa-form-item>${WORTS_INTAKE.inScope(db.draft) && WORTS_INTAKE.canAddPurchase(db.draft) ? `<div class="subsection"><h3>New furniture</h3><div class="fields">${field('newItem','Item to buy',{required:WORTS_INTAKE.buys(db.draft),help:'For example, a meeting table.'})}${field('newQuantity','Quantity to buy',{type:'number',required:WORTS_INTAKE.buys(db.draft)})}</div></div>` : ''}<div class="subsection inventory-request-notes"><goa-details heading="Request title and notes"><div class="fields">${field('title', 'Request title', {required:true,wide:true,help:'Suggested from the selected furniture and location. You can edit it.'})}${field('description', 'Additional information (optional)', {type:'textarea',wide:true,help:'Include any other requirements, such as matching existing finishes.'})}${field('preferenceNote', 'Recycled preference note (optional)', {wide:true,help:'Can you accept fewer items or buy the rest new?'})}</div></goa-details></div>`);
   }
   function detailsPage() {
     return creation(2, `${formSection('requester', '01', 'Requester', '', `<div class="fields">${field('ministry', 'Ministry', {
@@ -4537,15 +4652,16 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       required: true,
       wide: true
     })}</div></div>`)}${formSection('contacts', '03', 'On-site contacts', '', `<div class="fields">${field('site', 'Site Contact', {
-      required: true
+      required: true,
+      help: db.draft.name ? 'Who can meet the team at this location?' : ''
     })}${field('sitePhone', 'Site Contact phone', {
       required: true,
       type: 'tel'
     })}${field('siteEmail', 'Site Contact email', {
       type: 'email'
-    })}</div><div class="subsection"><h3 data-goa-size="heading-xs">Alternate contact <span class="optional">Recommended</span></h3><div class="fields">${field('alternate', 'Alternate Contact')}${field('alternatePhone', 'Alternate Contact phone', {
+    })}</div><div class="alternate-contact"><goa-details heading="Alternate contact (recommended)" maxwidth="100%"${db.draft.alternate || db.draft.alternatePhone ? ' open="true"' : ''}><div class="fields">${field('alternate', 'Alternate Contact')}${field('alternatePhone', 'Alternate Contact phone', {
       type: 'tel'
-    })}</div></div>`)}${formSection('classification', '04', 'Classification', '', `<div class="selection-summary"><div><small data-goa-size="body-xs" data-goa-color="secondary">Request type</small><strong>${esc(db.draft.category)} <span> / </span> ${esc(db.draft.subtype)}</strong></div>${compact('Edit request type', 'edit:1')}</div><div class="fields">${[['priority', 'Priority'], ['reason', 'Request Reason'], ['existing', 'Existing Furniture'], ['space', 'Space Change']].map(([k, l]) => field(k, l, {
+    })}</div></goa-details></div>`)}${formSection('classification', '04', 'Classification', '', `<div class="selection-summary"><div><small data-goa-size="body-xs" data-goa-color="secondary">Request type</small><strong>${esc(db.draft.category)} <span> / </span> ${esc(db.draft.subtype)}</strong></div>${compact('Edit request type', 'edit:1')}</div><div class="fields">${[['priority', 'Priority'], ['reason', 'Request Reason'], ['existing', 'Existing Furniture'], ['space', 'Space Change']].map(([k, l]) => field(k, l, {
       options: C.intakeOptions[k]
     })).join('')}</div>${fundingFields()}`)}${furnitureRequirement()}${timingSection()}${actions(2)}`);
   }
@@ -4594,18 +4710,56 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     return files.length?files.map(file=>fileRow(file,readonly)).join(''):`<div class="empty-files">${icon('document-outline')}<span>No files added.</span></div>`;
   }
   function attachmentsPage() {
-    return creation(3, `<section class="upload-section"><div class="section-head"><h2 data-goa-size="heading-s">Request attachments</h2></div><goa-form-item id="field-files" data-field="files"><goa-file-upload-input maxfilesize="10MB" testid="request-upload"></goa-file-upload-input></goa-form-item><p class="section-note" data-goa-size="body-xs" data-goa-color="secondary">10 MB per file. Files are stored in this browser.</p><div class="file-list-head"><h3 data-goa-size="heading-xs">Files added</h3><span id="file-count">${db.draft.files.length}</span></div><div id="files">${filesList(db.draft.files)}</div></section><div class="secondary-reference"><goa-details heading="Applicable furniture attachment guidance"><p data-goa-size="body-s">${esc(C.guide[4][1])}</p></goa-details></div>${actions(3)}`);
+    return creation(3, `<section class="upload-section"><div class="section-head"><h2 data-goa-size="heading-s">Request attachments</h2></div><goa-form-item id="field-files" data-field="files"><goa-file-upload-input maxfilesize="10MB" testid="request-upload"></goa-file-upload-input></goa-form-item><p class="section-note" data-goa-size="body-xs" data-goa-color="secondary">Files stay in this browser.</p><div class="file-list-head"><h3 data-goa-size="heading-xs">Files added</h3><span id="file-count">${db.draft.files.length}</span></div><div id="files">${filesList(db.draft.files)}</div></section><div class="secondary-reference"><goa-details heading="Applicable furniture attachment guidance"><p data-goa-size="body-s">${esc(C.guide[4][1])}</p></goa-details></div>${actions(3)}`);
   }
   const rows = ui.rows;
   function review(d, readonly = false) {
-    const head = (title, n) => {
-      const key = title === 'Requester' ? 'requester' : title === 'Request type and classification' ? 'classification' : title === 'Receiving location and contacts' ? 'location' : title === 'Included attachments' ? 'attachments' : 'furniture';
-      return `<div class="section-head"><h2 id="review-${key}" tabindex="-1" data-goa-size="heading-s">${title}</h2>${readonly ? '' : compact('Edit', 'edit:' + n + ':' + key, 'text', `arialabel="Edit ${title}"`)}</div>`;
+    const section = (key, title, step, body) => `<section class="verification-section">
+      <div class="section-head">
+        <h2 id="review-${key}" tabindex="-1" data-goa-size="heading-s">${title}</h2>
+        ${readonly ? '' : compact('Edit', 'edit:' + step + ':' + key, 'text', `arialabel="Edit ${title}"`)}
+      </div>${body}</section>`;
+    const provided = pairs => {
+      const visible = pairs.filter(([, key]) => String(d[key] ?? '').trim());
+      return visible.length ? rows(d, visible) : '';
     };
-    return `<section>${head('Requester', 2)}${rows(d, [['Contact', 'name'], ['Ministry', 'ministry'], ['Email', 'email'], ['Phone', 'phone']])}</section><goa-divider></goa-divider><section>${head('Request type and classification', 1)}${rows(d, [['Service', 'category'], ['Furniture type', 'subtype'], ['Priority', 'priority'], ['Request Reason', 'reason'], ['Existing Furniture', 'existing'], ['Space Change', 'space']])}<div class="subsection product-budget-review"><div class="section-head"><h3 data-goa-size="heading-xs">Funding and budget</h3>${readonly ? '' : compact('Edit', 'edit:2:classification', 'text', 'arialabel="Edit funding and budget"')}</div>${budget.rows(d)}</div></section><goa-divider></goa-divider><section>${head('Receiving location and contacts', 2)}${rows(d, [['Facility ID', 'facility'], ['Facility', 'building'], ['City/Town', 'city'], ['Address', 'address'], ['Postal code', 'postal'], ['Floor / Room', 'floor'], ...(d.twoBuildings ? [['Origin', 'origin']] : []), ['Site Contact', 'site'], ['Site Contact phone', 'sitePhone'], ['Site Contact email', 'siteEmail'], ['Alternate Contact', 'alternate'], ['Alternate Contact phone', 'alternatePhone']])}</section><goa-divider></goa-divider><section>${head('Furniture requirement and timing', 2)}${rows(d, [['Title', 'title'], ...(!WORTS_INVENTORY.held(d) ? [['Item', 'item'], ['Quantity', 'quantity'], ['Manufacturer', 'manufacturer'], ['Recycled preference', 'preference']] : []), ...(d.subtype==='Combination'&&d.newItem?[['New furniture','newItem'],['Quantity to buy','newQuantity']]:[]), ['Preference note', 'preferenceNote'], ['Timing explanation', 'timingNote']])}${timing.summary(d)}${WORTS_INVENTORY.held(d) ? FurnitureView.requestedItems(WORTS_INVENTORY.held(d).map(l=>({...l.snapshot,quantity:l.quantity}))) : ''}${String(d.description || '').trim() ? `<p class="long-answer" data-goa-size="body-s">${esc(d.description)}</p>` : ''}</section><goa-divider></goa-divider><section>${head('Included attachments', 3)}${filesList(d.files.filter(f => f.state === 'Simulated upload successful'), true)}</section>`;
+    const held = WORTS_INVENTORY.held(d);
+    const supplied = (held || []).map(line => ({ ...line.snapshot, quantity: Number(line.quantity) }));
+    const facts = FurnitureDemo.submittedFacts({facts:{items:supplied}}, d);
+    const items = facts.items?.length ? FurnitureView.requestedItems(facts.items, d) :
+      provided([['Item','item'],['Quantity','quantity'],['Manufacturer','manufacturer'],['Recycled preference','preference'],
+        ...(d.subtype === 'Combination' && WORTS_INTAKE.canAddPurchase(d) ? [['New furniture','newItem'],['Quantity to buy','newQuantity']] : [])]);
+    const dates = facts.items?.length && timing.separate(d) ? '' :
+      `<dl>${timing.requiredRows(d).map(([label,value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>`;
+    const notes = provided([['Preference note','preferenceNote'],['Timing explanation','timingNote'],['Additional information','description']]);
+    const files = d.files.filter(file => file.state === 'Simulated upload successful');
+    const classification = provided([['Priority','priority'],['Request reason','reason'],['Existing furniture','existing'],['Space change','space']]);
+    const budgetDetails = d.funding || String(d.budgetAmount ?? '').trim() || d.budgetStatus === 'Confirmed'
+      ? budget.rows(d) : '<p class="furniture-meta">No funding or budget provided.</p>';
+    const contact = [d.site,d.sitePhone,d.siteEmail].filter(Boolean).map(esc).join(' · ');
+    const alternate = [d.alternate,d.alternatePhone].filter(Boolean).map(esc).join(' · ');
+    return [
+      section('furniture', 'Furniture requirement and timing', 2, `<p class="verification-title">${esc(d.title)}</p>
+        ${items}${dates}${notes}`),
+      section('location', 'Receiving location and contacts', 2,
+        `<address class="verification-location"><strong>${esc([d.building,d.floor].filter(Boolean).join(' · '))}</strong>
+        <span>${esc([d.address,d.city,d.postal].filter(Boolean).join(', '))}</span></address>
+        <dl><dt>Facility ID</dt><dd>${esc(d.facility)}</dd>
+        ${d.twoBuildings ? `<dt>Origin</dt><dd>${esc(d.origin)}</dd>` : ''}
+        <dt>Site Contact</dt><dd>${contact}</dd>${alternate ? `<dt>Alternate contact</dt><dd>${alternate}</dd>` : ''}</dl>`),
+      section('attachments', 'Included attachments', 3, filesList(files, true)),
+      section('classification', 'Request type and classification', 1,
+        `<p>${esc([d.category,d.subtype].filter(Boolean).join(' / '))}</p>${classification}
+        <div class="subsection product-budget-review"><div class="section-head"><h3 data-goa-size="heading-xs">Funding and budget</h3>
+        ${readonly ? '' : compact('Edit', 'edit:2:classification', 'text', 'arialabel="Edit funding and budget"')}</div>
+        ${budgetDetails}</div>`),
+      section('requester', 'Requester', 2, `<p class="verification-contact">${esc([d.name,d.ministry].filter(Boolean).join(' · '))}</p>
+        <p>${esc([d.email,d.phone].filter(Boolean).join(' · '))}</p>`)
+    ].join('<goa-divider></goa-divider>');
   }
   function reviewPage() {
-    return creation(4, `<div class="review-sections">${review(db.draft)}</div><p class="section-note" data-goa-size="body-xs" data-goa-color="secondary">Demo submission: this request will be submitted within this browser. It will not be sent to Infrastructure.</p>${actions(4)}`);
+    return creation(4, `<div class="review-sections">${review(db.draft)}</div>
+      <p class="section-note" data-goa-size="body-xs" data-goa-color="secondary">Demo only. Submitting creates a work order in this browser. Nothing goes to Infrastructure.</p>${actions(4)}`);
   }
   function noOrderPage() {
     return `${pageHead('No submitted request', 'Your draft is not a submitted work order.')}<div class="actions">${btn('Create Work Order', 'create', 'primary')}${btn('View My Requests', 'requests', 'secondary')}</div>`;
@@ -4616,23 +4770,52 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       accepted = !!(Product?.enabled && o.serviceReceipt),
       demo = o.submission?.mode === 'demo',
       submitted = accepted || demo;
-    return `${breadcrumb('Submission')}<div class="receipt-banner"><div><h1 data-goa-size="heading-l">${submitted ? 'Request submitted' : 'Request saved'}</h1><p data-goa-size="body-s">${submitted ? 'Awaiting initial review. A Furniture Coordinator has not been assigned.' : 'Submission pending: request service is not connected.'}</p></div></div>${demo ? callout('This demonstration request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.', 'information', 'Demo submission') : ''}<div id="feedback" class="notice" role="status"></div><div class="receipt-layout"><div><div class="section-head"><h2 data-goa-size="heading-s">${submitted ? 'Submitted request' : 'Saved request'}</h2><small data-goa-size="body-xs" data-goa-color="secondary">Read-only snapshot</small></div><div class="review-sections">${review(o.snapshot, true)}</div></div><aside class="receipt-aside"><h2 data-goa-size="heading-xs">Your receipt</h2>${rows({
-      ref: REF,
+    const receipt = {
       time: fmt(o.submitted),
       status: demo ? 'Submitted' : accepted ? 'Awaiting initial review' : 'Submission pending',
       owner: submitted ? 'FRC queue' : 'Not assigned'
-    }, [['Reference', 'ref'], [submitted ? 'Submitted' : 'Saved', 'time'], [submitted ? 'Stage at submission' : 'Stage when saved', 'status'], ['Owner', 'owner']])}<div class="actions">${btn('Back to Dashboard', 'dashboard', 'primary')}${btn('View in My Requests', 'requests', 'secondary')}${compact('Export request data (JSON)', 'download-snapshot')}</div></aside></div>${submitted ? `<section id="receipt-end" class="receipt-end" aria-label="End of submission receipt"><h2 data-goa-size="heading-s">${demo ? 'Request submitted' : 'Request received'}</h2><p data-goa-size="body-s">Reference ${esc(REF)}. Awaiting initial review.</p></section>` : ''}`;
+    };
+    return `${breadcrumb('Submission')}
+      <goa-callout class="receipt-banner" type="${submitted?'success':'information'}" arialive="off" maxwidth="100%">
+        <div class="verification-receipt">
+          <h1 data-goa-size="heading-l">${submitted ? 'Request submitted' : 'Request saved'}</h1>
+          <p><strong>${esc(REF)}</strong> · ${demo ? 'Queued for initial review in this demo.' : submitted ? 'Sent to the FRC queue for initial review.' : 'Submission pending. The request service is offline.'}</p>
+          ${demo ? '<p class="verification-demo">This work order stays in this browser. No live request was sent.</p>' : ''}
+        </div>
+      </goa-callout>
+      <div id="feedback" class="notice" role="status"></div>
+      <div class="receipt-layout"><div>
+        <div class="section-head"><h2 data-goa-size="heading-s">Request details</h2>
+          <small data-goa-size="body-xs" data-goa-color="secondary">Read-only snapshot</small></div>
+        <div class="review-sections">${review(o.snapshot, true)}</div></div>
+        <aside class="receipt-aside"><h2 data-goa-size="heading-xs">Your receipt</h2>
+          ${rows(receipt, [[submitted ? 'Submitted' : 'Saved', 'time'], ['Initial owner', 'owner']])}
+          ${!demo ? rows(receipt, [[submitted ? 'Stage at submission' : 'Stage when saved', 'status']]) : ''}
+          <div class="actions">${btn('Back to Dashboard', 'dashboard', 'primary')}${btn('View in My Requests', 'requests', 'secondary')}${compact('Export request data (JSON)', 'download-snapshot')}</div>
+        </aside></div>`;
   }
   function requestRows() {
     return Product.searchRecords(requestScope==='attention').filter(row => !row.draft);
   }
   function requestTableRows(items = requestRows()) {
-    return items.map(r => {const status=WORTS_REQUEST_STATUS.forReference(r.reference);return `<tr role="row" data-request-row data-grid="row" data-reference="${esc(r.reference)}" data-stage="${status.stage}" data-updated="${status.updatedAt}"><td role="cell" data-grid="cell">${requestLink(r.reference, r.reference === REF && db.order?.unread, r.action)}${textHtml(r.shortTitle, 'div', 'body-xs', 'secondary')}<div class="f02-list-context">${WORTS_REQUEST_STATUS.context(status)}</div></td><td role="cell" data-grid="cell">${esc(r.location)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.badges(status)}</td><td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.updated(status)}</td></tr>`;}).join('');
+    return items.map(r => {
+      const s = WORTS_REQUEST_STATUS.forReference(r.reference);
+      return `<tr role="row" data-request-row data-grid="row" data-reference="${esc(r.reference)}" data-stage="${esc(s.stage)}" data-updated="${esc(s.updatedAt)}">
+        <td role="cell" data-grid="cell">
+          ${requestLink(r.reference, r.reference === REF && db.order?.unread, r.action)}
+          ${textHtml(r.shortTitle, 'div', 'body-s')}
+          <div class="f02-list-context">${WORTS_REQUEST_STATUS.people(s)}</div>
+        </td>
+        <td role="cell" data-grid="cell">${textHtml(r.location, 'div', 'body-xs', 'secondary')}</td>
+        <td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.badges(s, {task:!!r.action,table:true})}</td>
+        <td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.updated(s,false,false)}</td>
+      </tr>`;
+    }).join('');
   }
   function requestsPage() {
-    return `<div class="header-row">${pageHead('My Requests')}${btn('Create Work Order', 'create', 'primary')}</div><div id="feedback" class="notice" role="status"></div>${""}<section class="request-filters" aria-label="Find requests"><goa-form-item label="Search requests"><goa-input name="requestSearch" type="search" value="${esc(requestQuery)}" placeholder="Reference, title or location" width="100%" arialabel="Search requests" debounce="0"></goa-input></goa-form-item><goa-form-item label="Stage"><goa-dropdown name="requestStage" value="${requestStage}" width="100%" arialabel="Filter by stage"><goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${(Product?.enabled ? ['Submitted', 'Reviewing', 'Fulfilling', 'Closed'] : ['Submission pending', 'Reviewing', 'Closed']).map(v => `<goa-dropdown-item value="${v}" label="${v}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item><goa-form-item label="Sort"><goa-dropdown name="requestSort" value="${requestSort}" width="100%" arialabel="Sort requests"><goa-dropdown-item value="updated" label="Recently updated"></goa-dropdown-item><goa-dropdown-item value="reference" label="Reference number"></goa-dropdown-item></goa-dropdown></goa-form-item></section>
+    return `<div class="header-row">${pageHead('My Requests')}${btn('Create Work Order', 'create', 'primary')}</div><div id="feedback" class="notice" role="status"></div>${""}<section class="request-filters" aria-label="Find requests"><goa-form-item label="Search work orders"><goa-input name="requestSearch" type="search" value="${esc(requestQuery)}" placeholder="Reference, title or location" width="100%" arialabel="Search work orders" debounce="0"></goa-input></goa-form-item><goa-form-item label="Stage"><goa-dropdown name="requestStage" value="${requestStage}" width="100%" arialabel="Filter by stage"><goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${(Product?.enabled ? ['Submitted', 'Reviewing', 'Fulfilling', 'Closed'] : ['Submission pending', 'Reviewing', 'Closed']).map(v => `<goa-dropdown-item value="${v}" label="${v}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item><goa-form-item label="Sort"><goa-dropdown name="requestSort" value="${requestSort}" width="100%" arialabel="Sort requests"><goa-dropdown-item value="updated" label="Recently updated"></goa-dropdown-item><goa-dropdown-item value="reference" label="Reference number"></goa-dropdown-item></goa-dropdown></goa-form-item></section>
       <goa-checkbox name="requestAttention" text="Only show my pending actions" checked="${requestScope==='attention'}" mb="m"></goa-checkbox>
-      <div class="results-summary"><h2 data-goa-size="heading-s">Your requests</h2><p id="search-feedback" role="status" data-goa-size="body-s"></p>${compact('Clear filters', 'clear-filters')}</div><div class="table-wrap requests-table-region" tabindex="0" aria-label="Requests"><table><thead><tr><th>Work order</th><th>Location</th><th>Stage</th><th>Updated</th></tr></thead><tbody></tbody></table></div><goa-pagination id="request-pagination" pagenumber="1" itemcount="0" perpagecount="${requestPerPage}" variant="links-only" mt="l"></goa-pagination><div id="no-results" class="empty-results" hidden><h3 data-goa-size="heading-xs">No requests match these filters</h3><p data-goa-size="body-s">Try a different search or clear the filters.</p>${btn('Clear search and filters', 'clear-filters', 'secondary')}</div>`;
+      <div class="results-summary"><h2 data-goa-size="heading-s">Your requests</h2><p id="search-feedback" role="status" data-goa-size="body-s"></p>${compact('Clear filters', 'clear-filters')}</div><div class="table-wrap requests-table-region" tabindex="0" aria-label="Requests"><table><thead><tr><th>Work order</th><th>Location</th><th>Stage and next step</th><th>Updated</th></tr></thead><tbody></tbody></table></div><goa-pagination id="request-pagination" pagenumber="1" itemcount="0" perpagecount="${requestPerPage}" variant="links-only" mt="l"></goa-pagination><div id="no-results" class="empty-results" hidden><h3 data-goa-size="heading-xs">No matching work orders</h3>${btn('Clear search and filters', 'clear-filters', 'secondary')}</div>`;
   }
   function filterRequests() {
     if (!Product?.enabled) for (const control of document.querySelectorAll('goa-dropdown[name="requestStage"],goa-dropdown[name="requestSort"]')) if (control.getAttribute('size') !== 'compact') control.setAttribute('size', 'compact');
@@ -4640,7 +4823,13 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (!requestSortExplicit) Product.prioritizeExactReference(matches,requestQuery);
     const scopeTitle = {all:'Your requests',active:'Active requests',attention:'Needs your attention',closed:'Closed requests'}[requestScope];
     const resultsHeading = document.querySelector('.results-summary goa-text[as="h2"],.results-summary h2');
-    if(resultsHeading) resultsHeading.textContent=scopeTitle;
+    if (resultsHeading) {
+      resultsHeading.textContent = scopeTitle;
+      resultsHeading.hidden = requestScope === 'all';
+    }
+    const clear = document.querySelector('.results-summary [data-action="clear-filters"]');
+    const filtered = requestScope !== 'all' || requestQuery.trim() || requestStage !== 'all' || requestSortExplicit;
+    if (clear) clear.hidden = !filtered || !matches.length;
     const total = matches.length,
       pages = Math.max(1, Math.ceil(total / requestPerPage));
     requestListPage = Math.min(pages, Math.max(1, requestListPage));
@@ -4660,6 +4849,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
     const list = $('.requests-table-region');
     if (list) {
+      list.toggleAttribute('data-empty', !total);
       list.closest('#main').classList.add('product-request-list');
       list.querySelector('table').setAttribute('role', 'table');
       list.querySelectorAll('thead,tbody').forEach(el => el.setAttribute('role', 'rowgroup'));
@@ -4669,13 +4859,20 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         el.setAttribute('role', 'columnheader');
       });
     }
-    if ($('#search-feedback')) $('#search-feedback').textContent = total ? 'Showing ' + (start + 1) + '–' + Math.min(start + requestPerPage, total) + ' of ' + total + ' requests · Page ' + requestListPage + ' of ' + pages : '0 requests';
+    const summary = $('#search-feedback');
+    if (summary) {
+      summary.classList.toggle('sr-only', !total);
+      summary.textContent = pages > 1
+        ? `Showing ${start + 1}–${Math.min(start + requestPerPage, total)} of ${total} requests · Page ${requestListPage} of ${pages}`
+        : total === 0 ? '0 matching work orders' : total === 1 ? '1 request' : total + ' requests';
+    }
     const empty = $('#no-results');
     if (empty) {
       empty.hidden = total > 0;
       const allCaughtUp = requestScope === 'attention' && !requestQuery.trim() && requestStage === 'all';
-      empty.querySelector('h3, goa-text[as="h3"]').textContent = allCaughtUp ? 'No requests need your attention' : 'No requests match these filters';
-      empty.querySelector('p, goa-text[as="p"]').textContent = allCaughtUp ? 'Clear filters to see your other requests.' : 'Try a different search or clear the filters.';
+      empty.querySelector('h3, goa-text[as="h3"]').textContent = allCaughtUp
+        ? 'No requests need your attention' : filtered ? 'No matching work orders' : 'No work orders yet';
+      empty.querySelector('[data-action="clear-filters"]').hidden = !filtered;
     }
     const drafts = $('#main .product-drafts');
     if (drafts) drafts.hidden = requestScope === 'attention';
@@ -4694,8 +4891,29 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     return Product.dashboard(db);
   }
   function helpPage() {
-    const guide=window.WORTS_FRC?'':'<section><h2 data-goa-size="heading-s">Workspace guide</h2><goa-button id="f17-replay" type="secondary" size="compact">Replay five-step guide</goa-button></section><goa-divider></goa-divider>';
-    return pageHead('Help') + guide + '<section><h2 data-goa-size="heading-s">Furniture request checklist</h2>' + C.guide.map(([title, body]) => '<section><h3 data-goa-size="heading-xs">' + esc(title) + '</h3>' + textHtml(body) + '</section>').join('') + btn('Download checklist', 'checklist-pdf', 'secondary') + '</section><goa-divider></goa-divider><section><h2 data-goa-size="heading-s">Storage and connections</h2>' + textHtml('This local delivery uses prepared demonstration records and stores your work in this browser. New requests, messages and shares are recorded locally; government and email services are not connected. Existing sample history is not a live system response.') + '</section>';
+    const guide=window.WORTS_FRC ? '' : `<section class="workspace-guide-action">
+      <h2 data-goa-size="heading-s">Workspace guide</h2>
+      <goa-button id="f17-replay" type="secondary" size="compact">Replay five-step guide</goa-button>
+    </section>`;
+    const topics=[
+      ['Who is the requester?', 'The requester submits the work order and coordinates with the furniture team. You can do this on someone else’s behalf.'],
+      ['Who should I list as the site contact?', 'Choose someone who can arrange access to the floor or room. Add a backup if you have one. The person who reviews the proposal may be different.'],
+      ['Which furniture request type should I choose?', 'Select Recycle for warehouse furniture. Select Combination if you also need new items or another type of work. The guide on Request Type can suggest a choice.'],
+      ['How do I count workstations?', 'Count each workstation affected by this request. Several pieces of furniture can belong to one workstation.'],
+      ['Which date should I enter?', 'Enter the date the furniture is needed on site. If recycled and new items are needed on different days, enter a date for each. Only a confirmed delivery date is a booking.'],
+      ['What should I attach?', 'A floor plan shows where items go. A photo shows the room or an existing item. Label each file with its purpose. For ergonomic requests, check the required documents in your request checklist.']
+    ];
+    return pageHead('Help') + `<div class="workspace-help">
+      ${guide}
+      <section><h2 data-goa-size="heading-s">Furniture request checklist</h2>
+        <div class="workspace-questions">${topics.map(([question,answer]) =>
+          `<goa-details heading="${esc(question)}" maxwidth="100%">${textHtml(answer)}</goa-details>`).join('')}
+        </div>
+        ${btn('Download checklist', 'checklist-pdf', 'secondary')}
+      </section>
+      <section><h2 data-goa-size="heading-s">Storage and connections</h2>
+      ${textHtml('This demo uses sample records and saves your work in this browser. It does not send email or connect to government services.')}</section>
+    </div>`;
   }
   const reportedFields = new Set();
   function detailErrors(d = db.draft) {
@@ -4711,9 +4929,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (d.siteEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.siteEmail)) errors.push(['siteEmail', 'Enter a valid Site Contact email.']);
     if (!held && d.quantity && (!Number.isInteger(+d.quantity) || +d.quantity < 1)) errors.push(['quantity', 'Quantity must be a positive whole number.']);
     if (!timing.separate(d) && d.date && !timing.validDate(d.date)) errors.push(['date', 'Enter a valid required on-site date.']);
-    if(WORTS_INTAKE.inScope(d) && d.subtype==='Combination' && (WORTS_INTAKE.buys(d)||d.newItem||d.newQuantity)){
+    if(WORTS_INTAKE.inScope(d) && WORTS_INTAKE.hasBoth(d)){
       if(!d.newItem?.trim())errors.push(['newItem','Enter the name of the furniture to buy.']);
-      if(!/^[1-9][0-9]*$/.test(String(d.newQuantity)))errors.push(['newQuantity','Enter a whole quantity of at least one.']);
+      if(!/^[1-9][0-9]*$/.test(String(d.newQuantity))||!Number.isSafeInteger(Number(d.newQuantity)))errors.push(['newQuantity','Enter a whole quantity of at least one.']);
     }
     return errors.concat(timing.errors(d),budget.errors(d));
   }
@@ -4852,6 +5070,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       db.draft.budgetStatus = budget.statuses[0];
       $('[name="budgetStatus"]')?.setAttribute('value', budget.statuses[0]);
     }
+    const wasSplit = timing.separate(db.draft);
     db.draft[name] = value;
     if (name === 'budgetStatus') $('[name="budgetStatus"]')?.setAttribute('value', value || budget.statuses[0]);
     db.draft.completedSteps = (db.draft.completedSteps || []).filter(n => n !== (name === 'category' || name === 'subtype' ? 1 : 2));
@@ -4878,18 +5097,20 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         }
       }
     }
-    if (['item', 'floor', 'building', 'facility'].includes(name) && !db.draft.titleEdited) {
-      db.draft.title = [db.draft.item ? db.draft.item + ' required' : 'Furniture required', db.draft.floor, db.draft.building].filter(Boolean).join(' – ');
+    if (['item', 'newItem', 'floor', 'building', 'facility'].includes(name) && !db.draft.titleEdited) {
+      const item = db.draft.item || 'Furniture';
+      const buy = WORTS_INTAKE.hasBoth(db.draft) && db.draft.newItem?.trim();
+      db.draft.title = [(buy ? item + ' + ' + buy : item) + ' required', db.draft.floor, db.draft.building].filter(Boolean).join(' – ');
       $('[name="title"]')?.setAttribute('value', db.draft.title);
     }
     syncProgress();
     if (db.draft.step === 2) {
       refreshGuide();
-      const plan = $('#date-planning');
-      if (plan) {
-        plan.outerHTML = planningGuidance();
-        ui.enhance($('#date-planning'));
+      if ((name === 'newItem' || name === 'newQuantity') && wasSplit !== timing.separate(db.draft)) {
+        const region = $('#date-entry');
+        if (region) { region.innerHTML = dateEntry(); ui.enhance(region); }
       }
+      if (timing.keys.includes(name) || name === 'timingMode') refreshSuggestions();
     }
   }
   function handleChange(e) {
@@ -5445,11 +5666,12 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       commit(n => {
         const time = new Date().toISOString();
         const proposal = Product.shareSnapshot(db);
+        const batchId = crypto.randomUUID();
         n.order.shares.push(...recipients.map(client => ({
-          id: crypto.randomUUID(), time, recipient: { ...client }, message, proposal, deliveryStatus: 'held'
+          id: crypto.randomUUID(), batchId, time, recipient: { ...client }, message, proposal, deliveryStatus: 'held'
         })));
         n.order.events.push({
-          kind: 'shared',
+          kind: 'shared', batchId,
           author: n.order.snapshot.name,
           time,
           text: 'Sharing request saved for ' + names + '. Not sent.'
@@ -5713,6 +5935,27 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         case 'guide-download':
           download('WORTS-2-Furniture-checklist.txt', C.source + '\n\n' + C.guide.map(([t, d]) => t + '\n' + d).join('\n\n'));
           break;
+        case 'open-outbox': {
+          const section = $('.work-order-process');
+          const list = section?.querySelector('[data-latest-outbox]');
+          if (!list) break;
+          WORTS_PROCESS.showMilestone(section, 'costed');
+          list.setAttribute('open', 'true');
+          requestAnimationFrame(() => {
+            list.querySelector('.outbox-content').focus({preventScroll:true});
+            list.scrollIntoView({block:'start'});
+          });
+          break;
+        }
+        case 'outbox-preview': {
+          const saved = Product.outboxBatches(db.order)[Number(arg)];
+          if (!saved) break;
+          const names = saved.recipients.map(person => person?.name).filter(Boolean).join(', ');
+          const snapshot = {ref:db.order.reference, title:saved.proposal.title, proposal:saved.proposal};
+          try { window.FurnitureView.openProposalPDF(snapshot, names); }
+          catch (error) { notice(error.message, true); }
+          break;
+        }
         case 'proposal':
           go('request/proposal');
           break;
@@ -5767,7 +6010,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           focusControl($('[name="'+(arg||'date')+'"]'));
           break;
         case 'use-planning-date': {
-          const key=arg||'date',plan=timing.plan(db.draft,key);if(!plan)break;
+          const key=timing.separate(db.draft) ? arg : 'date';
+          const plan=timing.plan(db.draft,arg||'date');if(!plan)break;
           updateField(key,plan.date);timing.setDate(db.draft,key,plan.date,'suggested');
           $('[name="'+key+'"]')?.setAttribute('value',plan.date);persist();focusControl($('[name="'+key+'"]'));break;
         }

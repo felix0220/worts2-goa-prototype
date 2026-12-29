@@ -7,6 +7,14 @@ const card=p.locator('[data-card-kind="order"][data-card-reference="PR-2026-1027
 ok('Location is shown once in its own row',await card.locator('.request-card__description').innerText()==='Fourteen task chairs'&&(await card.locator('.request-card__location').innerText()).includes('McDougall Centre'));ok('Draft cards share the location hierarchy',await p.locator('[data-card-reference="DRAFT-2026-002"] .request-card__name').innerText()==='Six meeting-room chairs');await card.screenshot({path:path.join(out,'dashboard-card.png')});
 const boundary=await p.evaluate(()=>{const original=JSON.parse(localStorage.getItem(WORTS_PRODUCT.key)).records['PR-2026-1027'];const render=title=>{const d=structuredClone(original);d.order.snapshot.title=title;const el=document.createElement('div');el.innerHTML=WORTS_REQUEST_CARD.order({id:d.order.reference,d});return el.querySelector('.request-card__description').textContent;};return[render('Ergonomic chairs – accessibility review'),render('Height-adjustable desks – Floor 2 – McDougall Centre'),render('Desks – Floor 20')];});ok('Title deduplication preserves purpose and unmatched location text',boundary[0]==='Ergonomic chairs – accessibility review'&&boundary[1]==='Height-adjustable desks'&&boundary[2]==='Desks – Floor 20');
 await p.evaluate(()=>location.hash='/requests');await p.waitForTimeout(100);await p.locator('goa-input[name="requestSearch"] input').fill('PR-2026-1027');const row=p.locator('tr[data-reference="PR-2026-1027"]');ok('Desktop list retains full next-action context',await row.locator('.f02-next').count()===1&&(await row.innerText()).includes('Next action by'));ok('Desktop and Dashboard timestamp agree',await row.locator('time').getAttribute('datetime')===time);
+await row.locator('a').first().focus();
+for (const width of [901, 900, 1280]) {
+  await p.setViewportSize({width, height:960});
+  const list = width === 1280 ? '.requests-table-region' : '.requests-card-region';
+  await p.locator(list+' a:focus').first().waitFor();
+  ok('List keeps focus on the same request at '+width,
+    (await p.locator(list+' a:focus').first().innerText()).includes('PR-2026-1027'));
+}
 for(const width of[320,390,768,1440]){await p.setViewportSize({width,height:1000});await p.waitForTimeout(80);ok('No page/workspace overflow at '+width,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('#main').scrollWidth<=document.querySelector('#main').clientWidth+1));if(width===390){const m=p.locator('.requests-card-region [data-card-reference="PR-2026-1027"]');ok('Mobile card has the same title/status/time without next-action detail',await m.locator('.request-card__description').innerText()==='Fourteen task chairs'&&await m.locator('time').getAttribute('datetime')===time&&await m.locator('.f02-next').count()===0);await m.screenshot({path:path.join(out,'mobile-card.png')});}}
 ok('Rendering cards and lists does not rewrite saved records',await p.evaluate(x=>JSON.stringify([localStorage.getItem(WORTS_PRODUCT.key),localStorage.getItem(FurnitureDemo.key)])===JSON.stringify(x),saved));await p.evaluate(()=>location.hash='/request/PR-2026-1027/activity');await p.locator('#furniture-coordination').waitFor();ok('Opened detail retains next actor and complete instruction',(await p.locator('.f02-next-actor').innerText()).includes('Morgan Lee · Client')&&(await p.locator('.cmac-next').innerText()).includes('confirm the selection or request changes')&&(await p.locator('.f02-overview').innerText()).includes('Joy · Furniture Coordinator'));await p.evaluate(()=>location.hash='/request/PR-2026-1027/receipt');await p.waitForTimeout(100);ok('Original submitted title is retained',(await p.locator('#main').innerText()).includes('Furniture required – Floor 2 – McDougall Centre'));await p.evaluate(()=>{
   const store=JSON.parse(localStorage.getItem(WORTS_PRODUCT.key));
@@ -89,6 +97,9 @@ for(const width of [1440,1024,768,390,320]){
 }
 await p.locator('[data-process-open="costed"]').click();
 ok('Inspecting another milestone preserves the true current step',await p.locator('[data-process-record="costed"]').isVisible() && await p.locator('.process-tile.is-current').getAttribute('data-process-open')==='reported');
+ok('The inspected milestone has a separate marker from the current step',
+  await p.locator('[data-process-open="costed"] [data-inspecting]').isVisible() &&
+  await p.locator('.process-tile.is-current').count()===1);
 await replyShortcut.press('Enter');
 await resources.locator('.clarification-question:focus').waitFor();
 await resources.locator('goa-textarea[name="reply"] textarea').waitFor();
@@ -119,11 +130,54 @@ const closedAfterNavigation = await messages.evaluate(dialog => {
 });
 assert.ok(closedAfterNavigation, 'The previous work order must be gone when close fires');
 assert.deepEqual(errors, []);
-const nextMessages = p.locator('#furniture-coordination[data-ref="PR-2026-1027"] [data-resource-toggle="messages"]');
-await nextMessages.click();
-await messages.waitFor();
-await p.keyboard.press('Escape');
-await p.locator('#furniture-coordination [data-resource-toggle="messages"][aria-expanded="false"]:focus').waitFor();
+const marker = p.locator('.work-order-message-unread');
+for (const id of ['PR-2026-1027','PR-2026-1060']) {
+  if (id.endsWith('1060')) await p.evaluate(id => location.hash = '/request/'+id+'/activity', id);
+  const trigger = p.locator('#furniture-coordination[data-ref="'+id+'"] [data-resource-toggle="messages"]');
+  await trigger.waitFor();
+  const incoming = await p.evaluate(id => WORTS_PRODUCT.initial(id).order.inbound[0], id);
+  ok(id+' has an unread original message', await marker.isVisible() &&
+    await trigger.getAttribute('aria-describedby') === await marker.getAttribute('id'));
+  await trigger.click();
+  await messages.waitFor();
+  const body = messages.getByText(incoming.text, {exact:true});
+  ok(id+' shows its real incoming message and sender once',
+    await body.count()===1 && await body.isVisible() &&
+    (await messages.innerText()).includes(incoming.author) &&
+    !await messages.getByText('No messages about this work order.').count());
+  await p.keyboard.press('Escape');
+  await p.locator('#furniture-coordination [data-resource-toggle="messages"][aria-expanded="false"]:focus').waitFor();
+  ok(id+' marks the opened conversation read', !await marker.isVisible() && !(await trigger.getAttribute('aria-describedby')));
+  await trigger.click();
+  await body.waitFor();
+  await p.keyboard.press('Escape');
+  await messages.waitFor({state:'hidden'});
+}
+const projection = await p.evaluate(() => {
+  const q = {actor:'Test FRC',at:'2026-10-01T12:00:00Z',text:'Which room?',kind:'question'};
+  const item = {author:q.actor,time:q.at,text:q.text};
+  const thread = [q, {...q,kind:'reply',actor:'Kevin',text:'East'}];
+  const order = {inbound:[item],events:[{...item,kind:'information-requested'},{...item,kind:'updated',text:'Status update'}]};
+  const history = WORTS_PROCESS.messageHistory(order,thread);
+  return history.length===2 && history[0]===q && history[1]===thread[1] && thread.length===2;
+});
+ok('Mirrored question appears once, with its original reference and separate reply',projection);
+const canReopen = await p.evaluate(() => {
+  const id = 'PR-2026-1060';
+  const at = new Date(Number(localStorage.getItem('work-order-messages-read:'+id)) + 60000).toISOString();
+  const note = {author:'FRC',time:at,text:'Please confirm the room.'};
+  const display = (order,thread=[]) => {
+    const el = document.createElement('div');
+    el.innerHTML = WORTS_PROCESS.messageButton(id,WORTS_PROCESS.messageHistory(order,thread));
+    return !el.querySelector('.work-order-message-unread').hidden;
+  };
+  return display({inbound:[note]}) &&
+    display({events:[{...note,kind:'information-requested'}]}) &&
+    display({},[{actor:'FRC',at,text:'Another question',kind:'question'}]) &&
+    !display({inbound:[{...note,text:'  '}],events:[{...note,kind:'status'}]},
+      [{actor:'Kevin',at,text:'My reply',kind:'reply'}]);
+});
+ok('Only a new incoming message or question restores the reminder', canReopen);
 ok('Closing Messages while switching work orders keeps the next dialog usable',errors.length===0);
 ok('No interface runtime errors',errors.length===0);
 }finally{fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({checks,errors,scope:'Disposable browser context; no participant profile'},null,2));await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

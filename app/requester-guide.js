@@ -3,11 +3,11 @@
   if (window.WORTS_FRC) return;
 
   const steps = [
-    {selector:'.dashboard-greeting [data-action="create"]',title:'Start a work order',body:'Use Create Work Order to make a request for yourself or someone else.'},
-    {selector:'[data-dashboard-jump="drafts"]',title:'Continue a draft',body:'Open Drafts to pick up an unfinished request where you left off.'},
-    {selector:'#workspace-search',title:'Find a work order',body:'Search by reference number, title or location.'},
-    {selector:'#dashboard-orders [data-dashboard-record] a, #dashboard-orders-heading',title:'Check progress',body:'Under Your work orders, open a request to see its status and latest activity.'},
-    {selector:'[data-dashboard-jump="attention"]',title:'See what needs your response',body:'Open Needs your attention to find requests waiting for your reply.'}
+    {selector:'.dashboard-greeting [data-action="create"]',title:'Start a work order',body:'You can request furniture for yourself or someone else.'},
+    {selector:'[data-dashboard-jump="drafts"]',title:'Continue a draft',body:'Saved requests stay here until you submit them.'},
+    {selector:'#workspace-search',title:'Find a work order',body:'Search work orders and drafts by reference, title or location.'},
+    {selector:'#dashboard-orders [data-dashboard-record] a, #dashboard-orders-heading',title:'Check progress',body:'Open a work order to see who has the next step and when it was updated.'},
+    {selector:'[data-dashboard-jump="attention"]',title:'See what needs your response',body:'Find requests that need a reply, a proposal review or a receipt confirmation.'}
   ];
   const $ = s => document.querySelector(s);
   const card = $('#f17-guide'), home = $('#f17-home'), main = $('#main'), menu = $('goa-work-side-menu');

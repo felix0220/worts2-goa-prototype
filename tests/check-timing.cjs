@@ -14,7 +14,17 @@ T.setMode(old,'separate');ok('Explicit split preserves the previously shared req
 T.setDate(old,'dateRecycled','2027-04-15');ok('Recycled and new dates remain independent',old.dateRecycled==='2027-04-15'&&old.dateNew==='2027-05-15');
 T.setMode(old,'shared');ok('Returning to shared mode restores the original shared date without deleting source dates',old.date==='2027-05-15'&&old.dateRecycled==='2027-04-15');
 T.setMode(old,'separate');T.setDate(old,'dateNew','');ok('A missing source date stays missing and leaves the compatibility date incomplete',old.dateNew===''&&old.date===''&&T.errors(old).length===1);
-const fresh={subtype:'Combination',date:''};ok('A new Combination can start with separate required dates',T.separate(fresh));
+vm.runInNewContext(fs.readFileSync(path.join(root,'request-intake.js'),'utf8'),{window});
+const fresh={subtype:'Combination',date:''};
+ok('Plain Combination starts with one date and still supports two', !T.separate(fresh) && T.supportsSplit(fresh));
+T.setMode(fresh,'separate');
+ok('Explicitly splitting a plain Combination retains both date fields',T.separate(fresh) && T.active(fresh).length===2);
+const rearrange={subtype:'Combination',intakeNeeds:['Move and rearrange']};
+ok('A move with a layout change asks for one date and no warehouse list',!T.separate(rearrange) && !T.supportsSplit(rearrange) && !window.WORTS_INTAKE.inventoryRoute(rearrange));
+const mixed={subtype:'Combination',intakeNeeds:['Reuse some and buy the rest']};
+ok('A guided mixed request defaults to separate dates without overwriting saved choices',T.separate(mixed)&&!T.separate({...mixed, date:'2027-05-15'})&&!T.separate({...mixed,timingMode:'shared'}));
+ok('A typed purchase in plain Combination can reveal split dates',T.separate({subtype:'Combination',newItem:'Meeting table'}));
+ok('Warehouse and a move request a single date',!T.supportsSplit({subtype:'Combination',intakeNeeds:['Reuse chairs','Move our connected desks']}));
 ok('An all-recycled multi-item request retains one required date',!T.separate({subtype:'Recycle',inventorySelections:[{snapshot:{type:'Recycled'}},{snapshot:{type:'Recycled'}}],date:''}));
 ok('Known recycled plus new sources select the separate-date mode',T.separate({subtype:'Furniture',items:[{type:'Recycled'},{type:'New'}],needed:'2027-05-15'}));
 ok('Invalid dates and leap days are checked strictly',!T.validDate('2027-02-30')&&!T.validDate('2027-02-29')&&T.validDate('2028-02-29'));
