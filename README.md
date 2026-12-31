@@ -49,6 +49,7 @@ You can ignore these folders until you need them.
 | Location | Plain-language purpose |
 | --- | --- |
 | [app/](app/) | The product: pages, official GOA components, furniture images and business rules. |
+| [self-guided/](self-guided/) | Self-guided study framework, two sample tasks and simulated results. Run locally with Node.js 24+ and a full Git clone. |
 | [docs/PRD.md](docs/PRD.md) | What the product does and what is in scope. |
 | [docs/DESIGN.md](docs/DESIGN.md) | The accepted visual and interaction rules. |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the product is connected; mainly for coding agents. |

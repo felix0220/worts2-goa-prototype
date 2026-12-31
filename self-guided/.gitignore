@@ -1,0 +1,9 @@
+data/
+test-results/
+node_modules/
+.env*
+.DS_Store
+prism-study-*.tar.gz
+*.sqlite*
+# The isolated study workspace is source code.
+!public/workspace.js
