@@ -455,9 +455,18 @@ async function flow(b) {
   await p.reload(); check('Selection confirmation does not automatically deliver, pay or close', await p.evaluate(()=>FurnitureFulfilment.record('PR-2026-1027').stage==='accepted'&&!FurnitureFulfilment.data(FurnitureFulfilment.record('PR-2026-1027')).closure));
   await client.goto(siblingURL);
   await client.getByRole('heading', { name: 'This response link is closed' }).waitFor();
-  check('A decision closes the other link in request history without repeating it in Costed',
-    await p.locator('[data-milestone="costed"] .process-history li').filter({ hasText: 'Cameron Brooks' }).count() === 0 &&
-    await p.locator('.cmac-external [data-f04-handoff]').last().locator('goa-badge[content="Decision recorded"]').count() === 1);
+  // Use the same link as the recipient view. History order can change after reload.
+  const siblingToken = new URL(siblingURL).hash.slice(1);
+  const siblingCard = p.locator('.cmac-external [data-f04-handoff="' + siblingToken + '"]');
+  await siblingCard.locator('goa-badge').waitFor({state:'attached'});
+  check('The other client link in request history records the decision',
+    (await siblingCard.textContent()).includes('Cameron Brooks') &&
+    await siblingCard.locator('goa-badge[content="Decision recorded"]').count() === 1 &&
+    await siblingCard.locator('a[href*="external.html"]').count() === 0);
+  const costedEvidence = p.locator('[data-milestone="costed"]');
+  await costedEvidence.waitFor({state:'attached'});
+  check('Costed does not duplicate the other client link',
+    await costedEvidence.locator('.process-history li').filter({ hasText: 'Cameron Brooks' }).count() === 0);
   check('Confirmation returns the next action to the coordinator', await p.locator('.f02-next-actor').innerText() === 'Joy · Furniture Coordinator');
   await open(p, 'CMAC-2026-2101');
   const plannedDelivery = p.locator('.process-status');

@@ -5,22 +5,27 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
-  <title>Self-guided preview · PRISM</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; frame-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <title>Self-guided study · PRISM</title>
   <link rel="icon" href="/study/mark.svg">
   <link rel="stylesheet" href="/study/base.css">
-  <link rel="stylesheet" href="/study/study.css">
   <link rel="stylesheet" href="/study/preview.css">
-  <script src="/study/preview.js" type="module"></script>
+  <script src="/study/preview.js" defer></script>
 </head>
 <body>
-  <aside id="preview"><span>Preview only · Answers aren’t saved</span><a href="/">Back to PRISM</a></aside>
-  <main id="app"><p class="loading">Opening preview…</p></main>
-  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
-  <dialog id="files" aria-labelledby="file-title">
-    <h2 id="file-title">Use sample information only</h2>
-    <p>File uploads are off for this preview.</p>
-    <button type="button">Back to task</button>
-  </dialog>
+  <main>
+    <nav>
+      <a id="back" href="/" aria-label="Back to PRISM">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      </a>
+      <div id="steps" hidden>
+        <a id="prev" aria-label="Previous task"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
+        <a id="next" aria-label="Next task"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+      </div>
+    </nav>
+    <h1 tabindex="-1">Self-guided study</h1>
+    <ol id="tasks"></ol>
+    <div id="task" hidden></div>
+  </main>
 </body>
 </html>
