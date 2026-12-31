@@ -4,22 +4,20 @@
 
   const steps = [
     {selector:'.dashboard-greeting [data-action="create"]',title:'Start a work order',body:'You can request furniture for yourself or someone else.'},
-    {selector:'[data-dashboard-jump="drafts"]',title:'Continue a draft',body:'Saved requests stay here until you submit them.'},
+    {selector:'#dashboard-drafts [data-action="dashboard-filter:drafts"]',title:'Continue a draft',body:'Saved requests stay here until you submit them.'},
     {selector:'#workspace-search',title:'Find a work order',body:'Search work orders and drafts by reference, title or location.'},
     {selector:'#dashboard-orders [data-dashboard-record] a, #dashboard-orders-heading',title:'Check progress',body:'Open a work order to see who has the next step and when it was updated.'},
     {selector:'[data-dashboard-jump="attention"]',title:'See what needs your response',body:'Find requests that need a reply, a proposal review or a receipt confirmation.'}
   ];
   const $ = s => document.querySelector(s);
-  const card = $('#f17-guide'), home = $('#f17-home'), main = $('#main'), menu = $('goa-work-side-menu');
+  const card = $('#f17-guide'), main = $('#main'), menu = $('goa-work-side-menu');
   const {autoUpdate, computePosition, offset, flip, shift, hide} = window.FloatingUIDOM;
   const shown = new Set();
   let disconnect = null, revision = 0, focusOnPlacement = false;
   const waiting = new Set();
-  let index = -1, anchor = null, entered = false, replay = false, menuWasOpen = null, frame = 0;
+  let index = -1, anchor = null, replay = false, menuWasOpen = null, frame = 0;
   const waitingForSize = new ResizeObserver(schedule);
   const accountKey = 'prism.requests.intro.' + window.WORTS_PRODUCT_AUTH.profile.email;
-  const moduleKey = accountKey + '.session';
-  try { entered = sessionStorage.getItem(moduleKey) === 'open'; } catch {}
   const signedIn = () => document.documentElement.dataset.demoAuth === 'in';
   function seen(){
     try{return shown.has(accountKey) || localStorage.getItem(accountKey)==='1'}catch{return shown.has(accountKey)}
@@ -120,29 +118,14 @@
     });
   }
   function sync(){
-    // A request action link already specifies where the requester wants to go.
-    if(signedIn() && !entered && main.dataset.requestAction){enterWorkspace();return}
-    const showHome=signedIn()&&!entered;
-    home.hidden=!showHome;document.documentElement.toggleAttribute('data-f17-home',showHome);
-    if(!signedIn()){
-      if(entered){try{sessionStorage.removeItem(moduleKey)}catch{}}
-      entered=false;replay=false;stop();return;
-    }
-    if(showHome){document.title='PRISM home';stop();return}
-    if(!main.querySelector('.dashboard-page')){stop();return}
+    // Sign-in keeps the requested URL. The guide belongs on Dashboard only.
+    if(!signedIn()){replay=false;stop();return}
+    if(!main.querySelector('.dashboard-page')||(location.hash && location.hash!=='#/dashboard')){stop();return}
     if(index<0 && (replay||!seen())){replay=false;remember();move(0)}
     else if(index>=0)schedule();
   }
-  function enterWorkspace(){
-    entered=true;
-    try{sessionStorage.setItem(moduleKey,'open')}catch{}
-    if(!location.hash)location.hash='/dashboard';
-    sync();
-    if(index<0)main.focus({preventScroll:true});
-  }
   document.addEventListener('_click',e=>{
     switch(e.target.id){
-      case 'f17-enter': enterWorkspace();break;
       case 'f17-replay': replay=true;location.hash='/dashboard';break;
       case 'f17-next': if(index>=0)move(index+1);break;
       case 'f17-done': if(index===steps.length-1)stop(true);break;
@@ -158,7 +141,7 @@
     if(index>=0 && e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stop(true)}
   },true);
   new MutationObserver(sync).observe(main,{childList:true});
-  new MutationObserver(()=>{sync();if(!home.hidden)$('#f17-home-title').focus({preventScroll:true})})
+  new MutationObserver(sync)
     .observe(document.documentElement,{attributes:true,attributeFilter:['data-demo-auth']});
   new MutationObserver(schedule).observe(main,{childList:true,subtree:true});
   window.addEventListener('resize',schedule);

@@ -170,7 +170,6 @@
 .product-workspace :is([data-request-action-destination],.clarification-question,#cmac-messages,[data-sent-message]) {
   scroll-margin-block-start: calc(var(--worts-sticky-clearance) + var(--goa-space-m));
 }
-#main .process-thread { container: conversation / inline-size; }
 #main .process-thread :is(.composer,#cmac-messages .cmac-form) {
   min-width: 0; display: grid; grid-template-columns: minmax(0,1fr);
   gap: var(--goa-space-m); align-items: start;
@@ -205,35 +204,9 @@
 #main #cmac-messages .furniture-thread li > .reply-outcome { margin-top: var(--goa-space-m); }
 #main .process-thread .response-heading strong { font:var(--goa-typography-heading-2xs); }
 #main .process-thread #cmac-messages .furniture-thread { margin: var(--goa-space-m) 0; }
-@container conversation (min-width: 850px) {
-  #main .process-thread :is(.composer,#cmac-messages .cmac-form):has(> .reply-context) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--goa-space-xl);
-  }
-  #main .process-thread .reply-context { grid-area: 1 / 1 / span 2; }
-  #main .process-thread :has(> .reply-context) > :is(.reply-fields,#reply-feedback,.cmac-form-feedback,.furniture-actions) { grid-column: 2; }
-  #main .process-thread .composer:has(.reply-context) > .actions { grid-column: 1 / -1; }
-}
-
 /* Give “Recorded” room next to the icon without changing milestone navigation. */
 @media (min-width: 768px) and (max-width: 1240px) {
   #main .process-tile { padding-inline:var(--goa-space-xs); }
-}
-
-/* Keep the pending filter and results within reach on phones. */
-@media (min-width: 390px) and (max-width: 480px) {
-  #main.product-official .request-filters:has(+ goa-checkbox[name="requestAttention"]) {
-    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
-    gap: var(--goa-space-s);
-  }
-}
-@media (max-width: 480px) {
-  #main.product-official .request-filters:has(+ goa-checkbox[name="requestAttention"]) { gap:var(--goa-space-s); margin-bottom:var(--goa-space-m); }
-}
-@media (max-width: 623px) {
-  #main.product-official .results-summary:has(#search-feedback) { display:grid; align-items:center; gap:var(--goa-space-2xs) var(--goa-space-xs); grid-template-columns: minmax(0,1fr) auto; }
-  #main.product-official .results-summary:has(> [hidden]) #search-feedback { grid-area:1 / 1; }
-  #main.product-official .results-summary:not(:has(> [hidden])) #search-feedback { grid-area:2 / 1 / 3 / -1; }
-  #main.product-official .results-summary > goa-button { grid-area:1 / 2; }
 }
 
 /* Status, task and attribution form a single working header. */
@@ -269,8 +242,37 @@
   #main .process-now .f02-people dd { font-size:var(--goa-font-size-3); }
 }
 
-#main .workspace-help {max-width:50rem;display:grid;gap:var(--goa-space-xl)}
-#main .workspace-guide-action {display:flex;align-items:center;gap:var(--goa-space-s);flex-wrap:wrap;justify-content:space-between}
+#main .workspace-help,#main .workspace-admin-grid {
+  display:grid;grid-template-columns:minmax(0,1.65fr) minmax(16rem,1fr);
+  gap:clamp(2rem,5vw,4.5rem);align-items:start;overflow-wrap:anywhere
+}
+#main .workspace-help>*,#main .workspace-admin-grid>* {min-width:0}
+#main .workspace-help :is(section,aside), #main .workspace-admin-grid section {margin:0;padding:0}
+#main .help-roles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--goa-space-s);margin-block:var(--goa-space-m)}
+.help-roles>div {padding:var(--goa-space-m);background:var(--goa-color-greyscale-100);border-radius:var(--goa-border-radius-m)}
+#main .workspace-help .help-roles goa-text {display:block;margin:var(--goa-space-xs) 0 0}
+.help-links {display:grid;gap:var(--goa-space-s);justify-items:start;margin-block-end:var(--goa-space-xl)}
+#main .help-links goa-button {width:auto}
+.theme-options {display:flex;align-items:center;gap:var(--goa-space-m);flex-wrap:wrap}
+.theme-options goa-radio-item {flex:0 0 auto}
+.theme-preview {margin:var(--goa-space-l) 0 var(--goa-space-s);background:var(--goa-color-greyscale-100);
+  padding:var(--goa-space-m);border-radius:var(--goa-border-radius-l)}
+.theme-preview>div {padding:var(--goa-space-m);border:1px solid var(--goa-color-greyscale-200);
+  background:var(--goa-color-surface-page);border-radius:var(--goa-border-radius-m)}
+.theme-example {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:var(--goa-space-xs);padding-block:var(--goa-space-s);font:var(--goa-typography-body-s)}
+.theme-example>div {flex:1 1 10rem}
+.theme-example span {display:block;color:var(--goa-color-text-secondary);font:var(--goa-typography-body-xs)}
+.theme-example+.theme-example {border-top:1px solid var(--goa-color-greyscale-200)}
+@media (max-width:900px) {
+  #main .workspace-help,#main .workspace-admin-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:520px) {
+  #main .help-roles {grid-template-columns:minmax(0,1fr)}
+  #main .workspace-guide-action goa-button {width:auto}
+}
+#main .workspace-guide-action {display:flex;align-items:center;gap:var(--goa-space-xs);flex-wrap:wrap;justify-content:space-between;margin-bottom:var(--goa-space-xl)}
+#main .workspace-guide-action .page-head {margin:0}
 #main .workspace-guide-action :is(h2,goa-text) {margin:0}
 #main .workspace-questions {display:grid;gap:var(--goa-space-s);margin-block:var(--goa-space-m) var(--goa-space-l)}
 #main .workspace-questions goa-details {display:block;max-width:100%}

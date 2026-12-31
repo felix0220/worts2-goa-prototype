@@ -1,6 +1,4 @@
-#f17-home[hidden],#f17-guide[hidden],html[data-f17-home] goa-workspace-layout,html[data-f17-home] body>.skip-link{display:none!important}
-#f17-home main{max-width:64rem;margin:auto;padding:var(--goa-space-2xl) var(--goa-space-l)}
-#f17-home goa-container{display:block;max-width:35rem}
+#f17-guide[hidden]{display:none!important}
 #f17-guide{
   position:fixed;inset:auto;z-index:20000;isolation:isolate;
   width:min(22rem,calc(100vw - 24px));max-height:calc(100dvh - 24px);

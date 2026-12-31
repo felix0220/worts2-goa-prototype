@@ -10,11 +10,17 @@ async function checkReplyLayout(form, phone) {
     return {
       fits: files.scrollWidth <= files.clientWidth + 1 && el.scrollWidth <= el.clientWidth + 1,
       stacked: fields.top >= context.bottom,
-      paired: fields.left >= context.right && Math.abs(fields.top - context.top) < 2
+      leftAligned: Math.abs(fields.left - context.left) < 2,
+      dialogWidth: el.closest('dialog').getBoundingClientRect().width,
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      screen: innerWidth
     };
   });
   assert.ok(layout.fits, 'Question files and form must fit without horizontal scrolling');
-  assert.ok(phone ? layout.stacked : layout.paired, 'Answer stays next to the question or below it on a phone');
+  assert.ok(layout.stacked && layout.leftAligned, 'Question and reply use the same column on both screens');
+  assert.ok(Math.abs(layout.dialogWidth - Math.min(layout.screen,36*layout.rem)) < 2,
+    'Opening a clarification keeps the same drawer width as an ordinary conversation');
+  assert.ok(phone || layout.dialogWidth < layout.screen * 0.6, 'The work order remains visible beside the desktop drawer');
 }
 
 async function checkMessageDialogs(form, phone) {
@@ -79,13 +85,13 @@ async function checkMessageDialogs(form, phone) {
 async function pending(page, phone) {
   const activate = element => phone ? element.tap() : element.press('Enter');
   await page.goto(process.env.DEMO_URL, {waitUntil:'domcontentloaded',timeout:30000});
-  for (const name of ['Continue as Kevin', 'Open PRISM Requests', 'Skip tour']) {
+  for (const name of ['Continue as Kevin', 'Skip tour']) {
     await page.getByRole('button', {name, exact:true}).click();
   }
   const before = await page.evaluate(() => WORTS_PRODUCT.initial('PR-2026-1038').order.snapshot);
   await page.locator('[data-dashboard-jump="attention"]:visible').click();
   const queue = page.locator('#dashboard-orders');
-  await queue.getByText('2 waiting for you').waitFor();
+  await queue.locator('[aria-pressed="true"][aria-label="Needs you: 2"]').waitFor();
   const idsOnOneLine = await queue.locator('.request-card__reference').evaluateAll(async labels => {
     await document.fonts.ready;
     return labels.length === 2 && labels.every(label => {
@@ -95,13 +101,15 @@ async function pending(page, phone) {
     });
   });
   assert.ok(idsOnOneLine, 'Each pending reference fits on one line');
-  await queue.locator('[slot="actions"] goa-button').click();
+  await queue.locator('.queue-head goa-button').click();
   const rows = page.locator(phone ? '.requests-card-region a' : '.requests-table-region tbody a');
-  const filter = page.locator('goa-checkbox[name="requestAttention"]');
-  const check = filter.getByRole('checkbox');
-  const toggle = () => phone ? filter.tap() : check.press('Space');
+  const filter = page.locator('#list-scopes [data-action="list-scope:attention"]');
+  const toggle = async () => {
+    const control = await filter.getAttribute('aria-pressed')==='true' ? page.locator('#list-scopes [data-action="list-scope:all"]') : filter;
+    if(phone) await control.tap(); else await control.press('Space');
+  };
   await filter.waitFor();
-  assert.equal(await check.isChecked(), true);
+  assert.equal(await filter.getAttribute('aria-pressed'), 'true');
   assert.equal(await rows.count(), 2);
   await toggle();
   await rows.nth(2).waitFor();
@@ -126,7 +134,7 @@ async function pending(page, phone) {
   assert.deepEqual(await page.evaluate(() => WORTS_PRODUCT.initial('PR-2026-1038').order.snapshot), before);
   await page.evaluate(() => {location.hash = '/dashboard';});
   await page.locator('[data-dashboard-jump="attention"]:visible').click();
-  await queue.getByText('1 waiting for you').waitFor();
+  await queue.locator('[aria-pressed="true"][aria-label="Needs you: 1"]').waitFor();
   assert.doesNotMatch(await queue.innerText(), /1038/);
   await page.locator('[data-dashboard-jump="active"]:visible').click();
   const savedCard = queue.locator('[data-card-reference="PR-2026-1038"]');
@@ -134,7 +142,7 @@ async function pending(page, phone) {
   assert.doesNotMatch(await savedCard.innerText(), /Awaiting delivery|Messaging service/);
   await page.evaluate(() => { location.hash = '/requests'; });
   await filter.waitFor();
-  if (await check.isChecked()) await toggle();
+  if (await filter.getAttribute('aria-pressed')==='true') await toggle();
   const savedRow = rows.filter({hasText:'1038'});
   await savedRow.waitFor();
   const result = phone ? savedRow.locator('xpath=ancestor::*[@data-card-reference="PR-2026-1038"]')
@@ -142,8 +150,10 @@ async function pending(page, phone) {
   await result.locator('goa-badge[content="Reply saved on this device"]').waitFor();
   assert.doesNotMatch(await result.innerText(), /Awaiting delivery|Messaging service/);
   if (!phone) {
-    assert.match(await result.innerText(), /The furniture team has not received your reply/);
-    assert.doesNotMatch(await result.innerText(), /Next action by/);
+    await result.locator('.queue-expand').click();
+    const context=page.locator('.queue-expanded');
+    assert.match(await context.innerText(), /The furniture team has not received your reply/);
+    assert.doesNotMatch(await context.innerText(), /Next action by/);
   }
   console.log('PASS Local reply status agrees across detail, My Requests and Dashboard', phone ? 'touch' : 'keyboard');
   console.log('PASS Pending filter, question preview, local outbox, unchanged receipt and pending count', phone ? 'touch' : 'keyboard');
@@ -188,6 +198,7 @@ async function coordinated(page) {
   assert.equal(await download.evaluate(async a => (await fetch(a.href)).text()), '3.4 metres');
   assert.equal(await page.evaluate(() => FurnitureFulfilment.record('PR-2026-1060').stage), 'response');
   await page.evaluate(() => {location.hash = '/dashboard';});
+  await page.getByRole('button',{name:'View updates',exact:true}).click();
   const recent = page.locator('.dashboard-activity');
   await recent.getByText('Message sent · Demo', {exact:true}).waitFor();
   assert.equal(await recent.getByText('Message sent · Demo', {exact:true}).count(), 1);

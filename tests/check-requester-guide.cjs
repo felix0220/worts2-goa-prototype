@@ -9,7 +9,7 @@ fs.mkdirSync(out, { recursive: true });
 
 async function checkGuide(browser, width) {
   const context = await browser.newContext({
-    viewport: { width, height: width < 600 ? 844 : 900 },
+    viewport: { width, height: width < 600 ? 844 : 650 },
     reducedMotion: 'reduce',
   });
   try {
@@ -19,9 +19,9 @@ async function checkGuide(browser, width) {
     const screenshot = label => page.screenshot({ path: path.join(out, width + '-' + label + '.png') });
     await page.goto(origin);
     await button('Continue as Kevin').click();
-    await button('Open PRISM Requests').waitFor();
-    assert.equal(await guide.isVisible(), false);
-    await button('Open PRISM Requests').click();
+    await guide.waitFor();
+    assert.equal(await button('Open PRISM Requests').count(),0);
+    assert.equal(await page.locator('.dashboard-greeting').isVisible(),true);
 
     for (const [i, title] of ['Start a work order', 'Continue a draft', 'Find a work order', 'Check progress', 'See what needs your response'].entries()) {
       await guide.getByRole('heading', { name: title, exact: true }).waitFor();

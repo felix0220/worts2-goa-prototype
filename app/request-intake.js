@@ -2,12 +2,12 @@
 window.WORTS_INTAKE = (() => {
   'use strict';
   const work={
-    'Recycle': ['Warehouse furniture','Use warehouse furniture at no charge, even when you need several kinds of items.'],
-    'Purchase New': ['New furniture','Buy new items when suitable furniture is unavailable through reuse.'],
-    'Reconfiguration': ['Layout changes','Change an existing furniture or workstation layout.'],
-    'Moves': ['Furniture move','Move systems furniture or related workplace furniture.'],
-    'Ergonomics': ['Ergonomic support','Request furniture for an ergonomic need or program.'],
-    'Combination': ['', 'Combine two or more types of work, such as recycled chairs and new tables.']
+    'Recycle': ['Warehouse furniture','Warehouse items only, at no charge.'],
+    'Purchase New': ['New furniture','Buy new items only.'],
+    'Reconfiguration': ['Layout changes','Rearrange an existing workspace.'],
+    'Moves': ['Furniture move','Move furniture to a different location.'],
+    'Ergonomics': ['Ergonomic support','Get help with fit or comfort.'],
+    'Combination': ['', 'Mix work types, such as reused chairs and new tables.']
   };
   const needOptions = [
     {label:'I need chairs we can reuse', chip:'Reuse chairs', keywords:'warehouse stock seating recycle recycled visitor task', types:['Recycle']},
@@ -22,10 +22,10 @@ window.WORTS_INTAKE = (() => {
     {label:'I need to borrow a desk I can sit or stand at', chip:'Borrow a sit-stand desk', keywords:'ergonomic program ergonomics sit stand loaner', types:['Ergonomics']}
   ];
   const serviceCopy={
-    'Furniture':['Furniture','Request furniture, change a layout or move systems furniture.'],
-    'Furniture — Non-Systems Furniture Moves [PM]':['Non-systems furniture moves','Property Management · Small boxed moves involving up to 3 workstations and 12 furniture pieces.'],
-    'Furniture — Repair [PM]':['Furniture repair','Property Management · Repair damaged parts or refurbish existing furniture.'],
-    'Non-Furniture [PM]':['Non-furniture service','Property Management · Request tenant services unrelated to furniture.']
+    'Furniture':['Furniture','Request furniture, move connected desks or change a layout.'],
+    'Furniture — Non-Systems Furniture Moves [PM]':['Small moves','Up to 3 workstations and 12 pieces of non-systems furniture.'],
+    'Furniture — Repair [PM]':['Furniture repair','Repair or refurbish existing furniture.'],
+    'Non-Furniture [PM]':['Other services','Tenant services unrelated to furniture.']
   };
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const filePurposes=Object.freeze({
@@ -76,13 +76,23 @@ window.WORTS_INTAKE = (() => {
     const label=name==='category'?'Service category':'Furniture request type';
     return '<goa-radio-group class="intake-options" name="'+name+'" value="'+esc(value)+'" arialabel="'+label+'"><div class="intake-grid">'+rows.map(([key,title,detail])=>'<div class="intake-card" data-intake-card="'+esc(key)+'" '+(value===key?'data-selected':'')+'><goa-radio-item name="'+name+'" value="'+esc(key)+'" label="'+esc(title)+'" arialabel="'+esc(title+'. '+detail)+'" maxwidth="100%"></goa-radio-item><span class="intake-description">'+esc(detail)+'</span>'+(name==='subtype'?'<span class="intake-time" hidden></span>':'')+'</div>').join('')+'</div></goa-radio-group>';
   }
-  function services(d,rows){return group('category',rows.map(([key,desc])=>[key,...(serviceCopy[key]||[key,desc])]),d.category);}
+  function services(d,rows) {
+    const options = rows.map(([key,desc]) => {
+      const [title,copy] = serviceCopy[key] || [key,desc];
+      return [key, title, copy];
+    });
+    return '<p class="intake-availability">Only Furniture is available in this demo. For other services, contact Property Management.</p>' + group('category',options,d.category);
+  }
   function picker(d){
     const selected=chosen(d);
-    return '<div class="intake-filter"><label>What are you trying to do?</label><goa-dropdown name="furnitureNeed" width="100%" filterable="true" placeholder="Search or choose a situation" arialabel="Choose a situation" noresults="No matching situations">'+needOptions.filter(n=>!selected.includes(n)).map(n=>'<goa-dropdown-item value="'+esc(n.chip)+'" label="'+esc(n.label)+'" filter="'+esc(n.label+' '+n.keywords)+'"></goa-dropdown-item>').join('')+'</goa-dropdown><div class="intake-chips">'+selected.map(n=>'<goa-filter-chip data-intake-remove="'+esc(n.chip)+'" content="'+esc(n.chip)+'" arialabel="Remove '+esc(n.chip)+'"></goa-filter-chip>').join('')+'</div></div>';
+    const common = selected.length ? '' : `<div class="intake-routes" role="group" aria-label="Common situations">
+      ${[[0,'Reuse chairs'],[4,'Reuse some and buy the rest'],[3,'Buy all new']].map(([index,label])=>
+        `<goa-button type="secondary" size="compact" data-intake-need="${esc(needOptions[index].chip)}">${label}</goa-button>`
+      ).join('')}</div>`;
+    return '<div class="intake-filter">'+common+'<label class="sr-only">Find a type by situation (optional)</label><goa-dropdown name="furnitureNeed" width="100%" filterable="true" placeholder="Search situations" arialabel="Choose a situation" noresults="No matching situations">'+needOptions.filter(n=>!selected.includes(n)).map(n=>'<goa-dropdown-item value="'+esc(n.chip)+'" label="'+esc(n.label)+'" filter="'+esc(n.label+' '+n.keywords)+'"></goa-dropdown-item>').join('')+'</goa-dropdown><div class="intake-chips">'+selected.map(n=>'<goa-filter-chip data-intake-remove="'+esc(n.chip)+'" content="'+esc(n.chip)+'" arialabel="Remove '+esc(n.chip)+'"></goa-filter-chip>').join('')+'</div></div>';
   }
   function types(d,rows){
-    return '<section class="choice-section intake-types"><h2>Furniture request type</h2><div id="intake-picker">'+picker(d)+'</div><goa-form-item id="field-subtype" data-field="subtype" type="radio-group">'+group('subtype',rows.map(([key,,desc])=>[key,key,work[key]?.[1]||desc]),d.subtype)+'</goa-form-item><div id="intake-recommendation" aria-live="polite"></div><div id="intake-prep" aria-live="polite"></div></section>';
+    return '<section class="choice-section intake-types"><div class="intake-type-choices"><h2 tabindex="-1">What do you need?</h2><div id="intake-picker">'+picker(d)+'</div><div id="intake-recommendation" aria-live="polite"></div><goa-form-item label="All request types" id="field-subtype" data-field="subtype" type="radio-group">'+group('subtype',rows.map(([key,,desc])=>[key,key,work[key]?.[1]||desc]),d.subtype)+'</goa-form-item></div><div id="intake-prep" aria-live="polite"></div></section>';
   }
   function leadTimeLabels(d, key, rules) {
     if (!rules) return [];
@@ -99,26 +109,47 @@ window.WORTS_INTAKE = (() => {
 
   function nextStep(d) {
     if (!d.subtype) return '';
-    const split = WORTS_TIMING.separate(d);
-    const suggested = recommendation(d);
-    const heading = suggested && suggested !== d.subtype ? 'If you continue with ' + d.subtype : 'Next in Request Details';
-    let task = 'List the furniture, quantity and date.';
-    if (hasBoth(d)) task = 'List recycled and new items separately, with quantities and ' + (split ? 'dates.' : 'one date.');
-    else if (canAddPurchase(d)) task = 'Pick warehouse items, quantities and a date. Add new purchases separately if needed.';
-    else if (inventoryRoute(d)) task = 'Pick warehouse items, quantities and a date.';
-    return `<h3>${esc(heading)}</h3>
-      <p>Check the room and on-site contact. ${task}</p>
-      <goa-details heading="Which files would help?" maxwidth="100%">
-        <dl class="intake-materials">
-          <div><dt>Floor plan</dt><dd>Mark where the furniture goes on a PDF.</dd></div>
-          <div><dt>Room photo</dt><dd>Show tight entrances or spaces where fit matters.</dd></div>
-          <div><dt>Layout sketch</dt><dd>Show the new arrangement if the layout will change.</dd></div>
-        </dl>
-      </goa-details>`;
+    const rules = WORTS_TIMING.policy();
+    const routes = hasBoth(d) ? ['Recycle','Purchase New'] : [d.subtype];
+    const times = routes.map(key => {
+      const rule = rules?.leadTimes[key];
+      const label = key === 'Recycle' ? 'Recycled · No charge' : key === 'Purchase New' ? 'New purchase' : 'Estimated lead time';
+      return `<div><span>${label}</span><strong>${rule ? 'About ' + rule.weeks + (rule.weeks===1?' week':' weeks') : 'No estimate available'}</strong></div>`;
+    }).join('');
+    return `<div class="intake-confirm"><div><h3 tabindex="-1"><goa-icon type="checkmark-circle" size="medium" ariahidden="true"></goa-icon>${esc(d.subtype)}</h3>
+        <span>${esc(work[d.subtype]?.[1]||'')}</span></div>
+        <goa-button type="text" id="change-type" size="compact">Change type</goa-button></div>
+      <div class="intake-estimates">${times}</div>
+      <p>Have the room, on-site contact, quantities and required dates ready.</p>`;
   }
 
+  function reveal(key) {
+    if (key === 'category') {
+      document.querySelector('.service-choice')?.removeAttribute('data-confirmed');
+    } else if (key === 'subtype') {
+      document.querySelector('.intake-types')?.setAttribute('data-choosing','');
+      const choices = document.querySelector('.intake-type-choices');
+      if (choices) {
+        choices.hidden = false;
+        document.querySelector('#intake-prep').hidden = true;
+      }
+    }
+  }
+  window.document?.addEventListener('_click', event => {
+    const id = event.target.id;
+    if (id !== 'change-service' && id !== 'change-type') return;
+    const key = id === 'change-service' ? 'category' : 'subtype';
+    reveal(key);
+    const card = document.querySelector(`[name="${key}"] [data-selected] goa-radio-item`);
+    card?.shadowRoot?.querySelector('input')?.focus();
+  });
+  function confirm(key) {
+    if (key==='subtype') document.querySelector('.intake-types')?.removeAttribute('data-choosing');
+    else if (key==='category') document.querySelector('.service-choice')?.setAttribute('data-confirmed','');
+  }
   function sync(d){
     const suggested=recommendation(d),ruleSet=WORTS_TIMING.policy();
+    if (d.category !== 'Furniture') reveal('category');
     for(const card of document.querySelectorAll('[data-intake-card]')){
       const key=card.dataset.intakeCard, badge=card.querySelector('.intake-time');
       card.toggleAttribute('data-selected',key===(badge?d.subtype:d.category));
@@ -129,11 +160,14 @@ window.WORTS_INTAKE = (() => {
     }
     const rec=document.querySelector('#intake-recommendation'),prep=document.querySelector('#intake-prep');
     if(!rec||!prep)return;
-    rec.innerHTML = suggested && suggested !== d.subtype
-      ? `<strong>Recommended type · ${esc(suggested)}</strong><goa-button id="intake-apply" type="secondary" size="compact">Use recommendation</goa-button>`
+    rec.innerHTML = suggested
+      ? `<div><strong>Suggested type · ${esc(suggested)}</strong><span>${esc(work[suggested][1])}</span></div><goa-button id="intake-apply" type="primary" size="compact">Choose ${esc(suggested)}</goa-button>`
       : '';
     const content = nextStep(d);
     if (prep.innerHTML !== content) prep.innerHTML = content;
+    const selected = !!d.subtype && !prep.closest('.intake-types').hasAttribute('data-choosing');
+    prep.hidden = !selected;
+    document.querySelector('.intake-type-choices').hidden = selected;
   }
-  return {filePurposes,matchesFileName,services,types,picker,sync,chosen,needOptions,recommendation,inScope,buys,sources,inventoryRoute,hasBoth,canAddPurchase,warehouse,purchase,dates,documents,furnitureState};
+  return {reveal,confirm,filePurposes,matchesFileName,services,types,picker,sync,chosen,needOptions,recommendation,inScope,buys,sources,inventoryRoute,hasBoth,canAddPurchase,warehouse,purchase,dates,documents,furnitureState};
 })();

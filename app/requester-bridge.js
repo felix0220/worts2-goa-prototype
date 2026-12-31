@@ -71,8 +71,84 @@
     const mm = n => Number(n).toLocaleString('en-CA');
     const stock = item.stock > 0 ? `${item.stock} in sample stock` : 'Not in sample stock';
     // One scannable card: picture, what it is, the two facts people compare (size, condition and stock), one action.
-    return `<article class="furniture-card furniture-inventory-card catalogue-product${action.key.startsWith('chosen')?' is-selected':''}" data-inventory-id="${esc(item.id)}" aria-labelledby="product-${esc(item.id)}"><a class="catalogue-product-media" href="${src}" target="_blank" rel="noopener" aria-label="Larger image of ${esc(item.name)} (opens in a new tab)"><img src="${src}" width="1600" height="800" loading="lazy" decoding="async" alt="${esc(item.image?.alt || item.name + ', front view, side view and close-up')}">${drawing?'<span class="catalogue-product-tag">Drawing</span>':''}</a><div class="catalogue-product-body"><div class="catalogue-product-eyebrow">${esc(item.kind)} · ${esc(item.id)}</div><h4 id="product-${esc(item.id)}">${esc(item.name)}</h4><div class="catalogue-product-size"><strong>${mm(item.width)} × ${mm(item.depth)} mm</strong> <span>W × D</span></div><div class="catalogue-product-meta"><span class="catalogue-condition is-${esc(String(item.condition).toLowerCase())}">${esc(item.condition)} condition</span><span aria-hidden="true"> · </span><span>${stock}</span></div><goa-details heading="Specifications">${view.specs(item)}</goa-details></div><div class="catalogue-product-footer" data-state="${action.key}">${action.html}</div></article>`;
+    return `<article class="furniture-card furniture-inventory-card catalogue-product${action.key.startsWith('chosen')?' is-selected':''}" data-inventory-id="${esc(item.id)}" aria-labelledby="product-${esc(item.id)}"><a class="catalogue-product-media" href="${src}" target="_blank" rel="noopener" aria-haspopup="dialog" aria-label="View photos and specifications for ${esc(item.name)}"><img src="${src}" width="1600" height="800" loading="lazy" decoding="async" alt="${esc(item.image?.alt || item.name + ', front view, side view and close-up')}">${drawing?'<span class="catalogue-product-tag">Drawing</span>':''}</a><div class="catalogue-product-body"><div class="catalogue-product-eyebrow">${esc(item.kind)} · ${esc(item.id)}</div><h4 id="product-${esc(item.id)}">${esc(item.name)}</h4><div class="catalogue-product-size"><strong>${mm(item.width)} × ${mm(item.depth)} mm</strong> <span>W × D</span></div><div class="catalogue-product-meta"><span class="catalogue-condition is-${esc(String(item.condition).toLowerCase())}">${esc(item.condition)} condition</span><span aria-hidden="true"> · </span><span>${stock}</span></div><goa-details heading="Specifications">${view.specs(item)}</goa-details></div><div class="catalogue-product-footer" data-state="${action.key}">${action.html}</div></article>`;
   }
+  // One editor for both grid and list. Only applying a valid quantity changes the draft.
+  main.addEventListener('click', event => {
+    const trigger = event.target.closest?.('.catalogue-product-media');
+    const inventory = window.WORTS_DRAFT_INVENTORY;
+    if (!trigger || !inventory?.enabled() || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const id = trigger.closest('[data-inventory-id]').dataset.inventoryId;
+    const ref = product.ref, item = demo.asset(id), line = selections().find(l=>l.id===id);
+    if (!item) return;
+    event.preventDefault();
+    if (main.querySelector('#inventory-detail')) return;
+    const draft = draftState();
+    let amount = line?.quantity ?? (!selections().length && !Array.isArray(draft.inventorySelections) && wholeQuantity(draft.quantity) ? String(draft.quantity) : '1');
+    const panel = document.createElement('goa-drawer');
+    panel.id = 'inventory-detail';
+    panel.className = 'product-height-drawer furniture-bridge';
+    panel.setAttribute('heading',item.name);
+    panel.setAttribute('maxsize','36rem');
+    panel.setAttribute('position','right');
+    panel.innerHTML = `<div class="inventory-detail">
+      <div class="inventory-stock"><span>${esc(item.id)} · ${esc(item.stock)} in sample stock</span>${badge('No charge','success')}</div>
+      ${view.photo(item)}
+      <goa-form-item label="Quantity" requirement="required">
+        <goa-input type="number" min="1" step="1" debounce="0" arialabel="Quantity" width="100%" value="${esc(amount)}"></goa-input>
+      </goa-form-item>
+      <div role="status"></div>
+      ${view.specs(item)}
+    </div>
+    <goa-button-group slot="actions" alignment="end" class="product-action-group">
+      <goa-button type="secondary">Cancel</goa-button>
+      <goa-button type="primary" data-apply>${line?'Update quantity':'Add to list'}</goa-button>
+    </goa-button-group>`;
+    const field = panel.querySelector('goa-form-item'), input = panel.querySelector('goa-input');
+    const warn = () => {
+      panel.querySelector('[role="status"]').textContent = wholeQuantity(amount) && Number(amount) > item.stock
+        ? 'Above sample stock of ' + item.stock + '. Your quantity will be kept.' : '';
+    };
+    const close = () => {
+      panel.removeAttribute('open');
+      panel.remove();
+      const focus = trigger.isConnected ? trigger : main.querySelector('.catalogue-cart');
+      focus?.focus({preventScroll:true});
+      focus?.scrollIntoView({block:'nearest'});
+    };
+    const apply = () => {
+      try {
+        if (!wholeQuantity(amount) || !Number.isSafeInteger(Number(amount))) throw new Error('Enter a whole number greater than zero.');
+        if (line) inventory.quantity(ref,id,amount);
+        else inventory.select(ref,id,amount);
+        if (catalogueState().undo?.line.id === id) catalogueState().undo = null;
+        refresh();
+        close();
+        announce(item.name + ', quantity ' + amount);
+      } catch (error) {
+        field.setAttribute('error',error.message);
+        input.setAttribute('error','true');
+        window.WORTS_UI.focusControl(input);
+      }
+    };
+    for (const type of ['_input','_change']) input.addEventListener(type,event=>{
+      event.stopPropagation();
+      amount = String(event.detail.value ?? '');
+      field.removeAttribute('error');
+      input.removeAttribute('error');
+      warn();
+    });
+    input.addEventListener('keydown',event=>{
+      if (event.key==='Enter' && !event.isComposing) { event.preventDefault(); apply(); }
+    });
+    panel.addEventListener('_click',event=>{
+      if (event.target.localName === 'goa-button') event.target.hasAttribute('data-apply') ? apply() : close();
+    });
+    panel.addEventListener('_close',close);
+    warn();
+    main.append(panel);
+    panel.setAttribute('open','true');
+  });
   const heldLabel = line => 'In your list' + (/^[1-9]\d*$/.test(String(line.quantity)) ? ' · ' + line.quantity : '');
   const cardAction = (item, selected, draft) => selected.some(l=>l.id===item.id)
     ? (line => ({ key: 'chosen:' + line.quantity, html: `<goa-button type="tertiary" size="compact" leadingicon="checkmark" data-catalogue-action="focus-item" data-value="${esc(item.id)}" arialabel="${esc(item.name)}: ${esc(heldLabel(line))}. Edit its quantity">${esc(heldLabel(line))}</goa-button>` }))(selected.find(l=>l.id===item.id))
@@ -131,7 +207,7 @@
     const carts = new Set(entries.map(entry => entry.target.closest('.catalogue-cart')).filter(Boolean));
     requestAnimationFrame(() => carts.forEach(fitCart));
   });
-  window.addEventListener('resize', () => main.querySelectorAll('.catalogue-cart').forEach(fitCart));
+  window.addEventListener('resize', () => main.querySelectorAll('.catalogue-cart').forEach(syncCartDisclosure));
 
   function cartRow(line) {
     const id = esc(line.id), name = esc(line.snapshot.name);
@@ -426,7 +502,7 @@
       const current = main.querySelector('#furniture-coordination');
       if (force || !current || current.dataset.ref !== request.id) {
         const openResource = current?.dataset.ref === request.id && current.querySelector('[data-resource-toggle][aria-expanded="true"]')?.dataset.resourceToggle;
-        const openMilestone = current?.dataset.ref === request.id && current.querySelector('[data-process-open][aria-selected="true"]')?.dataset.processOpen;
+        const openMilestone = current?.dataset.ref === request.id && current.querySelector('[data-process-open][aria-selected="true"]:not(.is-current)')?.dataset.processOpen;
         main.querySelector('[data-workspace-breadcrumb]')?.remove();
         main.innerHTML = requestPanel(request);
         if (openMilestone) WORTS_PROCESS.showMilestone(main.querySelector('.work-order-process'), openMilestone);
@@ -451,13 +527,6 @@
         note.innerHTML = view.preferredItem(chosen, draft.quantity);
         review.append(note);
       }
-    }
-    if (main.querySelector('.receipt-banner') && request && !main.querySelector('#furniture-demo-receipt')) {
-      const link = document.createElement('goa-link');
-      link.id = 'furniture-demo-receipt';
-      link.innerHTML = '<a href="#/request/' + encodeURIComponent(request.id) +
-        '/activity">Open furniture coordination</a>';
-      main.querySelector('.receipt-banner .verification-receipt').append(link);
     }
   }
 
@@ -516,8 +585,11 @@
     if (control) demoAction(control);
   }, true);
   document.addEventListener('_change', schedule);
+  // Resolve the interactive work order before the first paint. A later replacement
+  // would discard a milestone selection or dialog opened during navigation.
+  main.addEventListener('worts:request-rendered', () => refresh());
   window.addEventListener('hashchange', schedule);
-  window.addEventListener('storage', event => { if (event.key === demo.key) refresh(true); });
+  window.addEventListener('storage', event => { if (event.key === demo.key && window.FurnitureCmacUI.canRefresh(main, event)) refresh(true); });
   window.addEventListener('cmac-refresh', () => refresh(true));
   new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['data-demo-auth'] });
   new MutationObserver(schedule).observe(main, { childList: true });

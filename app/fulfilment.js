@@ -45,6 +45,14 @@
       return { ...l, accepted, damaged, unconfirmed, outstanding: Math.max(0, l.quantity - accepted) };
     });
   }
+  // The live form and the committed receipt use the same reported vs accepted counts.
+  function receiptLine(line, counts, outstanding) {
+    const accepted = Number(counts?.accepted || 0), damaged = Number(counts?.damaged || 0);
+    need(Number.isInteger(accepted) && Number.isInteger(damaged) && accepted >= 0 && damaged >= 0 && accepted + damaged <= line.quantity,
+      'Accepted and damaged quantities must be whole numbers within the reported delivery.');
+    need(accepted <= outstanding, 'Accepted quantity exceeds the outstanding request quantity.');
+    return { id: line.id, accepted, damaged, missing: line.quantity - accepted - damaged };
+  }
   // Give a count only when the active issue has an unambiguous receiving record.
   // Never add historical damage to a replacement, or infer missing units from stock.
   function receivingOverview(r) {
@@ -109,7 +117,15 @@
     need(value <= new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }), 'An actual event cannot be dated in the future.');
     return value;
   }
+  // Reject overlong text before saving. Silent clipping changes the record.
+  function checkText(input) {
+    for (const [field, name, max] of [['note','Message or note',2000],['source','Source reference',2000],
+      ['person','Name',150],['recipient','Recipient',160],['email','Email',200]]) {
+      need(String(input[field] ?? '').trim().length <= max, name + ' must be ' + max.toLocaleString('en-CA') + ' characters or fewer.');
+    }
+  }
   function act(id, command, input = {}) {
+    checkText(input);
     const r = record(id);
     need(r, 'This work order is unavailable.');
     return update(id, input.revision ?? (r.revision || 0), { actor: 'Kevin · CMAC', kind: command === 'message' ? 'message' : 'fulfilment', text: {
@@ -122,13 +138,7 @@
         need(batch && !batch.receipt, 'This delivery has already been confirmed or is unavailable.');
         const p = proof(input, files), at = dated(input.date);
         const acceptedBefore = summary(current);
-        const lines = batch.lines.map(l => {
-          const accepted = Number(input.quantities?.[l.id]?.accepted || 0), damaged = Number(input.quantities?.[l.id]?.damaged || 0);
-          need(Number.isInteger(accepted) && Number.isInteger(damaged) && accepted >= 0 && damaged >= 0 && accepted + damaged <= l.quantity,
-            'Accepted and damaged quantities must be whole numbers within the reported delivery.');
-          need(accepted <= acceptedBefore.find(x => x.id === l.id).outstanding, 'Accepted quantity exceeds the outstanding request quantity.');
-          return { id: l.id, accepted, damaged, missing: l.quantity - accepted - damaged };
-        });
+        const lines = batch.lines.map(l => receiptLine(l, input.quantities?.[l.id], acceptedBefore.find(x=>x.id===l.id).outstanding));
         const hasIssue = lines.some(l => l.damaged || l.missing);
         need(!hasIssue || clean(input.note), 'Describe the damage or missing items so the coordinator can follow up.');
         batch.receipt = { ...p, at, recordedAt: now(), by: 'Kevin · CMAC', lines, note: clean(input.note) };
@@ -175,6 +185,7 @@
   }
 
   function share(id, input) {
+    checkText(input);
     const { kind } = input;
     need(['proposal', 'information', 'delivery'].includes(kind), 'Choose a response form.');
     const recipientIds = input.recipientIds ?? [input.recipientId];
@@ -223,6 +234,7 @@
     return null;
   }
   function respond(token, input) {
+    checkText(input);
     const found = external(token);
     need(found && !found.unavailable && !found.closed && !found.response, 'This link is unavailable, expired, revoked or already completed.');
     return update(found.snapshot.ref, record(found.snapshot.ref).revision || 0, { actor: clean(input.person) + ' · External response', text: 'Received a response to the external ' + found.kind + ' form. Identity is supplied by the respondent.', kind: 'external' }, r => {
@@ -352,5 +364,5 @@
     localStorage.setItem(D.key, JSON.stringify(state));
     return refs;
   }
-  window.FurnitureFulfilment = { record, data, summary, receivingOverview, state, paid, evidence, act, share, decidedElsewhere, linkUnavailableReason, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples, isMessageLog };
+  window.FurnitureFulfilment = { record, data, summary, receiptLine, receivingOverview, state, paid, evidence, checkText, act, share, decidedElsewhere, linkUnavailableReason, external, respond, storeFiles, loadFile, productMeta, updated, projectRecords, installSamples, isMessageLog };
 })();

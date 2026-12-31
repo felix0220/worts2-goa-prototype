@@ -115,7 +115,7 @@
     const eventList = events(order,record), last = eventList.at(-1);
     const updatedAt = last?.at || (valid(order.submitted) ? order.submitted : valid(record?.createdAt) ? record.createdAt : '');
     const updateLabels = {submitted:'Submission record',review:'Initial review',assigned:'Assignment record',proposal:'Proposal record',reply:'Message activity',message:'Message activity',question:'Information request',shared:'Sharing activity','information-requested':'Information request','review-complete':'Review record',completed:'Closure record',fulfilling:'Fulfilment record',fulfilment:'Fulfilment record'};
-    return {reference:id,stage,status,receiving,owner:handler,handler,actionBy,next,waiting,attention:!!required,actionLabel,clarification:!!clarification,questionText:typeof clarification === 'string' ? clarification : '',queuedReply,coordinated:!!record,hasNext,proposalLink:proposalLink?.token,linkCount:activeLinks.length,version:proposalLink?.version,localShare:!!latestShare,pending:queuedReply ? next : order.pending || next,updatedAt,updateSummary:last ? updateLabels[last.kind] || 'Work order activity' : '',...timing(order,record,stage,options.now || new Date())};
+    return {reference:id,stage,status,needsProposalLink:!!state?.needsProposalLink,receiving,owner:handler,handler,actionBy,next,waiting,attention:!!required,actionLabel,clarification:!!clarification,questionText:typeof clarification === 'string' ? clarification : '',queuedReply,coordinated:!!record,hasNext,proposalLink:proposalLink?.token,linkCount:activeLinks.length,version:proposalLink?.version,localShare:!!latestShare,pending:queuedReply ? next : order.pending || next,updatedAt,updateSummary:last ? updateLabels[last.kind] || 'Work order activity' : '',...timing(order,record,stage,options.now || new Date())};
   }
   function forReference(id, options = {}) {
     let data = {};
@@ -123,7 +123,24 @@
     return read(data,{...options,reference:id});
   }
   const badge = (label,type='information') => `<goa-badge type="${type}" emphasis="subtle" content="${esc(label)}"></goa-badge>`;
-  function flags(s) { return (s.overdueDays ? badge('Delivery overdue · '+s.overdueDays+'d','emergency') : '') + (s.stagnant ? badge('No stage change · '+s.inactiveDays+'d','important') : ''); }
+  function flags(s, render=badge) {
+    return (s.overdueDays ? render('Delivery overdue · '+s.overdueDays+'d','emergency') : '') +
+      (s.stagnant ? render('No stage change · '+s.inactiveDays+'d','important') : '');
+  }
+  const queueBadge = (label,type) => `<worts-queue-label data-tone="${type}">${badge(label,type)}<span>${esc(label)}</span></worts-queue-label>`;
+  const shortStatus = {
+    'Authorisation / arrangements pending':'Awaiting clearance',
+    'Reply submitted · Awaiting FRC review':'Reply awaiting review',
+    'Receipt confirmed · Closure pending':'Closure pending'
+  };
+  // A queue row answers "where is it?". The expanded row and work order
+  // retain the actor, instruction and underlying workflow stage.
+  function compactStage(s,staff=false) {
+    const priority=staff ? window.WORTS_FRC?.canAct(window.FurnitureFulfilment.record(s.reference)) : s.attention;
+    const tone=s.stage==='Closed'?'success':priority?'important':'information';
+    return `<span class="queue-stage" data-f02-ref="${esc(s.reference)}" data-f02-render="compact" data-staff="${staff}">
+       ${queueBadge(shortStatus[s.status] || s.status,tone)}${flags(s,queueBadge)}</span>`;
+  }
   function badges(s, {task = false, table = false} = {}) {
     const stage = s.status === s.stage ? '' : `<span class="f02-stage-label">${esc(s.stage)}</span>`;
     const tone = s.stage === 'Closed' ? 'success' : s.attention && task ? 'important' : 'information';
@@ -193,28 +210,33 @@
     return question.length <= 175 ? question : 'Read the full request in Messages before replying.';
   }
   function receiptSummary(overview) {
-    if (!overview?.affected) return '';
-    return `<ul class="receipt-condition" aria-label="Receiving report">${overview.affected.map(item => {
-      const noun = /chair$/i.test(item.kind || item.name) ? 'chair' : 'item';
-      const result = (count, state) => count ? badge(count + ' ' + noun + (count === 1 ? '' : 's') + ' ' + state, 'important') : '';
-      return `<li><strong>${esc(item.name || item.kind || 'Furniture')}</strong>
-        ${result(item.damaged,'damaged')}${result(item.missing,'missing')}<span>${esc(item.accepted)} accepted</span></li>`;
-    }).join('')}</ul>`;
+    // One exception count here. Verification owns the item names, quantities,
+    // notes and source. The fulfilment model only rolls up unambiguous reports.
+    const affected = overview?.affected;
+    if (!affected?.length) return '';
+    const noun = affected.every(item => /chair$/i.test(item.kind || item.name)) ? 'chair' : 'item';
+    const count = (key) => affected.reduce((sum,item)=>sum + item[key],0);
+    const issue = (n,reason) => n ? n + ' ' + noun + (n === 1 ? '' : 's') + ' ' + reason : '';
+    const summary = [issue(count('damaged'),'damaged'),issue(count('missing'),'missing')].filter(Boolean);
+    return `<p class="action-instruction">${esc(summary.join(' · '))}</p>`;
   }
 
   function workOrder(s, actions = '') {
     const closed = s.stage === 'Closed';
     const local = s.queuedReply;
     let title = roleName(s.status);
-    let state = s.hasNext ? 'No action needed from you' : 'Next step not recorded';
+    let state = s.hasNext ? '' : 'Next step not recorded';
     let instruction = local || s.hasNext ? roleName(nextInstruction(s)) : '';
 
     if (closed) {
-      state = 'No further action required';
+      state = '';
       instruction = '';
     } else if (local) {
       title = 'Reply saved on this device';
       state = '';
+    } else if (s.needsProposalLink) {
+      title = 'No active proposal link';
+      instruction = 'Create a link or record the client’s decision by email.';
     } else if (s.proposalLink) {
       title = s.linkCount > 1 ? s.linkCount + ' active proposal links' : '1 active proposal link';
       state = 'Version ' + s.version + ' · Client decision not recorded';
@@ -229,8 +251,11 @@
       instruction = 'The Furniture Request Coordinator will review your reply in the demo.';
     } else if (s.status === 'Delivery issue open') {
       state = '';
+      if (s.receiving?.affected?.length) instruction = s.receiving.canConfirm ? 'Check the proposed resolution.' : '';
     } else if (s.status === 'Delivery being arranged') {
       instruction = 'See Requested and delivery dates for the latest timing.';
+    } else if (s.status === 'Received') {
+      instruction = 'Awaiting initial review.';
     } else if (s.status === 'In review' || s.status === 'Preparing proposal' || s.status === 'Awaiting initial review') {
       instruction = '';
     }
@@ -238,23 +263,26 @@
       : s.hasNext && s.actionBy !== 'Not assigned' ? roleName(s.actionBy) : '';
     const handler = roleName(handlerLabel(s));
     const sameActor = !local && nextActor === handler;
+    const condition = receiptSummary(s.receiving);
+    const missingHandler = s.handler === 'Not assigned';
+    const assigned = `<div${missingHandler ? ' class="unassigned"' : ''}><dt${missingHandler ? ' class="sr-only"' : ''}>${sameActor ? 'Handling the next step' : 'Handled by'}</dt>
+      <dd${sameActor ? ' class="f02-next-actor"' : ''}>${esc(handler)}</dd></div>`;
+    const responsible = local || !nextActor || sameActor ? '' : `<div><dt>${s.proposalLink ? (s.linkCount > 1 ? 'Intended recipients' : 'Intended recipient') : 'Next action by'}</dt>
+      <dd class="f02-next-actor">${esc(nextActor)}</dd></div>`;
     return `<div class="f02-overview" data-attention="${s.attention}">
       <div class="f02-status-heading"><h2>${esc(title)}</h2>${s.attention ? badge('Action required from you','important') : ''}
-        <span class="f02-stage">Stage: ${esc(s.stage)}</span>
+        ${s.stage===title || closed ? '' : `<span class="f02-stage">${esc(s.stage)}</span>`}
       </div>
-      ${!instruction && !actions && !state ? '' : `<div class="process-now-next"><section class="cmac-next" aria-label="Next step">
+      ${!instruction && !actions && !state && !condition ? '' : `<div class="process-now-next"><section class="cmac-next" aria-label="Next step">
         <div class="f02-guidance">
-          ${receiptSummary(s.receiving)}
+          ${condition}
           ${instruction ? `<p class="action-instruction">${esc(instruction)}</p>` : ''}
           ${s.attention || !state ? '' : `<p class="f07-action-state">${esc(state)}</p>`}
         </div>
         ${actions}
       </section></div>`}
       ${closed ? '' : `<dl class="f02-people">
-        <div><dt${s.handler === 'Not assigned' ? ' class="sr-only"' : ''}>${sameActor ? 'Handling the next step' : 'Handled by'}</dt>
-          <dd${sameActor ? ' class="f02-next-actor"' : ''}>${esc(handler)}</dd></div>
-        ${local || !nextActor || sameActor ? '' : `<div><dt>${s.proposalLink ? (s.linkCount > 1 ? 'Intended recipients' : 'Intended recipient') : 'Next action by'}</dt>
-          <dd class="f02-next-actor">${esc(nextActor)}</dd></div>`}
+        ${missingHandler ? responsible + assigned : assigned + responsible}
       </dl>`}
     </div>`;
   }
@@ -276,7 +304,7 @@
     for (const node of document.querySelectorAll('[data-f02-render]')) {
       if (!node.isConnected || node.parentElement?.closest('[data-f02-render]')) continue;
       const s = forReference(node.dataset.f02Ref), renderer = node.dataset.f02Render;
-      node.outerHTML = renderer === 'detail' ? detail(s) : renderer === 'alerts' ? alerts(s) : renderer === 'badges' ? badges(s, {task:node.dataset.task === 'true',table:node.dataset.table === 'true'}) : updated(s,node.dataset.f02Short === 'true',node.dataset.f02Prefix !== 'false');
+      node.outerHTML = renderer === 'compact' ? compactStage(s,node.dataset.staff==='true') : renderer === 'detail' ? detail(s) : renderer === 'alerts' ? alerts(s) : renderer === 'badges' ? badges(s, {task:node.dataset.task === 'true',table:node.dataset.table === 'true'}) : updated(s,node.dataset.f02Short === 'true',node.dataset.f02Prefix !== 'false');
     }
   }
   window.addEventListener('storage', event => {
@@ -295,5 +323,5 @@
   window.addEventListener('worts:status-policy',refresh);
   window.addEventListener('worts:timing-policy',refresh);
   const ready = fetch(new URL('status-policy.json',document.currentScript.src),{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error('Status policy unavailable');return r.json();}).then(configure).catch(()=>{policyState='error';window.dispatchEvent(new Event('worts:status-policy'));return null;});
-  window.WORTS_REQUEST_STATUS = Object.freeze({read,forReference,badges,flags,people,updated,context,workOrder,detail,alerts,deliveryTiming,format,configure,ready,policy:()=>policy?structuredClone(policy):null});
+  window.WORTS_REQUEST_STATUS = Object.freeze({read,forReference,badges,compactStage,nextInstruction,flags,people,updated,context,workOrder,detail,alerts,deliveryTiming,format,configure,ready,policy:()=>policy?structuredClone(policy):null});
 })();

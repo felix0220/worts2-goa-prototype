@@ -81,7 +81,7 @@
       (info.attachments?.length ? `<section class="request-files"><h3>Attachments</h3>${window.FurnitureCmacUI.evidence(info.attachments, request.id, true)}</section>` : '');
   }
 
-  function requestedItems(lines, draft) {
+  function requestedItems(lines, draft, editDates = false) {
     return `<div class="furniture-request-lines" role="list" aria-label="Requested furniture">${lines.map(item => {
       const bought = item.type === 'New';
       const src = photoSource(item);
@@ -92,7 +92,8 @@
         ${src ? `<img src="${esc(src)}" width="104" height="64" alt="">` : '<div class="f03-image-unavailable"><span>No image shown</span></div>'}
         <div><div class="requirement-title"><h3>${esc(item.quantity)} × <span>${esc(item.name)}</span></h3>
           <goa-badge type="${bought ? 'information':'success'}" emphasis="subtle" content="${bought ? 'New' : 'Recycled · No charge'}"></goa-badge></div>
-          ${required ? `<p class="requested-by">Required on site · <time datetime="${esc(required)}">${esc(required)}</time></p>` : ''}
+          ${required ? `<p class="requested-by">Required on site · <time datetime="${esc(required)}">${esc(required)}</time>
+            ${editDates ? `<goa-button type="text" size="compact" data-action="edit-date:${bought?'dateNew':'dateRecycled'}" arialabel="Edit required date for ${esc(item.name)}">Edit date</goa-button>` : ''}</p>` : ''}
           ${facts.length ? `<p class="furniture-meta">${esc(facts.join(' · '))}</p>` : ''}
           ${src ? `<goa-details heading="Specifications for ${esc(item.name)}">${specs(item)}</goa-details>` : ''}
         </div></article>`;
@@ -102,21 +103,29 @@
     return `<section class="furniture-card furniture-preference-summary"><h3>Preferred recycled furniture</h3><div class="furniture-line-grid">${photo(item)}<div><h4>${esc(item.name)}</h4><p class="furniture-meta">${esc(item.id)} · Catalogue revision ${esc(item.revision || 'Not recorded')}</p><p><strong>${esc(quantity)} requested · No charge</strong></p><p>${item.width} × ${item.depth} mm · ${esc(item.condition)} condition</p><p class="furniture-meta">Preference only. The furniture team confirms availability and the proposed quantity.</p></div></div><goa-details heading="Preferred item specifications">${specs(item)}</goa-details></section>`;
   }
 
-  function status(request) {
-    const stage = demo.stageFor(request);
-    const recycledSelection = request.stage === 'accepted' &&
-      !request.proposals.at(-1)?.lines.some(item => item.type === 'New');
-    const next = recycledSelection ? 'Coordinator to confirm availability and delivery arrangements.' : stage.next;
-    return '<div class="furniture-status">' + badge(stage.label, request.stage === 'accepted' ? 'success' : 'information') +
-      '<div><strong>' + esc(stage.owner) + '</strong><p>' + esc(next) + '</p></div></div>';
+  function status(request, state, active, control) {
+    const stage = window.FurnitureFulfilment.state(request);
+    const staffCopy = {
+      received: 'Received', response: 'Reply received', information: 'Waiting for the requester'
+    };
+    const heading = state.needsProposalLink ? 'No active proposal link' : staffCopy[request.stage] || state.status;
+    const name = state.stage === 'Closed' ? '' : stage.owner;
+    const next = state.needsProposalLink ? 'CMAC can create a new link or record an email decision.' :
+      request.stage === 'information' ? 'The question is in Messages.' :
+      state.stage === 'Closed' ? '' : stage.next;
+    return `<section class="furniture-status staff-status" data-signal="${active ? 'action' : state.stage === 'Closed' ? 'complete' : 'info'}">
+      <h2>${esc(heading)}</h2>${control || ''}
+      ${!active && next ? `<p>${esc(next)}</p>` : ''}
+      <div class="staff-owner">${name ? `<span>Next action by <strong>${esc(name)}</strong></span>` : ''}
+        ${window.WORTS_REQUEST_STATUS.updated(state, true)}</div>
+    </section>`;
   }
 
   function thread(request) {
-    if (!request.thread.length) return '<goa-details class="frc-no-messages" heading="Conversation (0)" maxwidth="100%"><p>No messages yet.</p></goa-details>';
-    return '<section class="furniture-card conversation"><h2>Conversation</h2>' +
+    if (!request.thread.length) return '<p class="frc-no-messages">No messages yet.</p>';
+    return '<section class="process-thread" aria-label="Conversation">' +
       '<ol class="furniture-thread">' + request.thread.map(message =>
-        '<li><div class="furniture-thread-head"><strong>' + esc(message.actor) + '</strong><time datetime="' +
-        esc(message.at) + '">' + timestamp(message.at) + '</time></div><p>' + esc(message.text) + '</p>' +
+        '<li>' + WORTS_PROCESS.messageHeader(message.actor,message.at) + '<p>' + esc(message.text) + '</p>' +
         (message.files?.length ? window.FurnitureCmacUI.evidence(message.files, request.id) : '') + '</li>').join('') +
         '</ol></section>';
   }
@@ -129,7 +138,7 @@
       '" heading="' + (decision.choice === 'accepted' ? 'Selection confirmed' : 'Changes requested') +
       '"><p>' + esc(decision.person || email.to || 'Client') + ' · Proposal v' + email.proposal.version + ' · ' + timestamp(decision.at) + '</p>' +
       (decision.note ? '<p class="furniture-copy">' + esc(decision.note) + '</p>' : '') +
-      '</goa-callout>';
+      window.FurnitureCmacUI.evidence(decision.files || [], request.id, true) + '</goa-callout>';
   }
 
   function proposalCosts(proposal, external = false) {
@@ -272,6 +281,22 @@
       : 'Save a copy on this device. You will need to send it yourself.';
     return `<p class="f04-share-hint">${text}</p>`;
   }
+  function shareSummary(reference, source) {
+    const proposal = WORTS_PRICING.normalize(source);
+    const total = proposal.lines.length && proposal.lines.every(line=>line.type==='Recycled')
+      ? 'No charge' : 'Estimate · CAD ' + money(proposal.total);
+    return `<div class="share-version"><strong>${esc(reference)} · Proposal v${esc(proposal.version)}</strong>
+      <span>${esc(total)}</span></div>`;
+  }
+
+  function recipientCount(root, mode) {
+    const output = root?.querySelector('[data-recipient-count]');
+    if (!output) return;
+    const count = selectedRecipients(root).length;
+    const unit = mode === 'links' ? 'response link' : 'recipient';
+    output.textContent = count ? count + ' ' + unit + (count === 1 ? '' : 's') : 'No recipients selected';
+  }
+
   function proposalRecipients(contacts) {
     return `<goa-form-item label="Client recipients" requirement="required" class="f04-recipients">
       <goa-checkbox-list name="proposal-recipient" arialabel="Client recipients" size="compact">
@@ -280,6 +305,7 @@
           <span class="f04-contact-email">${esc(email)}</span>
         </goa-checkbox>`).join('')}
       </goa-checkbox-list>
+      <span class="furniture-meta" role="status" data-recipient-count>No recipients selected</span>
     </goa-form-item>`;
   }
 
@@ -572,18 +598,53 @@
     return `<section class="furniture-card" data-request-proposal><h2>Furniture proposal for ${esc(request.id)}</h2><p class="furniture-meta">Version ${esc(proposal.version)}</p>${proposalDetails(proposal, originalFacts, deliveryTiming)}</section>`;
   }
 
+  // Only internal workspaces may display contacts, funding and site instructions.
+  function submittedContext(info) {
+    const join = (...values) => values.filter(Boolean).join(' · ');
+    const origin = info.origin || {};
+    const rows = [
+      ['Requester', join(info.name, info.ministry, info.email, info.phone)],
+      ['Site contact', join(info.site, info.siteEmail, info.sitePhone)],
+      ['Alternate contact', join(info.alternate, info.alternatePhone)],
+      ['Facility', join(info.facility, info.address, info.city, info.postal)],
+      ['Pickup location', typeof origin === 'string' ? origin : join(origin.building, origin.address, origin.city, origin.floor, origin.room, origin.postal)],
+      ['Priority', join(info.priority, info.reason)],
+      ['Timing', info.timingNote], ['Preferences', info.preferenceNote],
+      ['Existing furniture', info.existing], ['Space', info.space],
+      ['Funding', join(info.funding, info.budgetAmount, info.budgetStatus)]
+    ].filter(([, value]) => value && typeof value !== 'object');
+    return rows.length ? `<dl class="furniture-specs cmac-original-context">${rows.map(([title, value]) =>
+      `<div><dt>${esc(title)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : '';
+  }
+
   function requestPanel(request, options) {
-    const snapshot = window.WORTS_PRODUCT.initial(request.id)?.order?.snapshot || {};
-    const deliveryTiming = WORTS_REQUEST_STATUS.forReference(request.id, { record: request }).deliveryTiming;
-    return `<section id="furniture-coordination" class="furniture-bridge furniture-stack" data-ref="${esc(request.id)}">
-      <nav class="breadcrumb" aria-label="Breadcrumb"><goa-link><a href="#/requests">${esc(options.queue)}</a></goa-link>
-        <span aria-hidden="true">/</span><span aria-current="page">${esc(request.id)}</span></nav>
-      <header class="request-header"><h1 id="case-title" tabindex="-1">${esc(request.facts.title)}</h1></header>
-      ${status(request)}
-      <section class="furniture-card record-summary"><h2>Request details</h2>${facts(request)}${options.attachments || ''}</section>
-      ${thread(request)}${feedback(request)}${options.action || ''}
-      ${coordinatedProposal(request, submittedFacts(request, snapshot), deliveryTiming)}
-      ${options.after || ''}</section>`;
+    const {id, facts: info} = request;
+    const order = window.WORTS_PRODUCT.initial(id)?.order;
+    const snapshot = order?.snapshot || info;
+    const state = WORTS_REQUEST_STATUS.forReference(id, {record:request});
+    const messages = WORTS_PROCESS.messageHistory(order, request.thread);
+    const proposal = coordinatedProposal(request, submittedFacts(request, snapshot), state.deliveryTiming);
+    const files = [...(info.attachments || []), ...window.FurnitureFulfilment.evidence(request)];
+    const reply = request.stage === 'response' && messages.findLast(m => m.kind === 'reply');
+    const decision = feedback(request);
+    const revising = request.stage === 'changes';
+    const content = {
+      staffStatus: status(request, state, !!options.action, request.stage === 'received' ? options.action : ''),
+      currentTask: (reply ? WORTS_PROCESS.question(reply.actor, reply.at, reply.text,
+        window.FurnitureCmacUI.evidence(reply.files || [], id)) : '') + (revising ? decision : '') + (request.stage === 'received' ? '' : options.action || ''),
+      milestoneContent: {costed: (revising ? '' : decision) + proposal},
+      summary: `<section class="furniture-card record-summary"><h2>Request details</h2>
+        ${facts(request, state.deliveryTiming)}${submittedContext(info)}</section>`,
+      thread: thread({...request,thread:messages}),
+      messageTitle: info.title,
+      activity: options.after,
+      files: `<section class="furniture-card"><h2>Documents and evidence</h2>
+        ${window.FurnitureCmacUI.evidence(files, id, true) || '<p>No files attached.</p>'}</section>`
+    };
+    const heading = WORTS_PROCESS.requestHeader(id, info.title, WORTS_PROCESS.messageButton(id,messages,{staff:true}),
+      {staff:true,location:[info.building, info.room].filter(Boolean).join(' · '),building:info.building,floor:info.room,city:info.city});
+    return `<section id="furniture-coordination" class="furniture-bridge staff-order" data-ref="${esc(id)}" data-revision="${request.revision || 0}">
+      ${heading}${request.stage==='received'?errorSlot():''}${WORTS_PROCESS.render(id,state.stage,content,{snapshot,staff:true})}</section>`;
   }
 
   function messageField(id, label, placeholder = '') {
@@ -606,7 +667,7 @@
   }
 
   window.FurnitureView = {
-    esc, money, timestamp, button, badge, icon, photo, specs, catalogueCard, facts, preferredItem, requestedItems, status,
-    thread, feedback, quote, clientProposal, openProposalPDF, proposalPDFAction, proposalScope, proposalAttachment, shareHint, proposalRecipients, proposalMessage, selectedRecipients, shareConfirmation, proposalDetails, submittedFacts, coordinatedProposal, requestPanel, messageField, errorSlot, showError
+    esc, money, timestamp, button, badge, icon, photoSource, photo, specs, catalogueCard, facts, preferredItem, requestedItems, status,
+    thread, feedback, quote, clientProposal, openProposalPDF, proposalPDFAction, proposalScope, proposalAttachment, shareHint, proposalRecipients, proposalMessage, selectedRecipients, recipientCount, shareSummary, shareConfirmation, proposalDetails, submittedFacts, coordinatedProposal, requestPanel, messageField, errorSlot, showError
   };
 })();

@@ -16,8 +16,7 @@ function pass(name) {
 async function signIn(page, route = '/dashboard') {
   await page.goto(origin + 'requester.html#' + route, { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Continue as Kevin', exact: true }).click();
-  const entry = page.getByRole('button', { name: 'Open PRISM Requests', exact: true });
-  if (await entry.isVisible()) await entry.click();
+  if (route === '/dashboard') await page.locator('#f17-guide').waitFor();
   const skip = page.getByRole('button', { name: 'Skip tour', exact: true });
   if (await skip.isVisible()) await skip.click();
   await page.locator('html[data-demo-auth="in"]').waitFor();
@@ -39,7 +38,9 @@ async function search(page, phone) {
   const dashboard = page.locator('.dashboard-queue [data-card-reference="PR-2026-1027"]');
   await dashboard.waitFor();
   assert.equal(await dashboard.locator('.request-card__description').textContent(), 'Fourteen task chairs');
-  assert.match(await dashboard.innerText(), /McDougall Centre.*Joy · Furniture Coordinator/s);
+  assert.equal(await dashboard.locator('.queue-owner').getAttribute('title'),'Joy · Furniture Coordinator');
+  assert.match(await dashboard.locator('.request-card__location').textContent(),/McDougall Centre/);
+  assert.equal(await dashboard.locator('.request-card__location').isVisible(),!phone);
   assert.equal(await dashboard.locator('goa-badge[content="Awaiting client decision"]').count(), 1);
   if (phone) await page.getByRole('button', { name: 'Open menu', exact: true }).tap();
   const trigger = page.locator('#workspace-search');
@@ -59,7 +60,10 @@ async function search(page, phone) {
     await shot(page, 'mobile-workspace-search');
     const title = await workspaceRow.locator('.workspace-search-title').boundingBox();
     await page.touchscreen.tap(title.x + title.width / 2, title.y + title.height / 2);
-    await page.getByRole('heading', { name: 'Fourteen task chairs – McDougall Centre', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Fourteen task chairs', exact: true }).waitFor();
+    const identity = await page.locator('.order-identity').innerText();
+    assert.match(identity, /McDougall Centre.*west office/);
+    assert.equal(identity.match(/McDougall Centre/g)?.length,1);
     await page.getByRole('button', { name: 'Open menu', exact: true }).tap();
     await trigger.tap();
     await page.getByRole('button', { name: 'Close the modal', exact: true }).tap();
@@ -80,28 +84,46 @@ async function search(page, phone) {
   await requests.waitFor();
   if (!phone) {
     await page.locator('#request-pagination').getByRole('button', { name: 'Next', exact: true }).click();
-    await feedback.getByText(/Page 2 of 2/).waitFor();
+    await page.locator('#search-feedback[aria-label="Page 2 of 2"]').waitFor();
+    assert.match(await feedback.innerText(),/^6 of 6 requests$/);
     assert.equal(await result.first().innerText(), 'PR-2026-0984');
   }
+  await requests.fill('Floor 3');
+  await result.filter({hasText:'DRAFT-2026-002'}).waitFor();
+  if (phone) assert.match(await result.filter({hasText:'DRAFT-2026-002'}).innerText(),/Draft · DRAFT-2026-002.*Floor 3, meeting room 301/s);
+  assert.deepEqual(await result.evaluateAll(nodes=>nodes.map(node=>node.closest('[data-card-reference],[data-reference]').dataset).map(data=>data.cardReference||data.reference).sort()),
+    ['DRAFT-2026-002','PR-2026-1016'], 'Floor 3 must not match Floor 7 via a 3 in the reference');
+  assert.equal(await page.evaluate(()=>WORTS_PRODUCT.matchesRequest({searchText:'Room 301'},'Room 30')),false);
   for (const query of ['  pr-2026-1027  ', 'Furniture required McDougall', 'Fourteen task chairs West Office']) {
     await requests.fill(query);
     await result.filter({ hasText: /^PR-2026-1027$/ }).waitFor();
-    assert.equal(await result.count(), 1);
-    assert.equal(await feedback.innerText(), '1 request');
+    const sharedTitle = query.includes('West Office');
+    await feedback.getByText(sharedTitle ? '2 requests' : '1 request',{exact:true}).waitFor();
+    assert.equal(await result.count(), sharedTitle ? 2 : 1);
+    if (sharedTitle) {
+      await result.and(page.locator('a[href*="draft/LOCAL-CHAIR14"]')).waitFor();
+      const draft=page.locator(phone?'.requests-card-region [data-card-kind="draft"]':'tr[data-reference="LOCAL-CHAIR14"]');
+      assert.match(await draft.innerText(),/Fourteen task chairs/);
+    }
     const pagination = page.locator('#request-pagination');
     assert.equal(await pagination.getAttribute('pagenumber'), '1');
-    assert.equal(await pagination.getAttribute('itemcount'), '1');
+    assert.equal(await pagination.getAttribute('itemcount'), sharedTitle?'2':'1');
     assert.equal(await pagination.isHidden(), true);
   }
   if (phone) {
     assert.equal(await page.locator('.requests-card-region .request-card__description').textContent(), 'Fourteen task chairs');
-    await result.first().tap();
-    await page.getByRole('heading', { name: 'Fourteen task chairs – McDougall Centre', exact: true }).waitFor();
+    await result.filter({hasText:'PR-2026-1027'}).tap();
+    await page.getByRole('heading', { name: 'Fourteen task chairs', exact: true }).waitFor();
+    const identity = await page.locator('.order-identity').innerText();
+    assert.match(identity, /McDougall Centre.*west office/);
+    assert.equal(identity.match(/McDougall Centre/g)?.length,1);
     pass('390 px touch search opens the matching work order from both entry points');
     return;
   }
   const tableRow = page.locator('.requests-table-region tr[data-reference="PR-2026-1027"]');
-  assert.match(await tableRow.innerText(), /Fourteen task chairs.*Joy · Furniture Coordinator.*Morgan Lee · Client.*McDougall Centre.* west office/s);
+  assert.match(await tableRow.innerText(), /Fourteen task chairs.*McDougall Centre.*west office.*Joy/s);
+  await tableRow.locator('.queue-expand').click();
+  assert.match(await page.locator('.queue-expanded').innerText(),/Joy · Furniture Coordinator.*Morgan Lee · Client.*McDougall Centre.*west office/s);
   assert.equal(await tableRow.locator('goa-badge[content="Awaiting client decision"]').count(), 1);
   await shot(page, 'desktop-title-location-search');
   await requests.fill('PR-2026');
@@ -182,6 +204,7 @@ async function focusedQuestion(page, reference) {
 
 async function notificationLinks(page, browser) {
   await go(page, '/dashboard');
+  await page.getByRole('button',{name:'View updates',exact:true}).click();
   const recent = page.locator('.dashboard-activity');
   const reply = recent.getByRole('link', { name: 'PR-2026-1038 — Provide information', exact: true });
   await reply.waitFor();
@@ -192,7 +215,7 @@ async function notificationLinks(page, browser) {
   assert.equal(title, await order.locator('.request-card__description').innerText());
   const location = await activity.locator('.request-card__location').innerText();
   assert.match(location, /Twin Atria Building.*east office/);
-  assert.equal(location, await order.locator('.request-card__location').innerText());
+  assert.equal(location, await order.locator('.request-card__location').textContent());
   assert.match(await page.evaluate(() => WORTS_PRODUCT.initial('PR-2026-1038').order.snapshot.title), /east office/);
   await shot(recent.locator('xpath=..'), 'desktop-information-request-notification');
   const replyHref = await reply.getAttribute('href');
@@ -211,6 +234,7 @@ async function notificationLinks(page, browser) {
   assert.equal(await page.locator('.composer .clarification-question, .composer .reply-reference').count(), 0);
   assert.doesNotMatch(await page.locator('.composer').innerText(), /PR-2026-1038/);
   await go(page, '/dashboard');
+  await page.getByRole('button',{name:'View updates',exact:true}).click();
   await recent.waitFor();
   assert.equal(await reply.count(), 0);
   await go(page, replyHref.slice(1));
@@ -245,6 +269,7 @@ async function notificationLinks(page, browser) {
     localStorage.setItem(FurnitureDemo.key, JSON.stringify(state));
   });
   await go(page, '/dashboard');
+  await page.getByRole('button',{name:'View updates',exact:true}).click();
   const proposal = recent.getByRole('link', { name: 'PR-2026-1027 — Review proposal', exact: true });
   await proposal.waitFor();
   const proposalHref = await proposal.getAttribute('href');
@@ -263,6 +288,7 @@ async function notificationLinks(page, browser) {
     localStorage.setItem(FurnitureDemo.key, JSON.stringify(state));
   });
   await go(page, '/dashboard');
+  await page.getByRole('button',{name:'View updates',exact:true}).click();
   await proposal.waitFor();
   assert.match(await proposal.getAttribute('href'), /\/proposal\/2$/);
   await go(page, proposalHref.slice(1));
@@ -288,6 +314,7 @@ async function notificationLinks(page, browser) {
     FurnitureDemo.act('PR-2026-1060', 'ask', { message: 'Please confirm the fictional reception dimensions.' });
   });
   await go(page, '/dashboard');
+  await page.getByRole('button',{name:'View updates',exact:true}).click();
   const coordinatedReply = recent.getByRole('link', { name: 'PR-2026-1060 — Provide information', exact: true });
   await coordinatedReply.click();
   const coordinatedQuestion = await focusedQuestion(page, 'PR-2026-1060');

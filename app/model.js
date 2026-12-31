@@ -159,6 +159,14 @@
       return source ? { ...file, name: source.name ?? file.name, docType: source.docType ?? file.docType } : file;
     });
     const facts = { ...original, attachments };
+    // Staff read the actual submission, including earlier immutable snapshots.
+    // None of these private fields are part of the recipient projection.
+    for (const key of ['timingNote','preferenceNote','site','siteEmail','sitePhone','alternate','alternatePhone',
+      'name','ministry','email','phone','address','postal','city','facility','priority','reason','existing','space',
+      'funding','budgetAmount','budgetStatus']) {
+      if (String(draft[key] ?? '').trim()) facts[key] = draft[key];
+    }
+    if (draft.twoBuildings && draft.origin) facts.origin = draft.origin;
     if (draft.subtype && original.subtype && draft.subtype !== original.subtype && !facts.typeDifference) {
       facts.typeDifference = { submitted: draft.subtype, received: original.subtype };
     }
@@ -197,6 +205,9 @@
     const unit = amount('unit', 'the furniture estimate');
     const delivery = amount('delivery', 'the delivery estimate', true);
     requireValue(Number.isSafeInteger((unit + delivery) * purchase.quantity), 'Check the quantity and estimates.');
+    for (const [field, length] of [['specification',2000],['matchNote',2000],['timing',160]]) {
+      if (String(values[field] || '').trim().length > length) fieldError(field, 'Use ' + length + ' characters or fewer.');
+    }
     const result = { ...purchase, unit, delivery, condition: 'New', note: clean(values.specification),
       matchNote: clean(values.matchNote), timing: clean(values.timing, 160) };
     for (const field of ['width','depth','height']) {
@@ -268,6 +279,9 @@
     const request = state.requests.find(item => item.id === id);
     requireValue(request, 'This request is unavailable.');
     const phase = r => window.FurnitureFulfilment?.state(r).stage || (r.stage === 'received' ? 'Submitted' : 'Reviewing');
+    requireValue(input.revision == null || input.revision === (request.revision || 0),
+      'This request changed. Copy any unsaved edits and reopen the work order before saving.');
+    requireValue(!request.fulfilment?.closure, 'This work order is closed and read-only.');
     const previousPhase = phase(request);
     const message = clean(input.message);
     switch (command) {
@@ -278,6 +292,7 @@
         request.activity.push(event('Jordan Bennett · FRC', 'Started initial review.'));
         break;
       case 'ask':
+        requireValue(String(input.message || '').trim().length <= 2000, 'Keep your question to 2,000 characters or fewer.');
         requireValue(['reviewing', 'response'].includes(request.stage), 'Review the request before asking for information.');
         requireValue(message, 'Enter the information Kevin needs to provide.');
         request.stage = 'information';

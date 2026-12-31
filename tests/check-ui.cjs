@@ -2,11 +2,16 @@ const{chromium}=require('playwright');const fs=require('node:fs'),path=require('
 const origin=process.env.DEMO_URL||'http://127.0.0.1:8911/',out=path.join(process.env.TEST_OUT||path.resolve(__dirname,'../test-results'),'interface');fs.mkdirSync(out,{recursive:true});
 const checks=[],errors=[],ok=(name,value)=>{assert.ok(value,name);checks.push(name);console.log('PASS',name)};
 (async()=>{const b=await chromium.launch({headless:true}),c=await b.newContext({viewport:{width:1440,height:1000}}),p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));try{
-await p.goto(origin);await p.getByRole('button',{name:'Continue as Kevin',exact:true}).click();await p.getByRole('button',{name:'Open PRISM Requests',exact:true}).click();await p.getByRole('button',{name:'Skip tour',exact:true}).click();await p.evaluate(()=>WORTS_REQUEST_STATUS.ready);const saved=await p.evaluate(()=>[localStorage.getItem(WORTS_PRODUCT.key),localStorage.getItem(FurnitureDemo.key)]);
-const card=p.locator('[data-card-kind="order"][data-card-reference="PR-2026-1027"]');await card.waitFor();ok('Cards omit next actor and instruction',await card.locator('.f02-next').count()===0&&!(await card.innerText()).includes('Next action by'));ok('Cards retain handler, current status and last update',(await card.innerText()).includes('Joy · Furniture Coordinator')&&await card.locator('goa-badge[content="Awaiting client decision"]').count()===1&&!!await card.locator('time').getAttribute('datetime'));const time=await card.locator('time').getAttribute('datetime');
+await p.goto(origin);await p.getByRole('button',{name:'Continue as Kevin',exact:true}).click();await p.getByRole('button',{name:'Skip tour',exact:true}).click();await p.evaluate(()=>WORTS_REQUEST_STATUS.ready);const saved=await p.evaluate(()=>[localStorage.getItem(WORTS_PRODUCT.key),localStorage.getItem(FurnitureDemo.key)]);
+const card=p.locator('[data-card-kind="order"][data-card-reference="PR-2026-1027"]');await card.waitFor();ok('Cards omit next actor and instruction',await card.locator('.f02-next').count()===0&&!(await card.innerText()).includes('Next action by'));ok('Cards retain handler, current status and last update',await card.locator('.queue-owner').getAttribute('title')==='Joy · Furniture Coordinator'&&await card.locator('goa-badge[content="Awaiting client decision"]').count()===1&&!!await card.locator('time').getAttribute('datetime'));const time=await card.locator('time').getAttribute('datetime');
 ok('Location is shown once in its own row',await card.locator('.request-card__description').innerText()==='Fourteen task chairs'&&(await card.locator('.request-card__location').innerText()).includes('McDougall Centre'));ok('Draft cards share the location hierarchy',await p.locator('[data-card-reference="DRAFT-2026-002"] .request-card__name').innerText()==='Six meeting-room chairs');await card.screenshot({path:path.join(out,'dashboard-card.png')});
 const boundary=await p.evaluate(()=>{const original=JSON.parse(localStorage.getItem(WORTS_PRODUCT.key)).records['PR-2026-1027'];const render=title=>{const d=structuredClone(original);d.order.snapshot.title=title;const el=document.createElement('div');el.innerHTML=WORTS_REQUEST_CARD.order({id:d.order.reference,d});return el.querySelector('.request-card__description').textContent;};return[render('Ergonomic chairs – accessibility review'),render('Height-adjustable desks – Floor 2 – McDougall Centre'),render('Desks – Floor 20')];});ok('Title deduplication preserves purpose and unmatched location text',boundary[0]==='Ergonomic chairs – accessibility review'&&boundary[1]==='Height-adjustable desks'&&boundary[2]==='Desks – Floor 20');
-await p.evaluate(()=>location.hash='/requests');await p.waitForTimeout(100);await p.locator('goa-input[name="requestSearch"] input').fill('PR-2026-1027');const row=p.locator('tr[data-reference="PR-2026-1027"]');ok('Desktop list retains full next-action context',await row.locator('.f02-next').count()===1&&(await row.innerText()).includes('Next action by'));ok('Desktop and Dashboard timestamp agree',await row.locator('time').getAttribute('datetime')===time);
+await p.evaluate(()=>location.hash='/requests');await p.waitForTimeout(100);await p.locator('goa-input[name="requestSearch"] input').fill('PR-2026-1027');const row=p.locator('tr[data-reference="PR-2026-1027"]');ok('Collapsed row shows a single stage without the next actor',await row.locator('goa-badge').count()===1&&!(await row.innerText()).includes('Next action by'));
+await row.locator('.queue-expand').press('Enter');
+const detail=p.locator('.queue-expanded');
+ok('Expansion retains full next-action context',await detail.locator('.f02-next').count()===1&&(await detail.innerText()).includes('Next action by'));
+await row.locator('.queue-expand').press('Space');
+ok('Expansion closes with Space',await detail.count()===0);ok('Desktop and Dashboard timestamp agree',await row.locator('time').getAttribute('datetime')===time);
 await row.locator('a').first().focus();
 for (const width of [901, 900, 1280]) {
   await p.setViewportSize({width, height:960});
@@ -75,6 +80,9 @@ const main=p.locator('.process-main'),resources=p.locator('.request-resources');
 const controls=resources.locator('[data-resource-toggle]');
 const replyShortcut = main.getByRole('button',{name:'Reply in Messages',exact:true});
 await replyShortcut.waitFor();
+ok('The legacy work order has one breadcrumb and one root link',
+  await p.locator('#main nav.breadcrumb').count()===1 &&
+  await p.locator('#main nav.breadcrumb a[href="#/dashboard"]').count()===1);
 ok('Information requests show who acts and one Messages shortcut with its unread marker',
   await main.locator('goa-badge[content="Action required from you"]').count() === 1 &&
   await main.locator('.f02-next-actor').innerText() === 'You · CMAC' &&
@@ -86,9 +94,19 @@ ok('Reply is in the status area and Files starts collapsed',
   await controls.count()===1 && await resources.locator('[data-resource-panel]:visible').count()===0);
 for(const width of [1440,1024,768,390,320]){
   await p.setViewportSize({width,height:980});
-  const boxes=await controls.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
-  const action=await main.boundingBox();
-  ok('Files control follows the action at '+width,boxes.every(b=>Math.abs(b.y-boxes[0].y)<1 && b.y>=action.y+action.height-1));
+  // A workspace resize can reflow between two Playwright calls. Measure both
+  // parts of the same frame, then check again after the responsive layout.
+  const aligned=await controls.evaluateAll(async nodes=>{
+    const measure=()=>{
+      const end=document.querySelector('.process-main').getBoundingClientRect().bottom;
+      const boxes=nodes.map(n=>n.getBoundingClientRect());
+      return boxes.length===1 && boxes.every(b=>b.width>0 && b.height>0 && b.top>=end-1);
+    };
+    const first=measure();
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    return first && measure();
+  });
+  ok('Files control follows the action at '+width,aligned);
   const contained=await p.locator('.process-tile.is-current').evaluate(tile=>{
     const mark=tile.querySelector('.process-icon').getBoundingClientRect(),bounds=tile.getBoundingClientRect();
     return mark.left>=bounds.left+1 && mark.right<=bounds.right-1;
