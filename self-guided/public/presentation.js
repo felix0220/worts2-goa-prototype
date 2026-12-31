@@ -1,5 +1,5 @@
 import {feedbackFor} from './feedback.js';
-import {targets} from './targets.js';
+import {targetFor} from './targets.js';
 // Shared view templates only. No telemetry, persistence or network calls.
 export const esc = value => String(value).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const arrow = '<svg class="arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
@@ -35,7 +35,7 @@ export function taskMarkup(tasks, number) {
   const segments = tasks.map((_,i)=>'<i class="'+(i<number?'on':'')+'"></i>').join('');
   return '<header class="taskbar"><div class="count">Task '+number+' of '+tasks.length+
     '<div class="progress" aria-hidden="true">'+segments+'</div></div><h1>'+esc(config.prompt)+'</h1>'+
-    '<button id="end">'+(targets[config.key]?'Skip task':'End exploration')+'</button></header><div class="placeholder"><p role="status">Opening PRISM…</p></div>'+
+    '<button id="end">'+(targetFor(config)?'Skip task':'End exploration')+'</button></header><div class="placeholder"><p role="status">Opening PRISM…</p></div>'+
     '<iframe title="PRISM furniture request prototype" sandbox="allow-same-origin allow-scripts allow-forms allow-downloads" hidden></iframe>';
 }
 
@@ -50,7 +50,7 @@ function scale(name,question,low,high) {
 }
 
 export function reviewMarkup(n, total, task, reached, preview) {
-  const target = targets[task.key];
+  const target = targetFor(task);
   const prompts = feedbackFor(task,reached?'automatic':target?'skipped':'done');
   const heading = reached ? '<div class="success-title">'+check+'<div><h2 id="dialog-title" tabindex="-1" autofocus>Task '+n+' complete</h2>'+
     '<p id="confirmation">'+esc(target.message)+'</p></div></div>'
@@ -59,11 +59,11 @@ export function reviewMarkup(n, total, task, reached, preview) {
     (target?'':radio('outcome','done','I finished',true))+radio('outcome','stuck','I couldn’t finish',true)+
     radio('outcome','skipped',target?'I’d rather skip':'I skipped it',true)+'</div></fieldset>';
   return '<form autocomplete="off">'+heading+
-    '<p class="review-intro">All questions are required to continue.'+(preview?' <span>Preview answers aren’t saved.</span>':'')+'</p>'+
+    (task.target ? '' : '<p class="review-intro">All questions are required to continue.'+(preview?' <span>Preview answers aren’t saved.</span>':'')+'</p>')+
     scale('rating','How easy was it?','Very difficult','Very easy')+
     scale('confidence',prompts.confidence,'Not at all confident','Very confident')+
     '<div class="field"><label for="note">'+esc(prompts.note)+'</label>'+
-    '<textarea id="note" name="note" rows="2" required maxlength="1200" placeholder="A short answer is fine. Please leave out personal details."></textarea></div>'+
+    '<textarea id="note" name="note" rows="2" required maxlength="1200"'+(task.target ? '' : ' placeholder="A short answer is fine. Please leave out personal details."')+'></textarea></div>'+
     '<div class="row actions"><button type="button" class="quiet" id="back">Back to task</button>'+
     '<button type="submit">'+(target&&!reached?'Skip task':n===total?'Final feedback':'Next task')+arrow+'</button></div></form>';
 }

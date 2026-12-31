@@ -5,6 +5,7 @@
   "engines": {"node": ">=24"},
   "scripts": {
     "start": "node server.mjs",
+    "preview": "node preview/serve.mjs",
     "build:preview": "node preview/build.mjs",
     "bundle": "node bundle.mjs",
     "test": "node --test tests/*.test.mjs",

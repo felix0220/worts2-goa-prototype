@@ -8,6 +8,10 @@ const questions = {
   explore:['How confident did you feel using this workspace?', 'What helped you find your way around, or got in the way?']
 };
 export function feedbackFor(task, outcome) {
+  if (task.target) return {
+    confidence:'How confident did you feel?',
+    note:outcome==='stuck' ? 'Where did you get stuck?' : outcome==='skipped' ? 'Why did you skip it?' : task.followUp || 'Your feedback'
+  };
   const [confidence,note] = questions[task.key] || questions.explore;
   if (outcome==='stuck' || outcome==='skipped') return {
     confidence:'How confident were you about what to do next?',
