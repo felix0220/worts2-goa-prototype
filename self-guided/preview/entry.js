@@ -1,4 +1,4 @@
-// Only the two PRISM entry screens link to the outline.
+// Only the two PRISM entry screens link to the study.
 (() => {
   if (window.WORTS_FRC || window.top !== window) return;
   for (const main of document.querySelectorAll('.demo-login-main, #f17-home main')) {

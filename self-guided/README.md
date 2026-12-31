@@ -1,22 +1,31 @@
 # PRISM self-guided study
 
-The [GOA prototype](https://worts2-furniture-prototype.vercel.app/) includes a [public self-guided preview](https://worts2-furniture-prototype.vercel.app/study/). The research workspace and the separately configured response-collecting pilot run locally. The four public task titles are separate from the two local pilot examples.
+The [GOA prototype](https://worts2-furniture-prototype.vercel.app/) includes a [public self-guided preview](https://worts2-furniture-prototype.vercel.app/study/). The research workspace and the separately configured response-collecting pilot run locally. The public four-task preview is separate from the two local pilot examples.
 
 ## Start here for development
 
 Use a full Git clone of this repository with Node.js 24 or newer. The study reads the committed prototype at `7e8e183` from Git. A downloaded ZIP lacks that history. From the repository root, run the following command.
 
 ```sh
-npm --prefix self-guided start
+npm --prefix self-guided run preview
 ```
 
-For the four public task titles edit `preview/preview.js`. For the working examples open the [two-task preview](http://127.0.0.1:8931/s/pilot?preview=1) with fictional details, then the [simulated researcher results](http://127.0.0.1:8932/demo). These are separate from the local pilot that saves responses. Keep all participant data, exports and reports out of Git.
+Open [the four-task preview](http://127.0.0.1:8933/study/). Edit the title, starting route and completion check for each task in [preview/tasks.js](preview/tasks.js). Restart the preview to rebuild. The shared flow handles progress, skip, completion and required feedback.
 
-Start a task branch from current main. Edit the study in `self-guided/`. The two sample tasks illustrate the framework. Add future tasks in `catalog.mjs`, then connect observed actions and feedback in `public/`. To test from the repository root, run `npm ci`, `npm run browser:install`, then `npm --prefix self-guided test`. Other commands below assume the `self-guided/` folder.
+Run `npm --prefix self-guided start` separately for the [two-task pilot preview](http://127.0.0.1:8931/s/pilot?preview=1) and [simulated reports](http://127.0.0.1:8932/demo). Keep all responses and reports out of Git. Other commands below assume the `self-guided/` folder.
 
 ## Public preview
 
-Choose **Self-guided study** on the PRISM sign-in screen or PRISM home. The public `/study/` page contains only four task titles and navigation. It has no participant form, task content, embedded prototype or response collection. Edit the ordered titles in `preview/preview.js` and keep the link IDs stable.
+Choose **Self-guided study** on the sign-in screen or PRISM home. Run `npm run preview` to open the same flow locally at [/study/](http://127.0.0.1:8933/study/). Use fictional data only. Each attempt gets a fresh in-memory workspace. The public build excludes the recorder, API client, stored responses and team dashboard. It discards answers and blocks personal file uploads.
+
+| Task | Starting point | Provisional completion check |
+| --- | --- | --- |
+| 01 | Existing draft, Review & Submit | The draft's simulated submission receipt appears |
+| 02 | Dashboard | A request's status is displayed. Understanding requires separate review |
+| 03 | Request awaiting information | A reply is saved to the local outbox. Delivery is unverified |
+| 04 | Existing proposal | A new active sharing link appears. Client approval is separate |
+
+These checks demonstrate transitions only. For each new task, use a unique key and a start route in [preview/tasks.js](preview/tasks.js), then exercise both the action and a near miss in [preview/check.mjs](preview/check.mjs).
 
 The 30 December 2026 release combines the original WORTS 2 app at `7e8e183` with a preview built here. The main project is manually deployed. Publishing the product's plain `app/` directory again would remove this entry. The previous independent self-guided site is a separate deployment.
 

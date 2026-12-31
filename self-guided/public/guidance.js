@@ -1,10 +1,10 @@
 import {feedbackFor} from './feedback.js';
-import {targets} from './targets.js';
+import {targetFor} from './targets.js';
 import {arrow,reviewMarkup} from './presentation.js';
 
 // Observe the rendered workspace, never the search text or the clicked label.
 // Each navigation to a fresh document needs its own observer.
-function observeScreens(frame, emit) {
+function observeScreens(frame, emit, onRender) {
   const document = frame.contentDocument, window = frame.contentWindow;
   if (!document?.body || document.URL === 'about:blank') return;
   let previous = {}, pending = false;
@@ -38,6 +38,7 @@ function observeScreens(frame, emit) {
       if (next[key] && !previous[key]) emit(['preview','reply'].includes(key) ? key+':1038' : key);
     }
     previous = next;
+    onRender?.({main,view,shown});
   }
   function schedule() {
     if (!pending) {pending=true;requestAnimationFrame(observe);}
@@ -53,7 +54,8 @@ function observeScreens(frame, emit) {
 
 // The public preview supplies no recorder. Only the current task can advance.
 export function guideTask({tasks,n,frame,dialog,preview,restored=false,onScreen,onAdvance}) {
-  const target = targets[tasks[n-1].key];
+  const task = tasks[n-1];
+  const target = targetFor(task);
   const end = document.querySelector('#end'), bar = document.querySelector('.taskbar');
   let reached = false, advanced = false, timer, openedAt;
   function prepare() {
@@ -108,11 +110,14 @@ export function guideTask({tasks,n,frame,dialog,preview,restored=false,onScreen,
   prepare();
   end.onclick = open;
   frame.addEventListener('load',()=>{
+    const baseline = target?.baseline?.(frame.contentDocument);
     observeScreens(frame,code=>{
       if (advanced || !frame.isConnected) return;
       onScreen?.(code);
       if (code === target?.event) complete();
-    });
+    },target?.matches && (state=>{
+      if (!advanced && !reached && target.matches(state,baseline)) complete();
+    }));
   });
   if (restored) complete();
 }
