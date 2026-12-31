@@ -1,0 +1,7 @@
+#preview{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 3%;color:#183b5b;background:#e5f2ff;line-height:1.3;flex:none}
+#preview a{display:inline-flex;align-items:center;min-height:42px;color:var(--deep);white-space:nowrap}
+#preview a:focus-visible{outline-offset:-2px}
+#files button{margin-top:20px}
+@media(max-width:500px){#preview{font-size:13px;padding:0 14px;text-align:left}}
+@media(max-height:500px){#preview a{min-height:32px}}
+@media(max-width:380px){.hero h1{max-width:94%;font-size:29px}.art{top:18px;width:20%}.hero .kicker{margin-bottom:24px}}
