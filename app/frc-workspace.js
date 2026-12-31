@@ -5,7 +5,7 @@
 
   const demo = window.FurnitureDemo;
   const view = window.FurnitureView;
-  const { esc, button, badge, timestamp, money, errorSlot } = view;
+  const { esc, button, badge, money, errorSlot } = view;
   const main = document.querySelector('#main');
   let selectedRequest = '';
   let selectedFacts;
@@ -29,7 +29,9 @@
         ${text('purchase-specification', 'Materials and features', previous?.note)}
         ${input('purchase-timing', 'Estimated delivery', previous?.timing)}
       </goa-details>
-      ${text('purchase-matchNote', 'Match to request (internal, optional)', previous?.matchNote)}
+      <goa-details heading="Match to request (internal)" ${previous?.matchNote?'open="true"':''}>
+        ${text('purchase-matchNote', 'Note for CMAC (optional)', previous?.matchNote)}
+      </goa-details>
     </section>`;
   }
 
@@ -54,14 +56,21 @@
     }
     const preferred = demo.asset(request.preference);
     const defaultQuantity = preferred ? Math.min(preferred.stock, request.facts.quantity) : 0;
-    const rows = matching.map(item => {
+    const priority = item => previous.length ? previous.some(line=>line.id===item.id) :
+      requested.length ? requested.some(line=>line.id===item.id) : item.id === preferred?.id;
+    const selected = [], alternatives = [];
+    for (const item of matching) {
       const prior = previous.find(line => line.id === item.id);
       const expected = requested.find(line => line.id === item.id)?.quantity;
       const quantity = previous.length ? (prior?.quantity || 0) :
         requested.length ? Math.min(item.stock ?? Infinity, expected || 0) :
         item.id === preferred?.id ? defaultQuantity : item.type === 'New' ? request.facts.quantity - defaultQuantity : 0;
-      return `<div class="furniture-estimator-row">
-        <div><div class="requirement-title"><h3>${esc(item.name)}</h3>${expected ? badge(expected + ' requested', 'information') : ''}</div>
+      // A non-zero starting quantity must never be hidden among alternatives.
+      const target = quantity || priority(item) || prior?.matchNote ? selected : alternatives;
+      target.push(`<div class="furniture-estimator-row">
+        <div class="quote-item">
+          ${view.photoSource(item) ? `<img class="quote-thumb" width="80" height="64" src="${esc(view.photoSource(item))}" alt="">` : ''}
+          <div class="requirement-title"><h3>${esc(item.name)}</h3>${expected ? badge(expected + ' requested', 'information') : ''}</div>
           <p class="furniture-meta">${item.type === 'Recycled' ? 'No charge · ' + item.stock + ' in warehouse' :
             'New · ' + money(item.unit) + ' furniture + ' + money(item.delivery) + ' delivery per item'}</p>
           <goa-details heading="Preview furniture">${view.photo(item)}${view.specs(item)}</goa-details></div>
@@ -71,41 +80,60 @@
             min="0" step="1" width="100%" textalign="right"></goa-input>
         </goa-form-item>
         <div class="frc-proposal-match" ${quantity || prior?.matchNote ? '' : 'hidden'}>
-          <goa-form-item label="Match to request (internal, optional)">
+          <goa-details heading="Match to request (internal)" ${prior?.matchNote?'open="true"':''}>
+          <goa-form-item label="Note for CMAC (optional)">
             <goa-textarea data-match-note="${esc(item.id)}" arialabel="${esc('Match to request for ' + item.name)}"
               value="${esc(prior?.matchNote || '')}" width="100%" maxwidth="100%" rows="2"></goa-textarea>
-          </goa-form-item>
-        </div></div>`;
-    }).join('');
+          </goa-form-item></goa-details>
+        </div></div>`);
+    }
+    if (!selected.length) selected.push(...alternatives.splice(0));
     const missing = demo.incompleteProposal(request);
     return `<section class="furniture-card frc-quote"><h2>Prepare proposal</h2>
       ${missing ? `<goa-callout type="important" heading="Previous proposal incomplete">${esc(missing)} Prepare a new version to continue.</goa-callout>` : ''}
-      <div class="furniture-estimator">${rows}</div>
+      <div class="quote-workspace"><div>
       ${purchase ? purchaseEditor(purchase, previous.find(item => item.id === purchase.id)) : ''}
-      <div class="estimate-review"><p id="quote-estimate" role="status"></p>
+      <div class="furniture-estimator">${selected.join('')}</div>
+      ${alternatives.length ? `<goa-details class="frc-alternatives" heading="Other furniture options (${alternatives.length})" maxwidth="100%">
+        <div class="furniture-estimator">${alternatives.join('')}</div></goa-details>` : ''}
+      ${previous.length ? '' : WORTS_WIDTHS.render(request)}
+      </div><aside class="estimate-review"><h3>Estimate · CAD</h3><div id="quote-estimate" role="status"></div>
         <div class="furniture-actions">${button('Prepare proposal', 'prepare')}</div>
-      </div>${errorSlot()}</section>`;
+        ${errorSlot()}
+      </aside></div></section>`;
   }
 
   function staffActions(request) {
     if (request.stage === 'received') {
-      return `<section class="furniture-card intake-decision">
-        <h2>Initial review</h2>${button('Start review', 'claim')}</section>`;
+      return button('Start review','claim');
     }
     if (['reviewing', 'response'].includes(request.stage)) {
       const requester = window.WORTS_PRODUCT.initial(request.id)?.order?.snapshot?.name || demo.people.requester?.name || 'the requester';
+      const widths = WORTS_WIDTHS.render(request);
       return `<section class="furniture-card intake-decision">
         <h2>${request.stage === 'response' ? 'Review response' : 'Review request'}</h2>
-        ${button('Assign to Furniture Coordinator', 'assign')}
-        <goa-details heading="Ask for more information" maxwidth="100%">
+        <div class="frc-intake-actions">
+          <goa-button type="secondary" data-question-open>Ask for more information</goa-button>
+          ${button('Assign to Furniture Coordinator', 'assign')}
+        </div>
+        ${errorSlot()}
+        <goa-drawer id="frc-question-panel" class="product-height-drawer" hidden position="right" heading="Request information" maxsize="36rem">
           <div class="frc-question">
+            <p class="furniture-meta">${esc(request.id)} · ${esc(request.facts.title)}</p>
             <goa-form-item label="What do you need from ${esc(requester)}?" requirement="required">
               <goa-textarea id="frc-question" name="frc-question" rows="3" width="100%" maxwidth="100%"
                 arialabel="Information needed from ${esc(requester)}"></goa-textarea>
             </goa-form-item>
-            ${button('Request information', 'ask', 'secondary')}
+            ${widths ? '<goa-button size="compact" type="text" data-use-question>Ask for desk widths</goa-button>' : ''}
+            <p class="furniture-meta">The requester can reply in Messages. FRC keeps the review.</p>
+            ${errorSlot()}
           </div>
-        </goa-details>${errorSlot()}</section>`;
+          <goa-button-group slot="actions" class="product-action-group" alignment="end">
+            <goa-button type="secondary" data-question-cancel>Cancel</goa-button>
+            ${button('Request information', 'ask')}
+          </goa-button-group>
+        </goa-drawer>
+        ${widths}</section>`;
     }
     if (['assigned', 'changes'].includes(request.stage) || demo.incompleteProposal(request)) return quoteEditor(request);
     return '';
@@ -149,86 +177,86 @@
     const price = pending || invalid ? '' :
       totals.newQuantity ? 'Estimated total ' + money(totals.furniture + totals.delivery) + ' CAD' :
       totals.quantity ? 'No charge' : '';
-    node.innerHTML = `<span>${badge(coverage, invalid || mismatch || pending ? 'important' : 'success')} ${invalid ? '' : esc(count)}</span>${price ? `<strong>${esc(price)}</strong>` : ''}`;
+    node.innerHTML = `<span>${badge(coverage, invalid || mismatch || pending ? 'important' : 'success')} ${invalid ? '' : esc(count)}</span>
+      ${price ? `<strong>${esc(price)}</strong>` : ''}
+      ${price && totals.newQuantity ? `<dl><div><dt>New furniture</dt><dd>${esc(money(totals.furniture))}</dd></div>
+        <div><dt>Delivery</dt><dd>${esc(money(totals.delivery))}</dd></div></dl>` : ''}`;
   }
 
   const href = id => '#/request/' + encodeURIComponent(id) + '/activity';
-  const updated = request => [request.createdAt, ...request.activity.map(event => event.at),
-    ...request.thread.map(message => message.at)].sort().at(-1);
-  const label = request => demo.stageFor(request).label;
-  const requests = () => demo.get().requests.sort((a, b) => updated(b).localeCompare(updated(a)));
-  const locationFor = request => [request.facts.building, request.facts.room].filter(Boolean).join(' · ');
+  const label = request => window.FurnitureFulfilment.state(request).label;
+  const canAct = request => !!request && !request.fulfilment?.closure &&
+    (['received','reviewing','response','assigned','changes'].includes(request.stage) || demo.incompleteProposal(request));
+  const requests = () => demo.get().requests;
 
+  // Same case identity, recorded update and stage as the requester. Urgency
+  // is role-specific. A pending decision by a client isn't an FRC action.
   function searchRecords() {
-    return requests().map(request => ({
-      id: request.id, draft: false, title: request.facts.title, location: locationFor(request),
-      stage: label(request), type: request.facts.subtype, href: href(request.id)
-    }));
+    return requests().map(request=>{
+      const {facts,id}=request;
+      const state=window.FurnitureFulfilment.state(request);
+      const m=WORTS_REQUEST_STATUS.forReference(id,{record:request});
+      return {
+        reference:id,id,staff:true,draft:false,title:facts.title,
+        shortTitle:WORTS_REQUEST_CARD.cardTitle({...facts,floor:facts.room}),
+        location:[facts.building,facts.room].filter(Boolean).join(' · '),
+        stage:state.label,type:facts.subtype,href:href(id),updated:m.updatedAt,
+        next:state.stage==='Closed'?'':state.next,actionable:canAct(request),m
+      };
+    }).sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated));
   }
 
-  function card(request) {
-    const { facts } = request;
-    return window.WORTS_REQUEST_CARD.order({
-      id: request.id, d: { order: { snapshot: { title: facts.title, building: facts.building, floor: facts.room } } },
-      m: { stage: label(request) }, time: updated(request), action: demo.stageFor(request).next
-    });
-  }
-
-  function dashboard(records) {
-    const firstName = demo.people.frc.name.split(' ')[0];
-    const metrics = [
-      ['Needs review', records.filter(request => ['received', 'response'].includes(request.stage)).length],
-      ['Being handled', records.filter(request => ['reviewing', 'assigned', 'changes'].includes(request.stage)).length],
-      ['Waiting for a reply', records.filter(request => ['information', 'ready', 'shared'].includes(request.stage)).length]
-    ];
-    return `<div class="dashboard-page"><header class="dashboard-greeting"><div class="dashboard-greeting__content">
-      <goa-text as="h1" size="heading-m" mt="none" mb="none">Welcome, ${esc(firstName)}</goa-text>
-      <span class="dashboard-greeting__subtitle">Furniture requests and coordinator handoffs</span></div></header>
-      <section class="dashboard-summary" aria-label="Workload"><div class="product-stage-counts frc-workload">${metrics.map(([title, count]) =>
-        `<div><span>${title}</span><strong>${count}</strong></div>`).join('')}</div></section>
-      <goa-container type="non-interactive" accent="thick" padding="compact">
-        <div slot="title" class="frc-panel-title"><goa-text as="h2" size="heading-xs" mt="none" mb="none">Request queue</goa-text>
-          <goa-link><a href="#/requests">View all requests</a></goa-link></div>
-        <div class="request-card-list">${records.slice(0, 5).map(card).join('') || '<p>No requests in the queue.</p>'}</div>
-      </goa-container></div>`;
+  function dashboard() {
+    const records=searchRecords();
+    const active=records.filter(r=>r.m.stage!=='Closed');
+    const mine=active.filter(r=>r.actionable),other=active.filter(r=>!r.actionable);
+    return `<div class="dashboard-page queue-page staff-dashboard">
+      <header class="dashboard-greeting"><div class="dashboard-greeting__content">
+      <goa-text as="h1" size="heading-l" mt="none" mb="none">Dashboard</goa-text></div>
+      <goa-link><a href="#/requests">View all requests</a></goa-link></header>
+      <div class="dashboard-queue">
+        ${[[mine,'For review or preparation'],[other,'With others']].map(([rows,title])=>
+          `<section><h2 data-goa-size="heading-s">${title} · ${rows.length}</h2>
+            ${rows.slice(0,5).map(WORTS_DASHBOARD.queueCard).join('') || '<p class="queue-note">No active requests.</p>'}</section>`).join('')}
+      </div></div>`;
   }
 
   function queue() {
+    const stages = new Set(searchRecords().map(r=>r.stage));
+    if(queueStage!=='all')stages.add(queueStage);
     return `<div class="header-row">${window.WORTS_UI.pageHead('Request Queue')}</div>
       <section class="request-filters" aria-label="Find requests">
         <goa-form-item label="Search requests"><goa-input name="frcQueueSearch" type="search" value="${esc(queueQuery)}"
-          placeholder="Reference, title or location" leadingicon="search" width="100%" arialabel="Search requests" debounce="0"></goa-input></goa-form-item>
-        <goa-form-item label="Stage"><goa-dropdown name="frcQueueStage" value="${queueStage}" width="100%" arialabel="Filter by stage">
-          <goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${Object.entries(demo.stages).map(([key, stage]) =>
-          `<goa-dropdown-item value="${key}" label="${esc(stage.label)}"></goa-dropdown-item>`).join('')}
+          placeholder="Number, title or location" leadingicon="search" width="100%" arialabel="Search requests" debounce="0"></goa-input></goa-form-item>
+        <goa-form-item label="Stage"><goa-dropdown name="frcQueueStage" value="${esc(queueStage)}" width="100%" arialabel="Filter by stage">
+          <goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${[...stages].sort().map(value=>
+          `<goa-dropdown-item value="${esc(value)}" label="${esc(value)}"></goa-dropdown-item>`).join('')}
         </goa-dropdown></goa-form-item>
-      </section><div class="results-summary"><h2 data-goa-size="heading-s">Requests</h2><p id="frc-queue-count" role="status"></p></div>
+      </section><div class="results-summary"><p id="frc-queue-count" role="status"></p>
+      <goa-button data-clear-queue type="text" size="compact">Clear filters</goa-button></div>
       <div class="table-wrap requests-table-region" tabindex="0" aria-label="Requests">
-        <table><thead><tr><th>Work order</th><th>Location</th><th>Stage</th><th>Updated</th></tr></thead><tbody></tbody></table>
+        <table><thead><tr><th>Work order</th><th>Summary</th><th>Assigned to</th><th>Stage</th><th id="queue-time-heading">Updated</th>
+          <th><span class="sr-only">Details</span></th></tr></thead><tbody></tbody></table>
       </div><p id="frc-no-results" hidden>No requests match these filters.</p>`;
   }
 
-  function filterQueue(records = requests()) {
-    const body = main.querySelector('.requests-table-region tbody');
-    if (!body) return;
-    const query = queueQuery.trim().toLowerCase();
-    const results = records.filter(request => (queueStage === 'all' || request.stage === queueStage) &&
-      [request.id, request.facts.title, locationFor(request)].join(' ').toLowerCase().includes(query));
-    body.innerHTML = results.map(request => `<tr data-request-row data-grid="row" data-reference="${esc(request.id)}">
-      <td data-grid="cell"><goa-link><a href="${href(request.id)}">${esc(request.id)}</a></goa-link>
-        <goa-text as="div" size="body-xs" color="secondary" mt="none" mb="none">${esc(request.facts.title)}</goa-text></td>
-      <td data-grid="cell">${esc(locationFor(request))}</td><td data-grid="cell">${badge(label(request))}</td>
-      <td data-grid="cell"><time datetime="${esc(updated(request))}">${timestamp(updated(request))}</time></td></tr>`).join('');
-    main.querySelector('.requests-card-region').innerHTML = results.map(card).join('');
-    main.querySelector('#frc-queue-count').textContent = results.length + (results.length === 1 ? ' request' : ' requests');
-    main.querySelector('#frc-no-results').hidden = results.length !== 0;
+  function filterQueue() {
+    const body=main.querySelector('.requests-table-region tbody');
+    if(!body)return;
+    const results=searchRecords().filter(r=>(queueStage==='all'||r.stage===queueStage) &&
+      WORTS_DASHBOARD.matches([r.id,r.title,r.location,r.m.handler,r.type].join(' '),queueQuery));
+    body.innerHTML=results.map(row=>WORTS_DASHBOARD.listRow(row,false,!!queueQuery.trim())).join('');
+    main.querySelector('.requests-card-region').innerHTML=results.map(WORTS_DASHBOARD.listCard).join('');
+    main.querySelector('.requests-table-region').toggleAttribute('data-empty',!results.length);
+    main.querySelector('[data-clear-queue]').hidden=!queueQuery&&queueStage==='all';
+    main.querySelector('#frc-queue-count').textContent=results.length+(results.length===1?' request':' requests');
+    main.querySelector('#frc-no-results').hidden=results.length!==0;
   }
 
   function activity(request) {
-    return '<section class="furniture-card activity-history"><h2>Activity</h2><ol class="furniture-thread">' +
-      [...request.activity].reverse().map(event => `<li><div class="furniture-thread-head"><strong>${esc(event.actor)}</strong>
-        <time datetime="${esc(event.at)}">${timestamp(event.at)}</time></div><p>${esc(event.text)}</p></li>`).join('') +
-      '</ol></section>';
+    return '<div class="process-thread activity-history"><h3 class="process-visually-hidden">Activity</h3><ol class="furniture-thread">' +
+      [...request.activity].reverse().map(event => `<li>${WORTS_PROCESS.messageHeader(event.actor,event.at)}<p>${esc(event.text)}</p></li>`).join('') +
+      '</ol></div>';
   }
 
   let refresh;
@@ -251,24 +279,29 @@
     main.classList.toggle('dashboard-pilot', page === 'dashboard');
     const ui = window.WORTS_UI;
     window.FurnitureCmacUI.cleanup();
-    main.innerHTML = page === 'dashboard' ? dashboard(records) : page === 'requests' ? queue() :
+    main.innerHTML = page === 'dashboard' ? dashboard() : page === 'requests' ? queue() :
       page === 'admin' ? window.WORTS_WORKSPACE.adminPage() : page === 'help' ? helpPage() :
-      request ? view.requestPanel(request, { queue: 'Request Queue', action: staffActions(request), after: activity(request) }) :
+      request ? view.requestPanel(request, { action: staffActions(request), after: activity(request) }) :
       ui.pageHead('Request not found') + '<goa-link><a href="#/requests">Back to Request Queue</a></goa-link>';
     window.WORTS_SURFACES.prepare(main, page);
     if (!request) window.WORTS_WORKSPACE.afterRender(page);
-    if (page === 'requests') filterQueue(records);
+    if (page === 'requests') filterQueue();
     ui.enhance(main);
-    if (request) window.FurnitureCmacUI.restore(main, request);
+    if (request) {
+      WORTS_PROCESS.bind(main);
+      window.FurnitureCmacUI.restore(main, request);
+    }
     updateEstimate();
     refresh = () => render({ top: false, getScroller, syncNavigation, helpPage });
     if (top) {
       sessionStorage.setItem('worts-furniture-frc-return', location.hash || '#/dashboard');
       main.focus({ preventScroll: true });
       getScroller().scrollTop = 0;
+      WORTS_DASHBOARD.returnToList(page,getScroller());
     }
   }
 
+  document.querySelector('#workspace-notifications')?.remove();
   document.querySelector('[data-nav="requests"]').setAttribute('label', 'Request Queue');
   // GOA sends _change on a later tick, even at debounce=0. Use the latest edit
   // for a submit in the same turn. Keep GOA events for steppers and keyboard input.
@@ -281,7 +314,11 @@
         const value = eventName === 'input' ? event.composedPath()[0]?.value : event.detail?.value;
         if (value === undefined || field.dataset.currentValue === String(value)) return;
         field.dataset.currentValue = value;
-        if (name === 'frc-question') return;
+        if (name === 'frc-question') {
+          main.querySelector('[data-use-question]')?.toggleAttribute('hidden',!!value);
+          main.querySelector('#frc-question-panel .furniture-error').textContent = '';
+          return;
+        }
         if (quantity) {
           const row = field.closest('.furniture-estimator-row');
           row.querySelector('.frc-proposal-match').hidden = !(Number(value) > 0);
@@ -299,7 +336,40 @@
       filterQueue();
     });
   }
+  function toggleQuestion(open) {
+    const panel = main.querySelector('#frc-question-panel');
+    if (!panel) return;
+    panel.hidden = !open;
+    if (open) panel.setAttribute('open','true');
+    else {
+      panel.removeAttribute('open');
+      requestAnimationFrame(()=>WORTS_UI.focusControl(main.querySelector('[data-question-open]')));
+    }
+  }
+  main.addEventListener('_close',event=>{
+    if (event.target.id === 'frc-question-panel') toggleQuestion(false);
+  },true);
   main.addEventListener('_click', event => {
+    if (event.target.matches('[data-question-open]')) return toggleQuestion(true);
+    if (event.target.matches('[data-question-cancel]')) return toggleQuestion(false);
+    if (event.target.matches('[data-use-question]')) {
+      const field = main.querySelector('#frc-question');
+      if (!window.FurnitureCmacUI.read(main,'frc-question')) {
+        const prompt = 'What is the clear width under each desk? Please include the room or desk number and the width in millimetres.';
+        field.setAttribute('value',prompt);
+        field.dataset.currentValue = prompt;
+        field.dataset.edited = 'true';
+        event.target.hidden = true;
+        main.querySelector('#frc-question-panel .furniture-error').textContent = '';
+      }
+      WORTS_UI.focusControl(field);
+      return;
+    }
+    if(event.target.closest('[data-clear-queue]')){
+      queueQuery='';queueStage='all';refresh();
+      window.WORTS_UI.focusControl(main.querySelector('[name="frcQueueSearch"]'));
+      return;
+    }
     if (selectedRequest && event.target.closest('[data-cmac-action="retry"]')) {
       window.FurnitureCmacUI.restore(main, requests().find(item => item.id === selectedRequest));
       return;
@@ -308,13 +378,14 @@
     if (!control || !selectedRequest) return;
     try {
       const request = demo.act(selectedRequest, control.dataset.demoAction, {
+        revision: Number(control.closest('#furniture-coordination').dataset.revision),
         message: window.FurnitureCmacUI.read(main, 'frc-question'), quantities: readQuantities(), purchase: readPurchase(),
         matchNotes: Object.fromEntries([...main.querySelectorAll('[data-match-note]')].map(control =>
           [control.dataset.matchNote, control.value]))
       });
       refresh();
       document.querySelector('#announcer').textContent = label(request);
-      main.querySelector('#case-title')?.focus({ preventScroll: true });
+      main.querySelector('#case-title')?.focus();
     } catch (error) {
       const field = error.field && main.querySelector('[name="' + error.field + '"]');
       if (field) {
@@ -324,9 +395,10 @@
         if (section) section.setAttribute('open','true');
         field.scrollIntoView({ block: 'nearest' });
         window.WORTS_UI.focusControl(field);
-      } else view.showError(main, error);
+      } else if (control.dataset.demoAction==='ask') view.showError(main.querySelector('#frc-question-panel'),error);
+      else view.showError(main, error);
     }
   });
-  window.addEventListener('storage', event => { if (event.key === demo.key) refresh?.(); });
-  window.WORTS_FRC = { render, searchRecords };
+  window.addEventListener('storage', event => { if (event.key === demo.key && window.FurnitureCmacUI.canRefresh(main, event)) refresh?.(); });
+  window.WORTS_FRC = { render, searchRecords, canAct };
 })();

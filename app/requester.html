@@ -170,7 +170,7 @@ goa-divider { display: block; margin: var(--goa-space-xl) 0; }
 .proposal-side dl { grid-template-columns: 1fr; gap: var(--goa-space-2xs); }
 .proposal-side dd { margin-bottom: var(--goa-space-m); }
 .proposal-side goa-button { display: block; margin-top: var(--goa-space-l); }
-.receipt-banner { display: flex; align-items: flex-start; gap: var(--goa-space-m); background: var(--goa-color-success-background); padding: var(--goa-space-l); margin-bottom: var(--goa-space-xl); border-radius: var(--goa-border-radius-xs); }
+.receipt-banner { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,24rem),1fr)); gap:var(--goa-space-l); align-items:center; margin-bottom:var(--goa-space-xl); }
 .receipt-banner h1 { margin: 0 0 var(--goa-space-xs); }
 .receipt-banner p { margin: 0; font-size: var(--goa-font-size-3); }
 .receipt-layout { display: grid; grid-template-columns: minmax(0,1fr) 280px; gap: var(--goa-space-xl); align-items: start; }
@@ -234,7 +234,7 @@ goa-divider { display: block; margin: var(--goa-space-xl) 0; }
   .activity-grid { grid-template-columns: minmax(0,1fr); }
   .activity-grid > aside { grid-row: 2; }
   .receipt-layout { grid-template-columns: 1fr; }
-  .receipt-aside { position: static; grid-row: 1; }
+  .receipt-aside { position: static; }
   .receipt-aside dl { grid-template-columns: 1fr 2fr; }
   .receipt-aside .actions { flex-direction: row; }
 }
@@ -650,7 +650,7 @@ goa-work-side-menu{--goa-work-side-menu-width-open:min(17.5rem,100vw)}
 .file-loading-visual{display:block;width:6rem;max-width:40%;min-width:0;flex-shrink:1}
 .file-loading-visual goa-skeleton{display:block;width:100%}
 
-/* Date Picker public calendar mode with the existing native manual date input. */
+/* GOA calendar preview, date picker and native manual date entry. */
 .product-date-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--goa-space-xs);margin-top:var(--goa-space-2xs)}
 .product-date-actions goa-button{flex:0 0 auto;width:auto}
 [data-field="date"]>goa-date-picker{display:block;width:100%;min-width:0;max-width:100%}
@@ -1932,7 +1932,7 @@ goa-work-side-menu{--goa-work-side-menu-width-open:min(17.5rem,100vw)}
 #main.product-official-intake .form-actions .actions{min-width:0;gap:var(--goa-space-s);flex-wrap:wrap}
 #main.product-official-intake .form-actions .action-secondary{gap:var(--goa-space-s)}
 #main.product-official [data-product-divider]{display:block;width:100%;max-width:100%}
-#main.product-official.case-detail__page_template .request-header{margin-bottom:var(--goa-space-l)}
+#main.product-official.case-detail__page_template .request-header{margin-bottom:var(--goa-space-m)}
 #main.product-official.case-detail__page_template .request-header .header-row{justify-content:flex-start;align-items:center;gap:var(--goa-space-m);margin-bottom:var(--goa-space-xs)}
 #main.product-official.case-detail__page_template .request-header goa-text[as="h1"]{margin:0}
 #main.product-official.case-detail__page_template .request-description{max-width:65ch;margin-bottom:var(--goa-space-xs)}
@@ -2150,20 +2150,12 @@ html[data-theme="dark"] .recharts-cartesian-axis-line,html[data-theme="dark"] .r
 <a class="skip-link" href="#main">Skip to main content</a>
 <goa-workspace-layout>
 <goa-work-side-menu slot="side-menu" heading="WORTS 2" url="#/dashboard" user-name="Kevin · CMAC" user-secondary-text="">
-<div slot="primary"><goa-work-side-menu-item label="Dashboard" icon="grid" url="#/dashboard" data-nav="dashboard"></goa-work-side-menu-item><goa-work-side-menu-item label="My Requests" icon="list" url="#/requests" data-nav="requests"></goa-work-side-menu-item><goa-work-side-menu-item label="Admin" icon="settings" url="#/admin" data-nav="admin"></goa-work-side-menu-item></div>
+<div slot="primary"><goa-work-side-menu-item label="Dashboard" icon="grid" url="#/dashboard" data-nav="dashboard"></goa-work-side-menu-item><goa-work-side-menu-item label="My Requests" icon="list" url="#/requests" data-nav="requests"></goa-work-side-menu-item><goa-work-side-menu-item id="workspace-notifications" label="Notifications" icon="notifications" data-workspace-action="notifications"></goa-work-side-menu-item><goa-work-side-menu-item label="Admin" icon="settings" url="#/admin" data-nav="admin"></goa-work-side-menu-item></div>
 <div slot="secondary"><goa-work-side-menu-item id="workspace-search" label="Search" icon="search" data-workspace-action="search"><span slot="trailingContent" class="workspace-shortcut">⌘K</span></goa-work-side-menu-item><goa-work-side-menu-item id="workspace-theme" label="Dark mode" icon="moon" data-workspace-action="theme"></goa-work-side-menu-item><goa-work-side-menu-item label="Get help" icon="help-circle" url="#/help" data-nav="help"></goa-work-side-menu-item></div>
 <div slot="account" class="demo-account-menu"></div>
 </goa-work-side-menu>
 <div id="main" tabindex="-1"></div>
 </goa-workspace-layout>
-<section id="f17-home" hidden aria-labelledby="f17-home-title">
-<goa-app-header heading="PRISM" secondarytext="Government of Alberta"></goa-app-header>
-<main><h1 id="f17-home-title" tabindex="-1">PRISM home</h1>
-<goa-container type="non-interactive" accent="thin" padding="relaxed">
-<h2 slot="title">PRISM Requests</h2>
-<goa-text as="p" mt="none" mb="m">Request office furniture, track deliveries and review proposals.</goa-text>
-<goa-button type="primary" id="f17-enter">Open PRISM Requests</goa-button>
-</goa-container></main></section>
 <section id="f17-guide" role="dialog" aria-modal="false" tabindex="-1" aria-labelledby="f17-title" aria-describedby="f17-step f17-body" hidden>
 <p id="f17-step"></p>
 <h2 id="f17-title"></h2>
@@ -2177,7 +2169,7 @@ html[data-theme="dark"] .recharts-cartesian-axis-line,html[data-theme="dark"] .r
 <div id="workspace-modal-root"></div><div id="demo-account-modal-root"></div><div id="modal-root"></div><div id="announcer" class="sr-only" aria-live="polite"></div>
 <div id="product-confirmation-root"></div>
 <script src="product-goa.js"></script>
-<script src="inventory-data.js"></script><script src="timing.js"></script><script src="request-intake.js"></script><link rel="stylesheet" href="request-intake.css"><script src="model.js"></script><script src="fulfilment.js"></script><script src="proposal-pricing.js"></script><script src="request-status.js"></script><script src="work-order-process.js"></script><script src="vendor/jspdf/jspdf.umd.min.js" defer></script><script src="views.js"></script><script src="cmac.js"></script><script src="frc-workspace.js"></script>
+<script src="inventory-data.js"></script><script src="timing.js"></script><script src="request-intake.js"></script><script src="request-details.js"></script><link rel="stylesheet" href="request-intake.css"><link rel="stylesheet" href="work-order.css"><script src="model.js"></script><script src="fulfilment.js"></script><script src="proposal-pricing.js"></script><script src="request-status.js"></script><script src="work-order-process.js"></script><script src="vendor/jspdf/jspdf.umd.min.js" defer></script><script src="views.js"></script><script src="width-comparison.js"></script><script src="milestone-focus.js"></script><script src="cmac.js"></script><script src="frc-workspace.js"></script>
 <script>
 window.WORTS_CONTENT = Object.freeze({
   version: '0.3-approved',
@@ -2255,7 +2247,7 @@ function typography(root){
 }
 function links(root){
   for(const anchor of root.querySelectorAll('a')){
-    if(anchor.closest('goa-link,goa-button')||anchor.classList.contains('skip-link'))continue;
+    if(anchor.closest('goa-link,goa-button')||anchor.matches('.skip-link,.queue-draft'))continue;
     const link=document.createElement('goa-link');link.setAttribute('size','small');
     anchor.replaceWith(link);link.append(anchor);
   }
@@ -2342,6 +2334,12 @@ function renderPage(root,html){
     if(old&&fresh)old.replaceWith(fresh);
   }
   const host=previous.querySelector('goa-form-stepper'),target=replacement.querySelector('goa-form-stepper');
+  // The GOA parent takes a snapshot of child statuses on mount. Give it
+  // the complete new step list on a transition, retaining it while typing.
+  if(host.dataset.currentStep!==target.dataset.currentStep){
+    previous.replaceWith(replacement);
+    return;
+  }
   host.dataset.maxStep=target.dataset.maxStep;
   syncFormStepper(host,Number(target.dataset.currentStep),[...target.querySelectorAll('goa-form-step[status="complete"]')].map(el=>Number(el.dataset.step)));
 }
@@ -2373,6 +2371,14 @@ function syncFormStepper(host,current,complete=[]){
     const status=complete.includes(step)?'complete':undefined;
     if(status)item.setAttribute('status',status);else item.removeAttribute('status');
     item.status=status;
+  }
+  for(const button of host.parentElement.querySelectorAll('[data-progress-step]')){
+    const n=Number(button.dataset.progressStep);
+    const done=n!==current && complete.includes(n);
+    button.disabled=n>Number(host.dataset.maxStep);
+    button.toggleAttribute('data-done',done);
+    button.setAttribute('aria-current',n===current?'step':'false');
+    button.querySelector('span').textContent=done?'✓':n;
   }
 }
 function recordStage(current){
@@ -2622,8 +2628,8 @@ Error generating stack: `+n.message+`
     const body=`<div class="request-card__badges">${badge('Draft')}${s.subtype ? `<span class="request-card__context">${esc(s.subtype)}</span>` : ''}</div>${location ? `<span class="request-card__location">${esc(location)}</span>` : ''}<span class="request-card__context request-card__identity">${esc(id)}</span>`;
     return frame('draft',id,primary,date(d.saved,'draft'),body);
   }
-  function order({id,d,shortTitle=cardTitle(d.order.snapshot),location},action) {
-    const o=d.order, status=window.WORTS_REQUEST_STATUS.read(d);
+  function order({id,d,shortTitle=cardTitle(d.order.snapshot),location,staff=false,status=window.WORTS_REQUEST_STATUS.read(d)},action) {
+    const o=d.order;
     const unread=o.unread ? '<span class="unread-dot" aria-label="Unread update"></span>' : '';
     const name=action
       ? `<span class="request-card__action"><span class="request-card__task">${esc(action.label)}</span><span class="request-card__reference">${esc(id)}</span></span>`
@@ -2631,20 +2637,25 @@ Error generating stack: `+n.message+`
     const primary=link(unread+name,action?.href || recordHref(id));
     const place=location ?? [o.snapshot.building,o.snapshot.city,o.snapshot.floor].filter(Boolean).join(' · ');
     const body=`<span class="request-card__description">${esc(shortTitle)}</span>
-      ${WORTS_REQUEST_STATUS.badges(status,{task:!!action})}
+      ${staff ? window.FurnitureView.badge(status.status) : WORTS_REQUEST_STATUS.badges(status,{task:!!action})}
       ${place ? `<span class="request-card__location">${esc(place)}</span>` : ''}
       ${WORTS_REQUEST_STATUS.people(status,{includeNext:false})}`;
     return frame('order',id,primary,WORTS_REQUEST_STATUS.updated(status,true),body);
   }
-  function activity(event) {
-    const type={submitted:'document-text',completed:'checkmark-circle',reply:'chatbubble',message:'chatbubble',shared:'share'}[event.kind] || 'time';
-    const summary={review:'Initial review started',assigned:'Coordinator assigned',proposal:'Proposal prepared','information-requested':'Additional information requested','review-complete':'Review completed',fulfilling:'Fulfilment updated',completed:'Work order closed',reply:'Reply saved — not sent',message:'Message sent · Demo',shared:'Sharing request saved — not sent'}[event.kind] || event.text;
-    const eventHeading=`<div class="request-card__event"><goa-icon type="${type}" size="small" fillcolor="var(--goa-color-text-secondary)" ariahidden="true"></goa-icon><span class="request-card__description">${esc(summary)}</span></div>`;
+  function activity(events) {
+    const event=events.find(item=>item.action) || events[0];
+    const updates=events.map(entry => {
+      const type={submitted:'document-text',completed:'checkmark-circle',reply:'chatbubble',message:'chatbubble',shared:'share'}[entry.kind] || 'time';
+      const summary={review:'Initial review started',assigned:'Coordinator assigned',proposal:'Proposal prepared','information-requested':'Additional information requested','review-complete':'Review completed',fulfilling:'Fulfilment updated',completed:'Work order closed',reply:'Reply saved — not sent',message:'Message sent · Demo',shared:'Sharing request saved — not sent'}[entry.kind] || entry.text;
+      const eventHeading=`<div class="request-card__event"><goa-icon type="${type}" size="small" fillcolor="var(--goa-color-text-secondary)" ariahidden="true"></goa-icon><span class="request-card__description">${esc(summary)}</span></div>`;
+      const time = new Intl.DateTimeFormat('en-CA', {timeZone:zone, timeStyle:'short'}).format(new Date(entry.time));
+      return `<li>${eventHeading}<time datetime="${esc(entry.time)}" title="${esc(full(entry.time))}">${esc(time)}</time></li>`;
+    }).join('');
     const label=event.action ? event.id + ' — ' + event.action.label : event.id;
     const body=`<div class="request-card__origin">${link(esc(event.id),event.action?.href || recordHref(event.id),label)}
         ${event.title ? `<span class="request-card__context">${esc(event.title)}</span>` : ''}</div>
       ${event.location ? `<span class="request-card__location">${esc(event.location)}</span>` : ''}`;
-    return frame('activity',event.id,eventHeading,date(event.time,'activity'),body);
+    return frame('activity',event.id,`<ul class="queue-updates-list">${updates}</ul>`,'',body);
   }
   function drafts(rows,id) {
     return `<goa-container class="request-card-collection dashboard-panel" id="${esc(id)}" type="non-interactive" accent="thick" padding="compact" mb="none"><div slot="title"><goa-text as="h2" id="${esc(id)}-heading" size="heading-xs" mt="none" mb="none">Drafts</goa-text></div><div class="request-card-list">${rows.length ? rows.map(draft).join('') : '<goa-text as="p" size="body-s" mt="none" mb="none">No saved drafts.</goa-text>'}</div></goa-container>`;
@@ -2652,105 +2663,7 @@ Error generating stack: `+n.message+`
   window.WORTS_REQUEST_CARD=Object.freeze({cardTitle,draft,order,activity,drafts});
 })();
 
-</script><script>
-(() => {
-'use strict';
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const zone='America/Edmonton';
-const day=value=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
-const short=value=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,month:'short',day:'numeric'}).format(new Date(value));
-const icon=(type,size='medium',fill='var(--goa-color-text-secondary)')=>`<goa-icon type="${type.replace(/-outline$/,'')}" size="${size}" fillcolor="${fill}" ariahidden="true"></goa-icon>`;
-const text=(value,as='p',size='body-s',color='primary')=>`<goa-text as="${as}" size="${size}" color="${color}" mt="none" mb="none">${esc(value)}</goa-text>`;
-let period='month',scope='all',view=null,flash=null;
-const bound=new WeakSet();
-function reportingRange(period,now){
- const today=day(now),date=new Date(today+'T12:00:00Z');
- if(period==='week')date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);else date.setUTCDate(1);
- const start=date.toISOString().slice(0,10),end=new Date(date);
- if(period==='week')end.setUTCDate(end.getUTCDate()+7);else end.setUTCMonth(end.getUTCMonth()+1);
- const year=today.slice(0,4),startLabel=short(start+'T18:00:00Z')+(start.slice(0,4)!==year?', '+start.slice(0,4):'');
- return {period,start,end:end.toISOString().slice(0,10),today,asOf:now.getTime(),label:period==='week'?'This week':'This month',dates:startLabel+'–'+short(today+'T18:00:00Z')+', '+year};
-}
-function model(records,meta,{period='month',now=new Date(),describe}={}){
- const orders=Object.entries(records).filter(([,d])=>d.order).map(([id,d])=>({id,d,...(describe?.(id,d) || {shortTitle:WORTS_REQUEST_CARD.cardTitle(d.order.snapshot),location:[d.order.snapshot.building,d.order.snapshot.city,d.order.snapshot.floor].filter(Boolean).join(' · ')}),m:meta(d),time:d.order.events.at(-1)?.time||d.order.submitted}));
- const drafts=Object.entries(records).filter(([,d])=>!d.order).map(([id,d])=>({id,d}));
- const events=orders.flatMap(row=>row.d.order.events.filter(e=>Number.isFinite(Date.parse(e.time))).map((e,index)=>{
-  const action=row.action;
-  const current=action && e.kind===action.event.kind && e.time===action.event.time && e.text===action.event.text;
-  return {...e,id:row.id,index,title:row.shortTitle,location:row.location,action:current ? action : null};
- })).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
- const last=events[0]?.time||new Date().toISOString(),end=day(last),endDate=new Date(end+'T12:00:00Z');
- const series=Array.from({length:7},(_,i)=>{const dt=new Date(endDate);dt.setUTCDate(dt.getUTCDate()-6+i);return {key:dt.toISOString().slice(0,10),date:dt.toLocaleDateString('en-CA',{weekday:'short',timeZone:'UTC'}),newCases:0,completed:0,updated:0};});
- for(const event of events){const bucket=series.find(row=>row.key===day(event.time));if(bucket)bucket[event.kind==='submitted'?'newCases':event.kind==='completed'?'completed':'updated']++;}
- const active=orders.filter(row=>row.m.stage!=='Closed'),attention=active.filter(row=>row.m.attention),closed=orders.filter(row=>row.m.stage==='Closed');
- const queue=[...orders].sort((a,b)=>Number(b.m.attention)-Number(a.m.attention)||Date.parse(b.time)-Date.parse(a.time));
- const reporting=reportingRange(period,now),closedInPeriod=closed.filter(({d})=>{const time=d.order.events.findLast(e=>e.kind==='completed')?.time;if(!Number.isFinite(Date.parse(time)))return false;const key=day(time);return key>=reporting.start&&key<reporting.end&&Date.parse(time)<=reporting.asOf;});
- return {orders,drafts,events,series,active,attention,closed,closedInPeriod,reporting,queue,start:series[0].key,end,hasEvents:events.length>0};
-}
-function definitions(m){return [{key:'active',value:m.active.length,label:'Active requests',type:'briefcase',tint:'info',context:'Current'},{key:'attention',value:m.attention.length,label:'Needs your attention',type:'alert-circle',tint:'important',context:'Current'},{key:'drafts',value:m.drafts.length,label:'Drafts',type:'document-text',tint:'info',context:'Current'},{key:'closed',value:m.closedInPeriod.length,label:'Closed',type:'checkmark-circle',tint:'success',context:m.reporting.label}];}
-function stat({key,value,label,type,tint,context}){
- const fill={info:'var(--goa-color-info-default)',important:'var(--goa-color-important-text-dark)',success:'var(--goa-color-success-default)'}[tint];
- return `<button type="button" class="dashboard-stat-card dashboard-stat-card--${tint} dashboard-stat-card--clickable" data-dashboard-jump="${key}" aria-controls="${key==='drafts'?'dashboard-drafts':'dashboard-orders'}-heading" aria-label="${esc(label)}: ${value}. ${context}"><span class="dashboard-stat-card__icon">${icon(type,'medium',fill)}</span><span class="dashboard-stat-card__content"><span class="dashboard-stat-card__value dashboard-stat-card__value--${tint}">${value}</span><span class="dashboard-stat-card__label dashboard-stat-card__label--${tint}">${esc(label)}${key==='closed' ? ` <span class="dashboard-stat-card__period">${esc(context.toLowerCase())}</span>` : ''}</span></span></button>`;
-}
-function widget(title,body,action='',id=''){
- return `<goa-container class="dashboard-panel" type="non-interactive" accent="thick" padding="compact" mb="none" ${id?`id="${id}"`:''}><div slot="title" class="dashboard-target-title"><goa-text as="h2" size="heading-xs" mt="none" mb="none"${id?` id="${id}-heading"`:''}>${esc(title)}</goa-text></div>${action?`<div slot="actions">${action}</div>`:''}${body}</goa-container>`;
-}
-function queueCard(row){return WORTS_REQUEST_CARD.order(row,scope==='attention' ? row.action : null);}
-function activityItem(event){return WORTS_REQUEST_CARD.activity(event);}
-function orderSelection(m){
- const rows=scope==='closed'?m.closedInPeriod:scope==='active'?m.queue.filter(r=>r.m.stage!=='Closed'):scope==='attention'?m.queue.filter(r=>r.m.attention&&r.m.stage!=='Closed'):m.queue;
- const title={all:'Your work orders',active:'Active requests',attention:'Needs your attention',closed:'Closed '+m.reporting.label.toLowerCase()}[scope];
- const note=scope==='closed'?m.reporting.dates:scope==='all'?'All stages':scope==='attention'?rows.length+' waiting for you':'';
- const empty=scope==='closed'?'No work orders were closed '+m.reporting.label.toLowerCase()+'.':scope==='attention'?'No requests currently need your attention.':scope==='active'?'No active requests.':'No work orders yet.';
- return {rows,title,note,empty};
-}
-function orders(m){const s=orderSelection(m);return widget(s.title,`<p class="dashboard-order-scope" ${s.note?'':'hidden'}>${esc(s.note)}</p><div class="dashboard-queue">${s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`}</div>`,`<goa-button type="tertiary" size="compact" data-action="dashboard-filter:${scope==='attention'?'attention':'all'}">View all</goa-button>`,'dashboard-orders');}
-function render(records,{meta,describe}){
- const now=new Date(),m=model(records,meta,{period,now,describe}),hour=Number(new Intl.DateTimeFormat('en-CA',{timeZone:zone,hour:'numeric',hourCycle:'h23'}).format(now)),greeting=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
- view={records,meta,describe};
- const name=window.WORTS_CONTENT.profile.name||'CMAC',date=new Intl.DateTimeFormat('en-CA',{timeZone:zone,dateStyle:'medium'}).format(now);
- const title=`${greeting}, ${name}`;
- const range=m.hasEvents?short(m.start+'T18:00:00Z')+'–'+short(m.end+'T18:00:00Z')+', '+m.end.slice(0,4):'No recorded activity';
- const chart=`<div class="dashboard-chart" role="group" aria-label="Request activity for the latest recorded seven-day period"><div id="dashboard-chart" data-series="${esc(JSON.stringify(m.series))}"></div></div><goa-text class="dashboard-chart-period" as="p" size="body-xs" color="secondary" mt="s" mb="none">${esc(m.hasEvents?'Latest recorded week · '+range:'No request events have been recorded.')}</goa-text><goa-details heading="View chart data" mt="xs" mb="none"><ul class="dashboard-chart-data">${m.series.map(row=>`<li>${esc(row.key)}: ${row.newCases} recorded, ${row.completed} closed, ${row.updated} updated</li>`).join('')}</ul></goa-details>`;
- const stats=definitions(m).map(stat).join('');
- return `<div class="dashboard-page" data-official-dashboard="9e552a03a833a85061dfbb70006bec2867834dbf"><header class="dashboard-greeting"><div class="dashboard-greeting__content">${text(title,'h1','heading-m')}</div><div class="dashboard-greeting__actions"><goa-button type="primary" data-action="create">Create Work Order</goa-button></div></header><div id="feedback" class="notice" role="status"></div><section class="dashboard-summary" aria-labelledby="dashboard-summary-heading"><div class="dashboard-summary-toolbar"><div><goa-text as="h2" id="dashboard-summary-heading" size="heading-xs" mt="none" mb="none">Workload</goa-text><span class="dashboard-asof">As of ${esc(date)}</span></div><div class="dashboard-period"><span>Closed period</span><goa-dropdown name="dashboardClosedPeriod" value="${period}" width="180px" size="compact" arialabel="Closed period"><goa-dropdown-item value="month" label="This month"></goa-dropdown-item><goa-dropdown-item value="week" label="This week"></goa-dropdown-item></goa-dropdown></div></div><goa-grid class="dashboard-desktop-stats" minchildwidth="180px" gap="m">${stats}</goa-grid><div class="dashboard-stats-grid dashboard-mobile-stats">${stats}</div></section><div class="dashboard-main"><div class="dashboard-main__left">${widget('Request activity',chart)}${orders(m)}</div><div class="dashboard-main__right">${WORTS_REQUEST_CARD.drafts(m.drafts,'dashboard-drafts')}${widget('Recent activity',`<div class="dashboard-activity">${m.events.length?m.events.slice(0,5).map(activityItem).join(''):'<p class="dashboard-empty">No recorded activity.</p>'}</div>`,`<goa-button type="tertiary" size="compact" data-action="dashboard-filter:all">View all</goa-button>`)}</div></div></div>`;
-}
-function afterRender(root){
- if(!root){clearFlash();view=null;window.WORTS_DASHBOARD_CHART?.unmount();return;}
- syncTypography();
- const target=root.querySelector('#dashboard-chart');if(target)window.WORTS_DASHBOARD_CHART?.mount(target,JSON.parse(target.dataset.series));
- const page=root.querySelector('.dashboard-page');
- page?.querySelector('#dashboard-drafts [slot="title"]')?.classList.add('dashboard-target-title');
- if(!page||bound.has(page))return;bound.add(page);
- page.addEventListener('click',event=>{const button=event.composedPath().find(node=>node.dataset?.dashboardJump);if(!button)return;event.preventDefault();event.stopPropagation();jump(page,button.dataset.dashboardJump,event.detail>0);});
- page.querySelector('[name="dashboardClosedPeriod"]')?.addEventListener('_change',event=>{event.stopPropagation();const value=event.detail?.value;if(!['month','week'].includes(value)||value===period)return;period=value;clearFlash();refresh(page);const m=current();announce(m.closedInPeriod.length+' work orders closed '+m.reporting.label.toLowerCase()+'.');});
-}
-function current(){return model(view.records,view.meta,{period,describe:view.describe});}
-function refresh(root){
- const m=current();for(const def of definitions(m))for(const button of root.querySelectorAll(`[data-dashboard-jump="${def.key}"]`)){button.querySelector('.dashboard-stat-card__value').textContent=def.value;if(def.key==='closed')button.querySelector('.dashboard-stat-card__period').textContent=def.context.toLowerCase();button.setAttribute('aria-label',`${def.label}: ${def.value}. ${def.context}`);}
- const s=orderSelection(m),panel=root.querySelector('#dashboard-orders');panel.querySelector('#dashboard-orders-heading').textContent=s.title;
- panel.querySelector('[slot="actions"] goa-button').dataset.action=scope==='attention'?'dashboard-filter:attention':'dashboard-filter:all';
- const caption=panel.querySelector('.dashboard-order-scope');caption.textContent=s.note;caption.hidden=!s.note;const queue=panel.querySelector('.dashboard-queue');queue.innerHTML=s.rows.length?s.rows.map(queueCard).join(''):`<p class="dashboard-empty">${esc(s.empty)}</p>`;window.WORTS_UI.enhance(queue);
-}
-function announce(value){const target=document.querySelector('#announcer');if(target)target.textContent=value;}
-function clearFlash(){if(!flash)return;const old=flash;flash=null;clearTimeout(old.timer);old.animation?.cancel();old.wash.remove();delete old.title.dataset.jumpTone;}
-function jump(root,key,animate){
- if(!['active','attention','closed','drafts'].includes(key)||!view)return;
- clearFlash();if(key!=='drafts'){scope=key;refresh(root);}
- const heading=root.querySelector(key==='drafts'?'#dashboard-drafts-heading':'#dashboard-orders-heading');if(!heading)return;const title=heading.closest('[slot="title"]');title.classList.add('dashboard-target-title');title.dataset.jumpTone=key==='closed'?'success':key==='attention'?'important':'info';
- heading.scrollIntoView({block:'start',behavior:'instant'});window.WORTS_UI.focusHeading(heading);
- const wash=document.createElement('span');wash.className='dashboard-jump-wash';wash.setAttribute('aria-hidden','true');title.prepend(wash);const token={title,wash,timer:null,animation:null};flash=token;
- const finish=()=>{if(flash===token)clearFlash();};token.timer=setTimeout(finish,1000);
- if(animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches){token.animation=wash.animate([{opacity:1,offset:0},{opacity:1,offset:.82,easing:'ease-out'},{opacity:0,offset:1}],{duration:1000,fill:'forwards'});token.animation.onfinish=finish;}
- const m=current(),count=key==='drafts'?m.drafts.length:orderSelection(m).rows.length;announce(`${heading.textContent}. ${count} ${key==='drafts'?'drafts':'requests'}.`);
-}
-function syncTypography(){const mobile=matchMedia('(max-width:623px)').matches,heading=document.querySelector('#main.dashboard-example .dashboard-greeting__content > goa-text');if(heading){heading.setAttribute('size',mobile?'heading-s':'heading-m');heading.setAttribute('color',mobile?'secondary':'primary');}const picker=document.querySelector('[name="dashboardClosedPeriod"]');if(picker)picker.setAttribute('size',mobile||matchMedia('(pointer:coarse)').matches?'normal':'compact');}
-window.addEventListener('resize',syncTypography,{passive:true});
-window.matchMedia('(prefers-reduced-motion:reduce)').addEventListener('change',event=>{if(event.matches)clearFlash();});
-window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
-})();
-
-</script><script>
+</script><link rel="stylesheet" href="request-queues.css"><script src="request-queues.js"></script><script>
 (() => {
   'use strict';
   const source = '9e552a03a833a85061dfbb70006bec2867834dbf';
@@ -2813,7 +2726,7 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
       const native = document.createElement('goa-table');
       native.setAttribute('width', '100%');
       native.setAttribute('variant', 'normal');
-      native.setAttribute('striped', 'true');
+      native.setAttribute('striped', 'false');
       table.replaceWith(grid);
       grid.append(native);
       native.append(table);
@@ -2827,14 +2740,12 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
       cards.hidden = true;
       root.querySelector('.requests-table-region')?.after(cards);
     }
-    const drafts = root.querySelector('.product-drafts');
-    if (drafts) root.append(drafts);
+
   }
   function intake(root) {
     for (const section of root.querySelectorAll('.form-section')) {
       const heading = section.querySelector('.form-section-head h2,.form-section-head goa-text');
-      role(heading, 'heading-xs', 'secondary');
-      divider(section.querySelector('.form-section-body'));
+      role(heading, 'heading-s');
     }
     for (const item of root.querySelectorAll('.choice-section>goa-form-item')) item.setAttribute('labelsize', 'large');
     root.querySelector('.product-requester-note goa-badge')?.setAttribute('emphasis', 'subtle');
@@ -2858,12 +2769,16 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
     const root = document.querySelector('#main.product-official');
     if (!root) return;
     for (const heading of root.querySelectorAll('[data-product-page-title]')) role(heading, small() ? 'heading-m' : 'heading-l');
+    for (const control of root.querySelectorAll('.header-row [data-action="create"],.dashboard-greeting [data-action="create"]')) {
+      control.setAttribute('size', innerWidth < 624 ? 'compact' : 'normal');
+    }
     for (const control of root.querySelectorAll('.work-column goa-input,.work-column goa-dropdown,.request-filters goa-input,.request-filters goa-dropdown')) {
-      if (control.getAttribute('size') !== 'normal') control.setAttribute('size', 'normal');
+      const size=control.closest('.request-filters') && innerWidth < 624 ? 'compact':'normal';
+      if(control.getAttribute('size')!==size)control.setAttribute('size',size);
     }
     requestView(root);
   }
-  // A four-column list needs space for both the next action and its owner.
+  // Use the actual width available for all six cells, including the expand control.
   // The side menu can change that space without resizing the viewport.
   const requestWidth = new ResizeObserver(([entry]) => {
     const main = entry.target.closest('#main');
@@ -2904,7 +2819,7 @@ window.WORTS_DASHBOARD=Object.freeze({render,model,afterRender});
     syncSizes();
   }
   addEventListener('resize', syncSizes, {passive: true});
-  window.WORTS_SURFACES = {prepare};
+  window.WORTS_SURFACES = {prepare,requestView};
 })();
 
 </script><script>
@@ -3052,8 +2967,11 @@ function describeRequest(id,data,includeAction=false) {
  const place = [...new Set([snapshot.building || record?.facts.building, snapshot.city, snapshot.floor || record?.facts.room].filter(Boolean))];
  const shortTitle = WORTS_REQUEST_CARD.cardTitle({...snapshot,title});
  const fields = [id,originalTitle,title,shortTitle,WORTS_REQUEST_CARD.cardTitle(snapshot),...place,record?.facts.building,record?.facts.room];
- return {reference:id,draft,title,shortTitle,location:place.join(' · '),
-  stage:status.stage,statusLabel:status.status,attention:status.attention,updated:status.updatedAt,type:snapshot.subtype || '',
+ return {reference:id,draft,title,shortTitle,m:status,unread:!!data.order?.unread,
+  contactMissing:draft && snapshot.step===2 && (!snapshot.site?.trim()||!snapshot.sitePhone?.trim()),
+  draftCard:draft?{id,d:{saved:data.saved,draft:{title,city:snapshot.city,building:snapshot.building,floor:snapshot.floor,step:snapshot.step}}}:null,
+  location:place.join(' · '),
+  stage:status.stage,statusLabel:status.status,attention:status.attention,updated:draft ? data.saved : status.updatedAt,type:snapshot.subtype || '',
   searchText:fields.filter(Boolean).join(' '),
   href:draft ? '#/draft/'+encodeURIComponent(id)+'/'+(snapshot.step||1) : '#/request/'+encodeURIComponent(id)+'/activity',
   action:includeAction ? notificationAction(id,data,record,status) : null};
@@ -3064,8 +2982,7 @@ function searchRecords(includeAction=false) {
 const normalizeSearch = value => value.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
 function matchesRequest(row,query,includeContext=false) {
  const fields = includeContext ? [row.searchText,row.type,row.stage,row.statusLabel].join(' ') : row.searchText;
- const haystack = normalizeSearch(fields);
- return normalizeSearch(query).split(' ').every(term => haystack.includes(term));
+ return WORTS_DASHBOARD.matches(fields,query);
 }
 function prioritizeExactReference(rows,query) {
  const reference = normalizeSearch(query);
@@ -3111,9 +3028,19 @@ function openRequestDestination(root,id,tab,key) {
   target.scrollIntoView({block:'start',behavior:'instant'});
  });
 }
-function draftCards(){const rows=Object.entries(currentStore().records).filter(([,d])=>!d.order).map(([id,d])=>({id,d}));return rows.length?`<section class="product-drafts" aria-labelledby="product-drafts-heading">${WORTS_REQUEST_CARD.drafts(rows,'product-drafts')}</section>`:'';}
-function recordCards(rows){const records=currentStore().records;return rows.map(row=>WORTS_REQUEST_CARD.order({id:row.reference,d:records[row.reference],shortTitle:row.shortTitle,location:row.location},row.action)).join('');}
-function dashboard(data){const records=currentStore().records;return WORTS_DASHBOARD.render(window.FurnitureFulfilment?FurnitureFulfilment.projectRecords(records):records,{meta,describe:(id,d)=>describeRequest(id,d,true)});}
+function dashboardData(){
+ const records=currentStore().records;
+ return {records:window.FurnitureFulfilment?FurnitureFulfilment.projectRecords(records):records,
+   meta,describe:(id,d)=>describeRequest(id,d,true)};
+}
+function dashboard(){
+ const data=dashboardData();
+ return WORTS_DASHBOARD.render(data.records,data);
+}
+function workload(){
+ const data=dashboardData();
+ return WORTS_DASHBOARD.model(data.records,data.meta,data);
+}
 function planning(data){return window.WORTS_TIMING.planning(data);}
 const projectedProposal=o=>!window.WORTS_FRC&&window.WORTS_PRICING?WORTS_PRICING.forOrder(o):o.proposal;
 const total=p=>{const cents=WORTS_PRICING.total(p);return cents == null ? null : cents/100;};
@@ -3144,7 +3071,7 @@ function questionFiles(order) {
  const files=[...(question.files || []),...related.flatMap(m=>m.files || [])];
  return [...new Map(files.filter(file=>file.id).map(file=>[file.id,file])).values()];
 }
-function activityEvents(data,renderSent,renderFiles){
+function activityEvents(data,renderSent,renderFiles,activity=false){
  const o=data.order,inbound=o.inbound||[],outbound=o.messages||[];
  const information=o.information?.status==='required' ? o.information : null;
  const question=(entry,body)=>information && meta(data).actionLabel==='Provide information' && body===information.text && entry.time===information.requestedAt && entry.author===information.requestedBy;
@@ -3168,9 +3095,11 @@ function activityEvents(data,renderSent,renderFiles){
    if(event.kind==='reply' && outbound.some(message=>same(event,message) && (event.text==='Reply saved. Not sent.' || event.text===message.text)))continue;
    const isQuestion=event.kind==='information-requested';
    if(question(event,event.text)) continue;
+   if (activity === isQuestion) continue;
    const kind=isQuestion ? 'Message' : 'Record update';
    entries.push({time:event.time,html:`<article class="event">${WORTS_PROCESS.messageHeader(event.author,event.time,kind)}<p>${esc(event.text)}</p>${isQuestion ? responseTo(event) : ''}</article>`});
  }
+ if (activity) return entries.reverse().map(e=>e.html).join('') || '<p>No activity recorded.</p>';
  for(const [message,extra] of notes){
    const paragraphs=[message.text,...extra].filter(body=>!question(message,body)).map(body=>`<p>${esc(body)}</p>`).join('');
    entries.push({time:message.time,html:`<article class="message">${WORTS_PROCESS.messageHeader(message.author,message.time,'Message')}${paragraphs}${responseTo(message)}</article>`});
@@ -3224,14 +3153,14 @@ function workspace(data,page,h){
    composer.querySelector('[name="reply"]').setAttribute('arialabel','Your reply');
  }
  const editor=closed ? text('This work order is closed and read-only.') : composer?.outerHTML || text('Messaging becomes available when a reviewing team is assigned.');
- const history=`<div class="message-history">${text('Messages and activity','h3','heading-xs')}
+ const history=`<div class="message-history">
    <div id="activity-events">${activityEvents(data,h.sentMessages,h.filesList)}</div>
    ${o.clientDecision?`<article class="message"><h3>Client decision</h3>${text(o.clientDecision.status+' · '+o.clientDecision.by)}${text(WORTS_PROCESS.when(o.clientDecision.time),'p','body-xs')}</article>`:''}</div>`;
  const thread=`<div class="process-thread"><section class="conversation">${needsReply ? editor+history : history+editor}</section></div>`;
  const files=`<goa-container class="request-files" type="non-interactive" padding="compact">
    ${detail?`<goa-link><a href="#/${route('request/attachments')}">Back to attachments</a></goa-link>`+proposal(data):'<h2>Documents and evidence</h2>'+proposalCard(o)+'<h3>Original submitted files</h3>'+h.filesList(o.snapshot.files,true)}</goa-container>`;
  const conversation=WORTS_PROCESS.messageHistory(o);
- const shortcut=needsReply ? WORTS_PROCESS.messageButton(o.reference,conversation,{reply:m.clarification}) :
+ const shortcut=needsReply ? WORTS_PROCESS.replyButton(o.reference) :
    m.localShare ? button('View outbox','open-outbox','primary') :
    o.proposal&&!detail ? button('Open proposal in Files','proposal',m.actionLabel==='Review proposal' ? 'primary' : 'secondary') : '';
  const summaryTitle=summary.content.querySelector('h2,goa-text[as="h2"]');
@@ -3275,9 +3204,10 @@ function workspace(data,page,h){
  const groupedHistory=Object.groupBy(historyEntries, entry=>entry.stage || 'costed');
  const milestoneContent=window.WORTS_FRC ? {} : Object.fromEntries(Object.entries(groupedHistory).map(([stage,entries])=>
    [stage,FurnitureCmacUI.milestoneEntries(entries,o.reference)]));
- const content={action:shortcut,messageTitle:o.snapshot.title,thread,summary:summary.innerHTML,files,openResource:attachments?'files':null,milestoneContent,operations:'<div id="feedback" class="notice" role="status"></div>'};
+ const content={action:shortcut,messageTitle:o.snapshot.title,thread,
+   activity:activityEvents(data,h.sentMessages,h.filesList,true),summary:summary.innerHTML,files,openResource:attachments?'files':null,milestoneContent,operations:'<div id="feedback" class="notice" role="status"></div>'};
  const header=WORTS_PROCESS.requestHeader(o.reference,o.snapshot.title,
-   window.WORTS_FRC || needsReply ? '' : WORTS_PROCESS.messageButton(o.reference,conversation));
+   WORTS_PROCESS.messageButton(o.reference,conversation),{building:o.snapshot.building,floor:o.snapshot.floor,city:o.snapshot.city,location:[o.snapshot.building,o.snapshot.floor].filter(Boolean).join(' · ')});
  const demoNotice=o.submission?.mode==='demo'?'<goa-callout type="information" heading="Demo submission" mb="m">This request is stored in this browser. It has not been sent to Infrastructure or received by a live FRC service.</goa-callout>':'';
  return WORTS_BUDGET.decorate(header+demoNotice+WORTS_UI.recordJourney(m.stage,content,{reference:o.reference,snapshot:o.snapshot,files:h.filesList(o.snapshot.files,true),submitted:'Received '+WORTS_PROCESS.when(o.submitted),events:o.events}),o.snapshot);
 }
@@ -3291,7 +3221,8 @@ function shareContents(data, result) {
         time: result.time, decision: order.clientDecision?.status, next: 'Send the proposal through your usual channel.'})}
       ${result.message ? text(result.message) : ''}<div slot="actions">${button('Done','done','primary')}</div>`;
   }
-  return `${text('Save to the outbox on this device. No email or response link will be sent.', 'p', 'body-xs')}
+  return `${view.shareSummary(order.reference,proposal)}
+    ${text('Save to the outbox on this device. No email or response link will be sent.', 'p', 'body-xs')}
     <div id="share-feedback" role="alert"></div>
     ${view.proposalRecipients(clients)}
     ${view.proposalScope()}
@@ -3360,7 +3291,7 @@ function fitDialogSurface(surface){
  let focused=document.activeElement;while(focused?.shadowRoot?.activeElement)focused=focused.shadowRoot.activeElement;
  const next=document.createElement(tag),width=surface.dataset.surfaceWidth||surface.getAttribute('maxwidth')||'640px';
  for(const attr of surface.attributes)if(!['open','maxwidth','maxsize','position','closable'].includes(attr.name))next.setAttribute(attr.name,attr.value);
- next.dataset.surfaceWidth=width;next.setAttribute('open','true');
+ next.dataset.surfaceWidth=width;if(surface.getAttribute('open')==='true')next.setAttribute('open','true');
  if(tag==='goa-drawer'){next.setAttribute('position','right');next.setAttribute('maxsize',width);}else{next.setAttribute('maxwidth',width);next.setAttribute('closable',surface.dataset.surfaceClosable||'false');}
  next.classList.toggle('product-height-drawer',tag==='goa-drawer');
  surface.before(next);next.append(...surface.childNodes);surface.remove();
@@ -3370,8 +3301,8 @@ function fitDialogSurface(surface){
 shortDialogQuery.addEventListener('change',()=>document.querySelectorAll('[data-height-dialog]').forEach(layoutModal));
 function layoutModal(modal){if(!modal)return;modal=fitDialogSurface(modal);const small=matchMedia('(max-height:650px)').matches;modal.classList.toggle('product-short-modal',small);for(const actions of modal.querySelectorAll(':scope > [slot="actions"]')){if(actions.matches('goa-button-group.product-action-group'))actions.setAttribute('gap',small?'compact':'relaxed');for(const control of actions.querySelectorAll('goa-button')){if(!control.hasAttribute('data-modal-size'))control.setAttribute('data-modal-size',control.getAttribute('size')||'normal');control.setAttribute('size',small?'compact':control.getAttribute('data-modal-size'));}}}
 function focusModalIntro(modal){if(!modal?.classList.contains('product-short-modal'))return false;const intro=modal.querySelector(':scope > goa-text,:scope > p,:scope > .share-success');if(!intro)return false;intro.tabIndex=-1;requestAnimationFrame(()=>{if(intro.isConnected){intro.focus({preventScroll:true});intro.scrollIntoView({block:'nearest'});}});return true;}
-function afterRender(data,page){WORTS_DASHBOARD.afterRender(page==='dashboard'?document.querySelector('#main'):null);if(page==='requests'&&!document.querySelector('.product-drafts'))document.querySelector('.request-filters')?.insertAdjacentHTML('beforebegin',draftCards());document.querySelectorAll('#modal-root goa-modal,#modal-root goa-drawer[data-height-dialog]').forEach(layoutModal);WORTS_SURFACES.prepare(document.querySelector('#main'),page);}
-window.WORTS_PRODUCT={enabled:true,connected:false,content:C,key:KEY,get ref(){return selected;},get selected(){return selected;},get failure(){return failure;},fresh:empty,initial,resolveRoute,route,persist,checkpoint:()=>copy(store.checkpoints[selected]||empty().draft),startCreate,meta,searchRecords,matchesRequest,prioritizeExactReference,openRequestDestination,facilities,intakeOptions,furnitureItems,requestTypes:C.types,clients,planning,storeFile,restoreFiles,fileRecovery,questionFiles,isUnverified:id=>unverified.has(selected+':'+id),dashboard,recordCards,workspace,outboxBatches,shareContents,activityEvents,proposal,layoutModal,focusModalIntro,afterRender,shareSnapshot:data=>({reference:data.order.reference,...copy(projectedProposal(data.order)),total:total(projectedProposal(data.order))})};
+function afterRender(data,page){WORTS_DASHBOARD.afterRender(page==='dashboard'?document.querySelector('#main'):null);document.querySelectorAll('#modal-root goa-modal,#modal-root goa-drawer[data-height-dialog]').forEach(layoutModal);WORTS_SURFACES.prepare(document.querySelector('#main'),page);}
+window.WORTS_PRODUCT={enabled:true,connected:false,content:C,key:KEY,get ref(){return selected;},get selected(){return selected;},get failure(){return failure;},fresh:empty,initial,resolveRoute,route,persist,checkpoint:()=>copy(store.checkpoints[selected]||empty().draft),startCreate,meta,searchRecords,matchesRequest,prioritizeExactReference,openRequestDestination,facilities,intakeOptions,furnitureItems,requestTypes:C.types,clients,planning,storeFile,restoreFiles,fileRecovery,questionFiles,isUnverified:id=>unverified.has(selected+':'+id),dashboard,workload,workspace,outboxBatches,shareContents,activityEvents,proposal,layoutModal,focusModalIntro,afterRender,shareSnapshot:data=>({reference:data.order.reference,...copy(projectedProposal(data.order)),total:total(projectedProposal(data.order))})};
 })();
 
 </script><script>
@@ -3585,7 +3516,7 @@ const sideMenu=document.querySelector('goa-work-side-menu');sideMenu.setAttribut
 const roleLabel=profile.role+' · '+profile.ministry;
 const serviceName=staff?'WORTS 2':'PRISM';
 if(!staff)sideMenu.setAttribute('heading','PRISM Requests');
-root.innerHTML=`<goa-app-header heading="${serviceName}" secondarytext="Work order requests" url="#/dashboard"></goa-app-header><main class="demo-login-main"><h1 id="demo-signin-heading" tabindex="-1">Sign in to ${serviceName}</h1><goa-container type="non-interactive" accent="thin" padding="relaxed"><div class="demo-sample-label">Sample account</div><div class="demo-profile"><goa-icon type="person-circle" size="large" ariahidden="true"></goa-icon><div><h2>${escape(profile.name)}</h2><p class="demo-role">${escape(roleLabel)}</p>${profile.email?`<p>${escape(profile.email)}</p>`:''}</div></div><div class="demo-login-actions"><goa-button id="demo-signin" type="primary">Continue as ${escape(profile.name)}</goa-button></div><p class="demo-login-note">No password is needed for this local demo.</p><div id="demo-login-error" class="demo-login-error" role="alert" hidden></div></goa-container></main>`;
+root.innerHTML=`<goa-app-header heading="${serviceName}" secondarytext="Work order requests" url="#/dashboard"></goa-app-header><main class="demo-login-main"><h1 id="demo-signin-heading" tabindex="-1">Sign in to ${staff?serviceName:'PRISM Requests'}</h1><goa-container type="non-interactive" accent="thin" padding="relaxed"><div class="demo-sample-label">Sample account</div><div class="demo-profile"><goa-icon type="person-circle" size="large" ariahidden="true"></goa-icon><div><h2>${escape(profile.name)}</h2><p class="demo-role">${escape(roleLabel)}</p>${profile.email?`<p>${escape(profile.email)}</p>`:''}</div></div><div class="demo-login-actions"><goa-button id="demo-signin" type="primary">Continue as ${escape(profile.name)}</goa-button></div><p class="demo-login-note">No password is needed for this local demo.</p><div id="demo-login-error" class="demo-login-error" role="alert" hidden></div></goa-container></main>`;
 document.querySelector('.demo-account-menu').innerHTML=`<p>${escape(profile.name)} · ${escape(profile.role)}</p><goa-button id="demo-account-details" type="tertiary" size="compact">Account details</goa-button><goa-button id="demo-signout" type="text" size="compact">Sign out</goa-button>`;
 function signedIn(){try{return JSON.parse(sessionStorage.getItem(SESSION)||'null')?.account===account;}catch{return false;}}
 function showSession(value,focus=false){
@@ -3649,17 +3580,17 @@ function layoutMenu(){utilityMenu.slot=shortMenu.matches?'primary':'secondary';u
 shortMenu.addEventListener('change',layoutMenu);layoutMenu();
 try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(['light','dark','system'].includes(saved?.theme))themeChoice=saved.theme;}catch{}
 function resolvedTheme(){return themeChoice==='system'?(media.matches?'dark':'light'):themeChoice;}
-function applyTheme(){const mode=resolvedTheme();document.documentElement.dataset.theme=mode;document.documentElement.style.colorScheme=mode;const toggle=$('#workspace-theme');if(toggle){toggle.setAttribute('icon',mode==='dark'?'sunny':'moon');toggle.setAttribute('label',mode==='dark'?'Light mode':'Dark mode');}const choice=$('goa-dropdown[name="workspaceTheme"]');if(choice)choice.setAttribute('value',themeChoice);}
+function applyTheme(){const mode=resolvedTheme();document.documentElement.dataset.theme=mode;document.documentElement.style.colorScheme=mode;const toggle=$('#workspace-theme');if(toggle){toggle.setAttribute('icon',mode==='dark'?'sunny':'moon');toggle.setAttribute('label',mode==='dark'?'Light mode':'Dark mode');}const choice=$('goa-radio-group[name="workspaceTheme"]');if(choice)choice.setAttribute('value',themeChoice);}
 function setTheme(value){if(!['light','dark','system'].includes(value))return;themeChoice=value;applyTheme();try{localStorage.setItem(KEY,JSON.stringify({version:1,theme:value}));}catch{const feedback=$('#workspace-admin-feedback')||$('#workspace-preference-feedback');if(feedback)feedback.innerHTML='<goa-callout type="important" heading="Preference not saved">The theme is applied in this tab. This browser could not save it for your next visit.</goa-callout>';}}
 function focusTrigger(node){if(!node?.isConnected)return;window.WORTS_UI.focusControl(node);}
-function closeSearch(restore=true){const root=$('#workspace-modal-root');if(!root?.children.length)return;root.replaceChildren();if(restore)focusTrigger(dialogTrigger);dialogTrigger=null;}
+function closeSearch(restore=true){const root=$('#workspace-modal-root');if(!root?.children.length)return;if(root.querySelector('#queue-notifications'))window.WORTS_DASHBOARD_CHART?.unmount();root.replaceChildren();if(restore)focusTrigger(dialogTrigger);dialogTrigger=null;}
 function records(){return window.WORTS_FRC ? window.WORTS_FRC.searchRecords() : window.WORTS_PRODUCT.searchRecords();}
 function search(query=''){
  const root=$('#workspace-search-results'),count=$('#workspace-search-count');
  if(!root)return;
  try{
   const q=query.trim(), product=window.WORTS_PRODUCT, staff=window.WORTS_FRC;
-  const items=records().filter(r=>staff ? [r.id,r.title,r.location,r.type,r.stage].join(' ').toLocaleLowerCase().includes(q.toLocaleLowerCase()) : product.matchesRequest(r,q,true));
+  const items=records().filter(r=>staff ? WORTS_DASHBOARD.matches([r.id,r.title,r.location,r.type,r.stage].join(' '),q) : product.matchesRequest(r,q,true));
   if(!staff)product.prioritizeExactReference(items,q);
   count.classList.toggle('sr-only',items.length===0);
   count.textContent=items.length+' '+(items.length===1?'result':'results');
@@ -3672,12 +3603,56 @@ function search(query=''){
   root.innerHTML='<goa-callout type="emergency" heading="Could not search">'+esc(error.message)+'</goa-callout>';
  }
 }
-function openSearch(trigger){if(document.documentElement.dataset.demoAuth!=='in')return;if($('#modal-root')?.children.length||$('#demo-account-modal-root')?.children.length)return;dialogTrigger=trigger||$('#workspace-search');$('#workspace-modal-root').innerHTML='<goa-modal id="workspace-search-modal" data-height-dialog data-surface-closable="true" open="true" closable="true" heading="Search work orders and drafts" maxwidth="720px"><goa-input name="workspaceSearch" type="search" leadingicon="search" placeholder="Reference, title, or location" arialabel="Search by reference, title or location" width="100%" debounce="0"></goa-input><p id="workspace-search-count" class="workspace-search-count" role="status"></p><div id="workspace-search-results"></div></goa-modal>';window.WORTS_PRODUCT.layoutModal($('#workspace-search-modal'));search();requestAnimationFrame(()=>window.WORTS_UI.focusControl($('goa-input[name="workspaceSearch"]')));}
-function adminPage(){const p=window.WORTS_PRODUCT_AUTH.profile;return `<header class="page-head"><h1 data-goa-size="heading-l">Admin</h1></header><div id="feedback" class="notice" role="status"></div><div class="workspace-admin-grid"><goa-container type="non-interactive" accent="thick" padding="compact" mb="none"><h2 slot="title" data-goa-size="heading-xs">Workspace appearance</h2><div><goa-form-item label="Colour theme"><goa-dropdown name="workspaceTheme" value="${themeChoice}" width="100%" arialabel="Colour theme"><goa-dropdown-item value="system" label="Use system setting"></goa-dropdown-item><goa-dropdown-item value="light" label="Light"></goa-dropdown-item><goa-dropdown-item value="dark" label="Dark"></goa-dropdown-item></goa-dropdown></goa-form-item><div id="workspace-admin-feedback" role="status"></div></div></goa-container><goa-container type="non-interactive" accent="thick" padding="compact" mb="none"><h2 slot="title" data-goa-size="heading-xs">Account</h2><div><dl class="workspace-account-summary"><div><dt>Name</dt><dd>${esc(p.name)}</dd></div><div><dt>Role</dt><dd>${esc(p.role)}</dd></div><div><dt>Ministry</dt><dd>${esc(p.ministry)}</dd></div></dl><goa-button type="tertiary" size="compact" data-workspace-action="account">View account details</goa-button></div></goa-container></div>`;}
-function afterRender(page){const main=$('#main');if(!main)return;if(page==='dashboard'||page==='requests'){main.querySelectorAll('[data-workspace-breadcrumb]').forEach(node=>node.remove());applyTheme();return;}const old=main.querySelector(':scope > nav.breadcrumb');if(old){const roots=[...old.querySelectorAll('a[href="#/dashboard"]')].filter(link=>link.textContent.trim()==='WORTS 2');for(const duplicate of roots.slice(1)){const node=duplicate.closest('goa-link')||duplicate;const separator=node.nextElementSibling;if(separator?.textContent.trim()==='/')separator.remove();node.remove();}if(roots[0])(roots[0].closest('goa-link')||roots[0]).setAttribute('data-workspace-root','');if(!old.querySelector('[data-workspace-root]'))old.insertAdjacentHTML('afterbegin','<goa-link size="small" data-workspace-root><a href="#/dashboard">WORTS 2</a></goa-link><span aria-hidden="true">/</span>');}else{main.querySelector(':scope > [data-workspace-breadcrumb]')?.remove();let crumbs=[['WORTS 2','#/dashboard']];if(page==='dashboard')crumbs.push(['Dashboard']);else if(page==='requests')crumbs.push(['My Requests']);else if(page==='admin')crumbs.push(['Admin']);else if(page==='help')crumbs.push(['Get help']);else if(page.startsWith('create/'))crumbs.push(['My Requests','#/requests'],['Create Work Order']);else crumbs.push(['My Requests','#/requests'],[page==='receipt'?'Submission receipt':'Work order']);(page==='dashboard'?(main.querySelector('.dashboard-page')||main):main).insertAdjacentHTML('afterbegin','<nav class="breadcrumb workspace-breadcrumb" data-workspace-breadcrumb aria-label="Breadcrumb">'+crumbs.map(([label,url])=>url?'<goa-link size="small"><a href="'+url+'">'+label+'</a></goa-link>':'<span aria-current="page">'+label+'</span>').join('<span aria-hidden="true">/</span>')+'</nav>');}applyTheme();}
-document.addEventListener('click',event=>{const target=event.composedPath().find(n=>n instanceof Element&&n.hasAttribute('data-workspace-action'));if(target){const action=target.getAttribute('data-workspace-action');if(action==='search'){event.preventDefault();openSearch(target);}else if(action==='theme'){event.preventDefault();setTheme(resolvedTheme()==='dark'?'light':'dark');}else if(action==='account')window.WORTS_PRODUCT_AUTH.openAccount(target);} if(event.composedPath().some(n=>n instanceof Element&&n.hasAttribute('data-workspace-result'))){if(overlayMenu.matches)document.querySelector('goa-work-side-menu').open=false;closeSearch(false);}});
+function openNotifications(trigger,date='') {
+ if(window.WORTS_FRC||document.documentElement.dataset.demoAuth!=='in'||$('#modal-root')?.children.length||$('#demo-account-modal-root')?.children.length)return;
+ const root=$('#workspace-modal-root');
+ if(!root.querySelector('#queue-notifications')){
+   dialogTrigger=trigger;
+   if(overlayMenu.matches)document.querySelector('goa-work-side-menu').open=false;
+ }
+ WORTS_DASHBOARD.notifications(root,date);
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest?.('[data-queue-day]');
+ if(button)openNotifications(button,button.dataset.queueDay);
+ if(e.target.closest?.('#queue-notifications a')&&!e.metaKey&&!e.ctrlKey)closeSearch(false);
+});
+function openSearch(trigger){if($('#queue-notifications'))return;if(document.documentElement.dataset.demoAuth!=='in')return;if($('#modal-root')?.children.length||$('#demo-account-modal-root')?.children.length)return;dialogTrigger=trigger||$('#workspace-search');$('#workspace-modal-root').innerHTML='<goa-modal id="workspace-search-modal" data-height-dialog data-surface-closable="true" open="true" closable="true" heading="Search work orders and drafts" maxwidth="720px"><goa-input name="workspaceSearch" type="search" leadingicon="search" placeholder="Reference, title, or location" arialabel="Search by reference, title or location" width="100%" debounce="0"></goa-input><p id="workspace-search-count" class="workspace-search-count" role="status"></p><div id="workspace-search-results"></div></goa-modal>';window.WORTS_PRODUCT.layoutModal($('#workspace-search-modal'));search();requestAnimationFrame(()=>window.WORTS_UI.focusControl($('goa-input[name="workspaceSearch"]')));}
+function adminPage() {
+ const p=window.WORTS_PRODUCT_AUTH.profile;
+ const info=[['Name',p.name],['Role',p.role],['Ministry',p.ministry],['Email',p.email],['Phone',p.phone]];
+ const preview=records().filter(row=>!row.draft).slice(0,2);
+ const themes=[['system','System'],['light','Light'],['dark','Dark']];
+ return `<header class="page-head"><h1 data-goa-size="heading-l">Admin</h1></header>
+  <div id="feedback" class="notice" role="status"></div>
+  <div class="workspace-admin-grid">
+    <section class="theme-choices">
+      <h2 data-goa-size="heading-s">Colour theme</h2>
+      <goa-radio-group name="workspaceTheme" value="${themeChoice}" orientation="horizontal" arialabel="Colour theme"><div class="theme-options">
+        ${themes.map(([key,label])=>`<goa-radio-item name="workspaceTheme" value="${key}" label="${label}"></goa-radio-item>`).join('')}
+      </div></goa-radio-group>
+      <div id="workspace-admin-feedback" role="status"></div>
+      <div class="theme-preview"><div>
+        <h3 data-goa-size="heading-xs">${window.WORTS_FRC?'Request Queue':'My Requests'}</h3>
+        ${preview.map(row=>`<div class="theme-example">
+          <div><strong>${esc(row.shortTitle)}</strong><span>${esc(row.reference)}</span></div>
+          ${WORTS_REQUEST_STATUS.compactStage(row.m,row.staff)}
+        </div>`).join('')||'<p>No requests yet.</p>'}
+      </div></div>
+      <p data-goa-size="body-xs" data-goa-color="secondary" id="theme-explanation">System follows your device’s appearance.</p>
+    </section>
+    <section>
+      <h2 data-goa-size="heading-s">Account</h2>
+      <dl class="workspace-account-summary">${info.filter(([,value])=>value).map(([key,value])=>
+        `<div><dt>${key}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+      <goa-button type="text" size="compact" data-workspace-action="account">View account details</goa-button>
+    </section>
+  </div>`;
+}
+function afterRender(page){const main=$('#main');if(!main)return;if(page==='dashboard'||page==='requests'){main.querySelectorAll('[data-workspace-breadcrumb]').forEach(node=>node.remove());applyTheme();return;}const old=main.querySelector(':scope > nav.breadcrumb, :scope > .order-top > nav.breadcrumb');if(old){const roots=[...old.querySelectorAll('a[href="#/dashboard"]')].filter(link=>link.textContent.trim()==='WORTS 2');for(const duplicate of roots.slice(1)){const node=duplicate.closest('goa-link')||duplicate;const separator=node.nextElementSibling;if(separator?.textContent.trim()==='/')separator.remove();node.remove();}if(roots[0])(roots[0].closest('goa-link')||roots[0]).setAttribute('data-workspace-root','');if(!old.querySelector('[data-workspace-root]'))old.insertAdjacentHTML('afterbegin','<goa-link size="small" data-workspace-root><a href="#/dashboard">WORTS 2</a></goa-link><span aria-hidden="true">/</span>');}else{main.querySelector(':scope > [data-workspace-breadcrumb]')?.remove();let crumbs=[['WORTS 2','#/dashboard']];if(page==='dashboard')crumbs.push(['Dashboard']);else if(page==='requests')crumbs.push(['My Requests']);else if(page==='admin')crumbs.push(['Admin']);else if(page==='help')crumbs.push(['Get help']);else if(page.startsWith('create/'))crumbs.push(['My Requests','#/requests'],['Create Work Order']);else crumbs.push(['My Requests','#/requests'],[page==='receipt'?'Submission receipt':'Work order']);(page==='dashboard'?(main.querySelector('.dashboard-page')||main):main).insertAdjacentHTML('afterbegin','<nav class="breadcrumb workspace-breadcrumb" data-workspace-breadcrumb aria-label="Breadcrumb">'+crumbs.map(([label,url])=>url?'<goa-link size="small"><a href="'+url+'">'+label+'</a></goa-link>':'<span aria-current="page">'+label+'</span>').join('<span aria-hidden="true">/</span>')+'</nav>');}applyTheme();}
+document.addEventListener('click',event=>{const target=event.composedPath().find(n=>n instanceof Element&&n.hasAttribute('data-workspace-action'));if(target){const action=target.getAttribute('data-workspace-action');if(action==='notifications'){event.preventDefault();openNotifications(target);}else if(action==='search'){event.preventDefault();openSearch(target);}else if(action==='theme'){event.preventDefault();setTheme(resolvedTheme()==='dark'?'light':'dark');}else if(action==='account')window.WORTS_PRODUCT_AUTH.openAccount(target);} if(event.composedPath().some(n=>n instanceof Element&&n.hasAttribute('data-workspace-result'))){if(overlayMenu.matches)document.querySelector('goa-work-side-menu').open=false;closeSearch(false);}});
 document.addEventListener('_input',event=>{if(event.detail?.name==='workspaceSearch'){event.stopImmediatePropagation();search(event.detail.value||'');}});document.addEventListener('_change',event=>{if(event.detail?.name==='workspaceSearch'){event.stopImmediatePropagation();search(event.detail.value||'');}else if(event.detail?.name==='workspaceTheme'){event.stopImmediatePropagation();setTheme(event.detail.value);}});
-document.addEventListener('_close',event=>{if(event.target.id==='workspace-search-modal')closeSearch();},true);document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'&&document.documentElement.dataset.demoAuth==='in'){event.preventDefault();openSearch($('#workspace-search'));}else if(event.key==='Escape'&&$('#workspace-search-modal')&&!window.WORTS_UI.dropdownOwnsEscape(event)){event.preventDefault();event.stopImmediatePropagation();closeSearch();}},true);
+document.addEventListener('_close',event=>{if(event.target.id==='workspace-search-modal'||event.target.id==='queue-notifications')closeSearch();},true);document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'&&document.documentElement.dataset.demoAuth==='in'){event.preventDefault();openSearch($('#workspace-search'));}else if(event.key==='Escape'&&$('#workspace-search-modal')&&!window.WORTS_UI.dropdownOwnsEscape(event)){event.preventDefault();event.stopImmediatePropagation();closeSearch();}},true);
 window.addEventListener('hashchange',()=>closeSearch(false));window.addEventListener('storage',event=>{if(event.key===KEY){try{const saved=JSON.parse(event.newValue||'null');themeChoice=['light','dark','system'].includes(saved?.theme)?saved.theme:'system';applyTheme();}catch{}}});media.addEventListener('change',()=>{if(themeChoice==='system')applyTheme();});
 window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearch});applyTheme();
 })();
@@ -3774,13 +3749,14 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     guideShown = false,
     modal = false,
     shareResult = null,
-    failNext = false,
-    dateMode = 'calendar';
+    failNext = false;
+  const manualDates = new Set();
   const bytes = new Map();
   let savedDraft = Product.checkpoint(),
     dialog = null,
     pendingTopic = null,
-    reviewAnchor = null;
+    reviewAnchor = null,
+    reviewDateKey = null;
   const requestPerPage = 5;
   let requestQuery = '',
     requestStage = 'all',
@@ -3793,7 +3769,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const list = JSON.parse(localStorage.getItem(KEY + ':request-list') || 'null');
     if (list) {
       requestQuery = String(list.query || '');
-      requestScope = ['all','active','attention','closed'].includes(list.scope)?list.scope:'all';
+      requestScope = ['all','active','attention','others','closed','drafts','unread'].includes(list.scope)?list.scope:'all';
       requestStage = ['all', 'Submitted', 'Reviewing', 'Fulfilling', 'Closed', 'Submission pending'].includes(list.stage) ? list.stage : 'all';
       requestSort = list.sort === 'reference' ? 'reference' : 'updated';
       requestSortExplicit = requestSort === 'reference' || list.sortExplicit === true;
@@ -3806,7 +3782,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   }
   const uploads = new Set();
   const fileMotionQuery=matchMedia('(prefers-reduced-motion: reduce)');
-  const dateCalendarQuery=matchMedia('(min-width:624px) and (min-height:850px)');
+  const dateCalendarQuery=matchMedia('(min-width: 624px)');
   const ui = window.WORTS_UI;
   const budget = window.WORTS_BUDGET;
   const textHtml = ui.text;
@@ -3848,7 +3824,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     root.classList.add('product-foundations', 'modal-foundations');
     root.innerHTML = `<goa-modal id="action-modal" heading="${esc(heading)}" open="true" closable="false" maxwidth="${options.maxwidth || '640px'}"><div id="dialog-feedback" role="alert"></div>${body}<goa-button-group slot="actions" class="modal-actions product-action-group" alignment="end" gap="relaxed">${buttons.map(b => btn(b.label, 'dialog:' + b.key, b.type || 'secondary')).join('')}</goa-button-group></goa-modal>`;
     ui.enhance(root);
-    if(options.kind==='date-calendar')$('#action-modal').setAttribute('data-height-dialog','');
+    $('#action-modal').setAttribute('data-height-dialog','');
     Product.layoutModal($('#action-modal'));
     if (!Product.focusModalIntro($('#action-modal'))) setTimeout(() => {
       const m = $('#action-modal');
@@ -3924,7 +3900,6 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if ($('#files')) $('#files').innerHTML = filesList(db.draft.files);
     if ($('#reply-files')) $('#reply-files').innerHTML = filesList(db.replyFiles);
     if ($('#file-count')) $('#file-count').textContent = db.draft.files.length;
-    if (Product?.enabled) for (const el of document.querySelectorAll('.file-info small')) if (el.textContent === 'Available in this browser') el.textContent = 'Available in this browser';
     ui.enhance($('#files'));
     ui.enhance($('#reply-files'));
     refreshGuide();
@@ -4052,12 +4027,15 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       current.state = failed || readError ? 'Failed' : 'Simulated upload successful';
       current.error = readError || (failed ? 'The file could not be added. Retry or choose another file.' : '');
       const replaced = current.replacesId;
+      const previousIndex = replaced ? list.findIndex(row => row.id === replaced) : -1;
+      const original = list[previousIndex];
+      const checkpointFiles = !reply && clone(savedDraft.files);
+      const focusReplacement = !!replaced && (document.activeElement === document.body ||
+        document.activeElement.closest?.('[data-file-id]')?.dataset.fileId === replaced);
       if (!failed && !readError && replaced) {
-        const index = list.findIndex(r => r.id === replaced);
-        if (index >= 0) {
-          if (!savedDraft.files.some(r => r.id === replaced)) bytes.delete(replaced);
-          if (!reply && Object.hasOwn(list[index],'docType')) current.docType=list[index].docType;
-          list.splice(index, 1);
+        if (original) {
+          if (!reply && Object.hasOwn(original,'docType')) current.docType=original.docType;
+          list.splice(previousIndex, 1);
         }
         delete current.replacesId;
       }
@@ -4072,11 +4050,24 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       workingDirty = true;
       if (Product?.enabled) try {
         persist();
+        if (original && !current.replacesId && !savedDraft.files.some(row=>row.id===replaced)) bytes.delete(replaced);
       } catch {
+        // Writing bytes is only half the transaction. Retain the original until
+        // this draft actually points to the replacement, including on a retry.
+        if (original && !current.replacesId) {
+          list.splice(previousIndex,0,original);
+          current.replacesId = replaced;
+        }
+        if (!reply) savedDraft.files = checkpointFiles;
         current.state = 'Failed';
         current.error = 'File contents are stored, but the attachment record could not be saved. Retry.';
       }
       refreshFiles();
+      if (focusReplacement) {
+        const row = $(`[data-file-id="${CSS.escape(id)}"]`);
+        const control = row?.querySelector('[data-action^="retry:"],[data-action^="replace:"]');
+        if (control) ui.focusControl(control);
+      }
       $('#announcer').textContent = current.name + ': ' + current.state;
     }, 300);
   }
@@ -4097,7 +4088,49 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       submitted: db.order
     }, null, 2), 'application/json');
   }
+  function setContact(useProfile) {
+    if (db.order || page !== 'create/2') return;
+    const values = useProfile
+      ? {site:C.profile.name,sitePhone:C.profile.phone,siteEmail:C.profile.email}
+      : {alternate:'',alternatePhone:''};
+    for (const [key, value] of Object.entries(values)) {
+      updateField(key, value);
+      // GOA keeps typed text inside the control. Reapplying its original
+      // value attribute alone can leave the old typed name on screen.
+      const control = $('goa-input[name="'+key+'"]');
+      const fresh = control.cloneNode(false);
+      fresh.setAttribute('value', value);
+      control.replaceWith(fresh);
+    }
+    revalidateReportedFields();
+    if (useProfile) {
+      focusField('site');
+    } else {
+      const alternate = $('.alternate-contact goa-details');
+      alternate.setAttribute('open','false');
+      focusControl(alternate);
+    }
+    $('#announcer').textContent = useProfile ? 'Your details are now the on-site contact.' : 'Alternate contact removed.';
+  }
   async function dialogAction(key) {
+    if (dialog?.kind==='date-calendar' && key!=='close') {
+      if (key.startsWith('estimate-')) {
+        const estimate=dialog.estimates.find(([k])=>k===key.slice(9));
+        if(estimate) previewDate(estimate[1],'suggested');
+      } else if (key==='use-date' && dialog.owner===REF && dateField(dialog.key) && timing.validDate(dialog.selected)) {
+        const {key:field,selected,source}=dialog;
+        closeDialog(false);
+        manualDates.delete(field);
+        writeDate(field,selected,source);
+        focusControl(dateField(field).firstElementChild);
+      }
+      return;
+    }
+    if (key === 'apply-my-details' || key === 'clear-alternate') {
+      closeDialog(false);
+      setContact(key === 'apply-my-details');
+      return;
+    }
     if (key === 'close') {
       closeDialog();
       return;
@@ -4198,6 +4231,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   };
   function focusField(key) {
     const el = $(`[data-field="${key}"]`) || (key==='date' ? $('[data-field="dateRecycled"]') : null);
+    WORTS_INTAKE.reveal(key);
+    window.WORTS_DETAILS.reveal(el);
     window.WORTS_INVENTORY_TRAY?.reveal(el);
     const disclosure = el?.closest('goa-details');
     if (disclosure) disclosure.setAttribute('open', 'true');
@@ -4205,7 +4240,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       block: 'center'
     });
     const fileAction = key === 'files' ? $('#files .file[data-file-operation="error"] goa-button[data-action^="retry:"]') : null;
-    const host = fileAction || (el?.matches('goa-form-item') ? el.firstElementChild : el);
+    const host = fileAction || (el?.matches('goa-form-item')
+      ? el.querySelector('goa-input,goa-dropdown,goa-textarea,goa-radio-group,goa-date-picker,goa-file-upload-input') || el.firstElementChild
+      : el);
     ui.focusControl(host?.matches('goa-radio-group') ? host.querySelector('goa-radio-item') : host);
   }
   const narrowGuide = () => window.matchMedia('(max-width: 1000px)').matches;
@@ -4234,6 +4271,11 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       delete el.dataset.productPending;
       el.innerHTML = callout(text, error ? 'emergency' : 'success', error ? 'Action not completed' : '');
       ui.enhance(el);
+      if (error) {
+        el.tabIndex = -1;
+        el.focus({preventScroll:true});
+        el.scrollIntoView({block:'center', behavior:'instant'});
+      }
     }
     $('#announcer').textContent = text;
   }
@@ -4299,23 +4341,30 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (location.hash !== '#/' + target) location.hash = '/' + target;
   }
   const requestHref = reference => '#/request/' + encodeURIComponent(reference) + '/activity';
-  function requestLink(reference, unread, action) {
-    const label = action ? reference + ' — ' + action.label : reference;
-    const dot = unread ? '<span class="unread-dot" aria-label="Unread update"></span>' : '';
-    return `<goa-link size="small"><a href="${esc(action?.href || requestHref(reference))}">${dot}${esc(label)}</a></goa-link>`;
-  }
   const breadcrumb = (t, reference = REF) => `<nav class="breadcrumb" aria-label="Breadcrumb"><goa-link size="small"><a href="#/requests">My Requests</a></goa-link><span aria-hidden="true">/</span>${db.order || reference !== REF ? `<goa-link size="small"><a href="${requestHref(reference)}">${esc(reference)}</a></goa-link>` : '<span>Untitled</span>'}<span aria-hidden="true">/</span><span aria-current="page">${esc(t)}</span></nav>`;
   function stepper(step) {
-    return `<nav class="creation-progress" aria-label="Creation progress">${ui.formStepper(steps, step, db.draft.completedSteps || [], db.draft.maxStep || step)}</nav>`;
+    return `<nav class="creation-progress" aria-label="Creation progress">
+      ${ui.formStepper(steps, step, db.draft.completedSteps || [], db.draft.maxStep || step)}
+      <div class="progress-compact">${steps.map((name,i) =>
+        `<button type="button" data-progress-step="${i+1}" aria-label="Step ${i+1} of ${steps.length}, ${esc(name)}"><span>${i+1}</span></button>`
+      ).join('')}</div></nav>`;
   }
   function bindCreationStepper() {
     const host = $('#creation-stepper');
-    if (!host || host.dataset.creationBound) return;
+    if (!host) return;
+    ui.syncFormStepper(host,db.draft.step,db.draft.completedSteps || []);
+    if (host.dataset.creationBound) return;
     host.dataset.creationBound = 'true';
     host.addEventListener('_change', event => {
       event.stopPropagation();
-      const target = ui.stepperChange(host, event),
-        current = db.draft.step;
+      jumpToStep(ui.stepperChange(host, event));
+    });
+    host.parentElement.querySelector('.progress-compact').addEventListener('click',event=>{
+      const button = event.target.closest('[data-progress-step]');
+      if (button) jumpToStep(Number(button.dataset.progressStep));
+    });
+    function jumpToStep(target) {
+      const current = db.draft.step;
       if (target === null || target === current) return;
       if (busy || target > Number(host.dataset.maxStep) || target > current && !validation(current)) {
         ui.syncFormStepper(host, current, db.draft.completedSteps || []);
@@ -4326,7 +4375,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       editReturn = false;
       reviewAnchor = null;
       go('create/' + target);
-    });
+    }
   }
   function guide() {
     if (db.draft.category !== 'Furniture') return '';
@@ -4415,11 +4464,11 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     return `${pageHead(steps[step - 1])}${stepper(step)}<div id="feedback" class="notice"></div><div class="layout ${db.draft.category === 'Furniture' ? 'has-guide' : ''}"><div class="work-column">${body}</div>${guide()}</div>`;
   }
   function actions(step) {
-    return `<div class="form-actions"><div class="save-state">${icon('document-outline')}<small id="save-state" data-goa-size="body-xs" data-goa-color="secondary">${db.saved ? 'Saved ' + esc(fmt(db.saved)) : 'Draft not saved yet'}</small><span class="leave-action">${compact('Leave work order', 'leave')}</span></div><goa-button-group class="actions product-action-group" alignment="end" gap="relaxed">${step > 1 ? btn('Back', 'back', 'tertiary') : ''}${btn('Save draft', 'save', 'secondary')}${btn(editReturn && step !== 4 ? editReturn === 2 ? 'Return to Details' : 'Return to Review' : step === 4 ? Product?.enabled ? "Submit request" : 'Save request' : step === 2 ? 'Continue to Attachments' : step === 3 ? 'Continue to Review' : 'Continue', 'continue', 'primary')}</goa-button-group></div>`;
+    return `<div class="form-actions"><div class="save-state">${icon('document-outline')}<small id="save-state" data-goa-size="body-xs" data-goa-color="secondary">${db.saved ? 'Saved ' + esc(fmt(db.saved)) : 'Draft not saved yet'}</small><span class="leave-action">${compact('Leave work order', 'leave')}</span></div><goa-button-group class="actions product-action-group" alignment="end" gap="relaxed">${step > 1 ? btn('Back', 'back', 'tertiary') : ''}${btn('Save draft', 'save', 'secondary')}${btn(editReturn && step !== 4 ? editReturn === 2 ? 'Return to Details' : 'Return to Review' : step === 4 ? Product?.enabled ? "Submit request" : 'Save request' : 'Continue', 'continue', 'primary')}</goa-button-group></div>`;
   }
   function typePage() {
     const d = db.draft;
-    return creation(1, `<section class="choice-section"><goa-form-item id="field-category" data-field="category" type="radio-group" labelsize="large" label="Service category" requirement="required">${WORTS_INTAKE.services(d,C.categories)}</goa-form-item></section><div id="subtypes">${subtypes()}</div>${actions(1)}`);
+    return creation(1, `<section class="choice-section service-choice" ${d.category==='Furniture'?'data-confirmed':''}><goa-form-item id="field-category" data-field="category" type="radio-group" labelsize="large" label="Which service do you need?" requirement="required">${WORTS_INTAKE.services(d,C.categories)}</goa-form-item><div class="intake-service-summary"><strong>Furniture</strong><goa-button id="change-service" type="text" size="compact">Change service</goa-button></div></section><div id="subtypes">${subtypes()}</div>${actions(1)}`);
   }
   function syncTypeChoices() {
     const group = $('goa-radio-group[name="category"]'),
@@ -4451,51 +4500,96 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   }
   const dateValue=key=>timing.value(db.draft,key);
   const dateAction=(cmd,key)=>cmd+(key==='date'?'':':'+key);
+  const dateLabel = value => timing.validDate(value)
+    ? new Intl.DateTimeFormat('en-CA',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'))
+    : 'Choose date';
+  // The calendar is a transaction. Navigating a month, cancelling or pressing
+  // Escape must never update this line, the other line, or Checklist progress.
   function dateControl(key, label, value) {
     const aria=timing.labels[key]||label;
     const common=`name="${key}" value="${esc(value)}" width="100%"`;
-    return dateMode==='calendar'&&dateCalendarQuery.matches?`<goa-date-picker ${common} type="calendar" size="default" role="group" aria-label="${esc(aria)}" testid="required-on-site-${key}"></goa-date-picker>`:`<goa-input ${common} type="date" arialabel="${esc(aria)}" debounce="0"></goa-input>`;
+    if (!dateCalendarQuery.matches) return `<goa-input ${common} type="date" arialabel="${esc(aria)}" debounce="0"></goa-input>`;
+    if (manualDates.has(key)) return `<goa-date-picker ${common} type="input" size="default" role="group" aria-label="${esc(aria)}" testid="required-on-site-${key}"></goa-date-picker>`;
+    return btn(dateLabel(value),dateAction('open-calendar',key),'secondary',
+      `leadingicon="calendar" data-date-trigger="${key}" data-value="${esc(value)}" arialabel="${esc(aria+' · '+dateLabel(value))}"`);
   }
+  const dateField = key => $('goa-form-item[data-field="'+key+'"]');
   function syncDateActions() {
     for(const key of timing.keys){
-      $('[data-action="'+dateAction('clear-date',key)+'"]')?.setAttribute('disabled',!busy&&dateValue(key)?'false':'true');
+      const value = dateValue(key);
+      const trigger = dateField(key)?.querySelector('[data-date-trigger]');
+      if(trigger) {
+        trigger.dataset.value=value;
+        trigger.querySelector('.product-button-label').textContent=dateLabel(value);
+        trigger.setAttribute('arialabel',timing.labels[key]+' · '+dateLabel(value));
+      }
+      $('[data-action="'+dateAction('clear-date',key)+'"]')?.setAttribute('disabled',!busy&&value?'false':'true');
       const label=$('[data-action="'+dateAction('date-mode',key)+'"] .product-button-label');
-      if(label)label.textContent=dateCalendarQuery.matches&&dateMode==='calendar'?'Enter date':'Use calendar';
+      if(label)label.textContent=trigger?'Enter date':'Use calendar';
     }
   }
-  function switchDateMode(key='date') {
-    const field=$('goa-form-item[data-field="'+key+'"]');
-    if(!field)return;
-    if(!dateCalendarQuery.matches){openDateCalendar(key);return;}
-    dateMode=dateMode==='calendar'?'input':'calendar';
-    for(const el of document.querySelectorAll('goa-form-item[data-timing-date]'))replaceDateControl(el,el.firstElementChild,el===field);
-  }
-  function openDateCalendar(key='date') {
-    if(busy || !$('goa-form-item[data-field="'+key+'"]'))return;
-    const owner=REF;
-    openDialog(timing.labels[key],`<div class="product-calendar-content"><goa-calendar id="required-on-site-calendar" name="required-on-site-calendar" value="${esc(dateValue(key))}"></goa-calendar></div>`,[{label:'Cancel',key:'close'}],{maxwidth:'430px',kind:'date-calendar'});
-    $('#action-modal').classList.add('product-calendar-modal');
-    $('goa-calendar#required-on-site-calendar').addEventListener('_change',event=>{
-      if(event.detail?.name!=='required-on-site-calendar')return;
-      event.stopPropagation();
-      if(dialog?.kind!=='date-calendar'||owner!==REF||busy)return;
-      const value=dateChangeValue(event.detail);
-      if(!timing.validDate(value))return;
-      updateField(key,value);$('[name="'+key+'"]')?.setAttribute('value',value);revalidateReportedFields();closeDialog();
-    },true);
-  }
-  function replaceDateControl(field,control,focus=false) {
+  function replaceDateControl(field,focus=false) {
     const key=field.dataset.field,template=document.createElement('template');
     template.innerHTML=dateControl(key,timing.labels[key],dateValue(key));
     const next=template.content.firstElementChild;
-    next.setAttribute('error',field.getAttribute('error')?'true':'false');next.setAttribute('disabled',busy?'true':'false');control.replaceWith(next);
-    if(focus)requestAnimationFrame(()=>focusControl(next));syncDateActions();
+    if(!next.hasAttribute('data-date-trigger')) next.setAttribute('error',field.getAttribute('error')?'true':'false');
+    next.setAttribute('disabled',busy?'true':'false');
+    field.firstElementChild.replaceWith(next);
+    if(focus)requestAnimationFrame(()=>focusControl(next));
+  }
+  function switchDateMode(key='date') {
+    const field=dateField(key);
+    if(!field)return;
+    if(!dateCalendarQuery.matches || manualDates.has(key)){openDateCalendar(key);return;}
+    manualDates.add(key);
+    replaceDateControl(field,true);
+    syncDateActions();
+  }
+  function writeDate(key,value,source='manual') {
+    updateField(key,value);
+    if(source==='suggested')timing.setDate(db.draft,key,value,source);
+    const field=dateField(key);
+    if(field && !field.querySelector('[data-date-trigger]')) replaceDateControl(field);
+    syncDateActions();
+    revalidateReportedFields();
+  }
+  function openDateCalendar(key='date') {
+    if(busy || !dateField(key))return;
+    const current = dateValue(key);
+    const shared = key==='date' && WORTS_INTAKE.hasBoth(db.draft);
+    const estimates = (shared ? ['dateRecycled','dateNew'] : [key]).map(k=>[k,timing.plan(db.draft,k)?.date]).filter(([,v])=>v);
+    const suggested = estimates.map(([k,v])=>{
+      const label=shared ? (k==='dateNew'?'New':'Recycled') : 'Suggested';
+      return compact(label+' · '+dateLabel(v),'dialog:estimate-'+k,'text');
+    }).join('');
+    const first = current || estimates[0]?.[1] || '';
+    openDialog(timing.labels[key],`<div class="product-calendar-content">
+      <goa-calendar id="required-on-site-calendar" name="required-on-site-calendar" value="${esc(first)}"></goa-calendar>
+      </div><div class="calendar-estimates">${suggested}</div>
+      <p class="sr-only" role="status" id="date-preview">${current ? 'Current date · '+dateLabel(current) : 'No date selected'}</p>`,
+      [{label:'Cancel',key:'close'},{label:'Choose a day',key:'use-date',type:'primary'}],
+      {maxwidth:'430px',kind:'date-calendar',owner:REF,key,estimates});
+    $('#action-modal').classList.add('product-calendar-modal');
+    $('[data-action="dialog:use-date"]').setAttribute('disabled','true');
+    $('#required-on-site-calendar').addEventListener('_change',event=>{
+      if(event.detail?.name!=='required-on-site-calendar')return;
+      event.stopPropagation();
+      previewDate(dateChangeValue(event.detail),'manual');
+    },true);
+  }
+  function previewDate(value,source) {
+    if(dialog?.kind!=='date-calendar' || dialog.owner!==REF || busy || !timing.validDate(value))return;
+    dialog.selected = value;
+    dialog.source = source;
+    $('#date-preview').textContent = 'Selected · '+dateLabel(value);
+    const use=$('[data-action="dialog:use-date"]');
+    use.querySelector('.product-button-label').textContent='Use '+dateLabel(value);
+    use.setAttribute('disabled','false');
+    if(source==='suggested')$('#required-on-site-calendar').setAttribute('value',value);
   }
   dateCalendarQuery.addEventListener('change',()=>{
-    for(const field of document.querySelectorAll('goa-form-item[data-timing-date]')){
-      const control=field.firstElementChild,calendar=dateMode==='calendar'&&dateCalendarQuery.matches;
-      if((control.localName==='goa-date-picker')!==calendar)replaceDateControl(field,control,document.activeElement===control);
-    }
+    for(const field of document.querySelectorAll('goa-form-item[data-timing-date]'))
+      replaceDateControl(field,document.activeElement===field.firstElementChild);
     syncDateActions();
   });
   function dateChangeValue(detail) {
@@ -4516,9 +4610,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   } = {}) => {
     if (key === 'item') options = [...new Set([...Product.furnitureItems, db.draft.item].filter(Boolean))];
     const searchable = key === 'facility' || key === 'item';
-    const placeholder = key === 'facility' ? 'Search by Facility ID or building name' : key === 'item' ? 'Search furniture items' : 'Select';
+    const placeholder = key === 'facility' ? 'Facility ID or name' : key === 'item' ? 'Search furniture items' : 'Select';
     const noresults = key === 'facility' ? 'No facilities match your search.' : 'No furniture items match your search.';
-    return `<goa-form-item class="${wide ? 'full' : ''}" label="${esc(label)}" ${required ? 'requirement="required"' : ''} helptext="${esc(help)}" id="field-${key}" data-field="${key}" ${type==='date'?'data-timing-date':''}>${options ? `<goa-dropdown name="${key}" value="${esc(db.draft[key])}" width="100%" placeholder="${placeholder}" ${searchable ? 'filterable="true" noresults="' + noresults + '"' : ''} arialabel="${esc(label)}">${options.map(v => `<goa-dropdown-item value="${esc(v)}" label="${esc(v)}" ${searchable ? `filter="${esc(v.replace(/[-/]/g, ' ') + (key === 'facility' ? ' ' + (C.facilities.find(row => row.facility === v)?.building || '') + ' ' + (C.facilities.find(row => row.facility === v)?.city || '') : ''))}"` : ''}></goa-dropdown-item>`).join('')}</goa-dropdown>` : type === 'date' ? dateControl(key,label,dateValue(key)) : type === 'textarea' ? `<goa-textarea name="${key}" value="${esc(db.draft[key])}" width="100%" maxwidth="100%" rows="4" arialabel="${esc(label)}"></goa-textarea>` : `<goa-input name="${key}" type="${type}" value="${esc(db.draft[key])}" width="100%" arialabel="${esc(label)}" debounce="0"></goa-input>`}${type==='date'?`<div class="product-date-actions">${compact(dateCalendarQuery.matches&&dateMode==='calendar'?'Enter date':'Use calendar',dateAction('date-mode',key))}${compact('Clear date',dateAction('clear-date',key),'text',dateValue(key)?'':'disabled="true"')}</div>`:''}</goa-form-item>`;
+    return `<goa-form-item class="${wide ? 'full' : ''}" label="${esc(label)}" ${required ? 'requirement="required"' : ''} helptext="${esc(help)}" id="field-${key}" data-field="${key}" ${type==='date'?'data-timing-date':''}>${options ? `<goa-dropdown name="${key}" value="${esc(db.draft[key])}" width="100%" placeholder="${placeholder}" ${searchable ? 'filterable="true" noresults="' + noresults + '"' : ''} arialabel="${esc(label)}">${options.map(v => `<goa-dropdown-item value="${esc(v)}" label="${esc(v)}" ${searchable ? `filter="${esc(v.replace(/[-/]/g, ' ') + (key === 'facility' ? ' ' + (C.facilities.find(row => row.facility === v)?.building || '') + ' ' + (C.facilities.find(row => row.facility === v)?.city || '') : ''))}"` : ''}></goa-dropdown-item>`).join('')}</goa-dropdown>` : type === 'date' ? dateControl(key,label,dateValue(key)) : type === 'textarea' ? `<goa-textarea name="${key}" value="${esc(db.draft[key])}" width="100%" maxwidth="100%" rows="4" arialabel="${esc(label)}"></goa-textarea>` : `<goa-input name="${key}" type="${type}" value="${esc(db.draft[key])}" width="100%" arialabel="${esc(label)}" debounce="0"></goa-input>`}${type==='date'?`<div class="product-date-actions">${compact(dateCalendarQuery.matches&&!manualDates.has(key)?'Enter date':'Use calendar',dateAction('date-mode',key))}${compact('Clear date',dateAction('clear-date',key),'text',dateValue(key)?'':'disabled="true"')}</div>`:''}</goa-form-item>`;
   };
   function fundingFields() {
     return `<div class="subsection product-funding-section" aria-labelledby="funding-heading"><h3 id="funding-heading" data-goa-size="heading-xs">Funding and budget</h3><div class="fields">${field('funding', 'Funding source', {
@@ -4535,13 +4629,16 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const date = new Intl.DateTimeFormat('en-CA',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(plan.date+'T12:00:00Z'));
     const earlier = timing.validDate(selected) && selected < plan.date;
     const label = target === key ? '' : key === 'dateRecycled' ? 'Recycled · ' : 'New · ';
+    const adjustment = plan.shiftedDays ? textHtml('Next open day after ' + plan.reasons.join(', ') + '.', 'p', 'body-xs') : '';
+    if (selected === plan.date) return `<div class="planning-applied">
+      <span class="suggestion-applied"><goa-icon type="checkmark" size="small" aria-hidden="true"></goa-icon>
+        ${esc(label)}${plan.weeks}-week estimate applied</span>${adjustment}</div>`;
     return `<div class="f01-planning-item">
       <div class="f01-suggested"><strong>${esc(label + date)}</strong>
         <span>${plan.weeks} ${plan.weeks===1?'week':'weeks'}</span>
       </div>
-      ${plan.shiftedDays ? textHtml('Next open day after ' + plan.reasons.join(', ') + '.', 'p', 'body-xs') : ''}
-      ${selected === plan.date ? '<span class="suggestion-applied"><goa-icon type="checkmark" size="small" aria-hidden="true"></goa-icon> Suggested date selected</span>' :
-        compact('Use suggested date', dateAction('use-planning-date', key), 'text')}
+      ${adjustment}
+      ${compact('Use suggested date', dateAction('use-planning-date', key), 'text')}
       ${earlier ? textHtml('Earlier than suggested. You can still request this date.', 'p', 'body-xs') : ''}
     </div>`;
   }
@@ -4549,12 +4646,30 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const sharedMix = key === 'date' && WORTS_INTAKE.hasBoth(db.draft);
     return sharedMix ? ['dateRecycled','dateNew'].map(planningItem).join('') : planningItem(key);
   }
+  function dateItems(key) {
+    const d = db.draft;
+    const goods = key === 'dateNew'
+      ? (d.newItem ? [{quantity:d.newQuantity, snapshot:{name:d.newItem}}] : [])
+      : (WORTS_INVENTORY.held(d) || []);
+    return goods.map(({quantity,snapshot})=>{
+      const src = snapshot.image?.src || (snapshot.photo ? 'assets/'+snapshot.photo+'.jpg' : '');
+      return `<div class="date-goods">${src?`<img src="${esc(src)}" width="56" height="56" alt="">`:icon('cube-outline','medium')}<span>${esc([quantity,snapshot.name].filter(Boolean).join(' × '))}</span></div>`;
+    }).join('');
+  }
   function requiredDateFields() {
     const source = key => `${field(key, 'Date required on site', {required:true,type:'date'})}
       <div data-planning-key="${key}">${planningItems(key)}</div>`;
     if (!timing.separate(db.draft)) return `<div class="f01-one-date">${source('date')}</div>`;
-    return `<div class="f01-source-dates">${[['dateRecycled','Recycled furniture'],['dateNew','New furniture']].map(([key,name])=>
-      `<fieldset class="f01-source-date"><legend>${name}</legend>${source(key)}</fieldset>`).join('')}</div>`;
+    const groups = [['dateRecycled','Recycled furniture'],['dateNew','New furniture']];
+    const editing = groups.find(([key])=>key===reviewDateKey);
+    if (editing && editing !== groups[0]) groups.reverse();
+    return `<div class="f01-source-dates">${groups.map(([key,name])=>{
+      const value = dateValue(key);
+      const sibling = editing && key !== reviewDateKey && timing.validDate(value);
+      const control = sibling ? `<div class="date-kept"><time datetime="${esc(value)}">${esc(value)}</time>
+        ${compact('Edit both dates', 'edit-both-dates:' + key)}</div>` : source(key);
+      return `<fieldset class="f01-source-date"><legend>${name}</legend><div class="timing-pair"><div data-date-items="${key}">${dateItems(key)}</div><div>${control}</div></div></fieldset>`;
+    }).join('')}</div>`;
   }
   function dateEntry() {
     const split = timing.separate(db.draft);
@@ -4568,7 +4683,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     return `${mode}${legacy}<div id="f01-required-fields">${requiredDateFields()}</div>`;
   }
   function timingSection() {
-    const note = `<div class="subsection">${field('timingNote','Timing explanation (optional)',{wide:true,help:'Include access restrictions or dates that can change.'})}</div>`;
+    const note = `<goa-details class="timing-note" heading="Add access restrictions or a timing note" maxwidth="100%" ${db.draft.timingNote?'open="true"':''}>${field('timingNote','Timing note (optional)',{type:'textarea',wide:true})}</goa-details>`;
     return formSection('timing','06','Timing','',`<div id="date-entry">${dateEntry()}</div>${planningGuidance()}${note}`);
   }
   function planningGuidance() {
@@ -4577,9 +4692,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const calendar = policy.closureCalendar;
     return `<div id="date-planning" class="f01-planning">
       <p class="f01-timing-note">${policy.status==='provisional'?'Provisional estimates. ':''}${calendar.status==='configured'?'Configured closures applied.':'Closures haven’t been checked.'} Delivery is confirmed separately.</p>
-      <goa-details heading="Planning rules and calendar" maxwidth="100%">
-        <p>${esc(policy.source)}</p><p>${esc(calendar.source)} · ${esc(policy.revision)}</p>
-      </goa-details></div>`;
+      </div>`;
   }
   function refreshSuggestions() {
     for (const node of document.querySelectorAll('[data-planning-key]')) {
@@ -4620,10 +4733,21 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       wide: true,
       help: 'Include any other requirements, such as matching existing finishes.'
     })}</div></div>`);
-    return formSection('furniture', '05', 'Furniture requirement', '', `<goa-form-item id="field-item" data-field="item" label="Select furniture" requirement="required"><div id="inventory-primary-slot" tabindex="-1"></div></goa-form-item>${WORTS_INTAKE.inScope(db.draft) && WORTS_INTAKE.canAddPurchase(db.draft) ? `<div class="subsection"><h3>New furniture</h3><div class="fields">${field('newItem','Item to buy',{required:WORTS_INTAKE.buys(db.draft),help:'For example, a meeting table.'})}${field('newQuantity','Quantity to buy',{type:'number',required:WORTS_INTAKE.buys(db.draft)})}</div></div>` : ''}<div class="subsection inventory-request-notes"><goa-details heading="Request title and notes"><div class="fields">${field('title', 'Request title', {required:true,wide:true,help:'Suggested from the selected furniture and location. You can edit it.'})}${field('description', 'Additional information (optional)', {type:'textarea',wide:true,help:'Include any other requirements, such as matching existing finishes.'})}${field('preferenceNote', 'Recycled preference note (optional)', {wide:true,help:'Can you accept fewer items or buy the rest new?'})}</div></goa-details></div>`);
+    return formSection('furniture', '05', 'Furniture requirement', '', `<goa-form-item id="field-item" data-field="item" label="Select furniture" requirement="required"><div id="inventory-primary-slot" tabindex="-1"></div></goa-form-item>${WORTS_INTAKE.inScope(db.draft) && WORTS_INTAKE.canAddPurchase(db.draft) ? `<div class="subsection"><h3>New furniture</h3><div class="fields">${field('newItem','Item to buy',{required:WORTS_INTAKE.buys(db.draft),help:'For example, a meeting table.'})}${field('newQuantity','Quantity to buy',{type:'number',required:WORTS_INTAKE.buys(db.draft)})}</div></div>` : ''}<div class="subsection inventory-request-notes">${field('title','Request title',{required:true,wide:true})}<goa-details heading="Additional information and preferences" maxwidth="100%" ${db.draft.description || db.draft.preferenceNote ? 'open="true"' : ''}><div class="fields">${field('description', 'Additional information (optional)', {type:'textarea',wide:true,help:'Include any other requirements, such as matching existing finishes.'})}${field('preferenceNote', 'Recycled preference note (optional)', {wide:true,help:'Can you accept fewer items or buy the rest new?'})}</div></goa-details></div>`);
   }
   function detailsPage() {
-    return creation(2, `${formSection('requester', '01', 'Requester', '', `<div class="fields">${field('ministry', 'Ministry', {
+    const key=detailErrors()[0]?.[0];
+    const start=key && C.guideTopics.find(topic=>topic.keys.includes(key));
+    const next=key?.startsWith('inventoryQuantity-') || ['newItem','newQuantity'].includes(key) ? 'furniture' :
+      ['dateRecycled','dateNew'].includes(key) ? 'timing' : start?.id;
+    const goTo={requester:'Requester',location:'Receiving location',contacts:'On-site contacts',
+      classification:'Classification', furniture:'Furniture',timing:'Timing'}[next];
+    const resume=db.saved && !editReturn ? `<div class="draft-summary">
+        <div><span>Saved draft · ${esc(fmt(db.saved))}</span>
+          <strong>${esc(WORTS_REQUEST_CARD.cardTitle(db.draft))}</strong></div>
+        ${goTo ? compact('Go to '+goTo,'jump:'+next,'text') : ''}
+      </div>`:'';
+    return creation(2, `${resume}${formSection('requester', '01', 'Requester', '', `<div class="fields">${field('ministry', 'Ministry', {
       required: true
     })}${field('name', 'Accommodations Contact', {
       required: true
@@ -4633,7 +4757,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     })}${field('phone', 'Phone', {
       required: true,
       type: 'tel'
-    })}</div>`)}${formSection('location', '02', 'Receiving location', '', `<div class="fields">${field('facility', 'Facility / Facility ID', {
+    })}</div>`)}${formSection('location', '02', 'Receiving location', '', `<div class="fields">${field('facility', 'Facility', {
       required: true,
       options: C.facilities.map(f => f.facility),
       wide: true,
@@ -4651,7 +4775,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     })}</div><div class="subsection"><goa-checkbox name="twoBuildings" text="This work involves two buildings" checked="${!!db.draft.twoBuildings}"></goa-checkbox><div id="origin" ${db.draft.twoBuildings ? '' : 'hidden'}>${field('origin', 'Origin building and address', {
       required: true,
       wide: true
-    })}</div></div>`)}${formSection('contacts', '03', 'On-site contacts', '', `<div class="fields">${field('site', 'Site Contact', {
+    })}</div></div>`)}${formSection('contacts', '03', 'On-site contacts', '', `<div class="site-contact-action">${compact('Use my details', 'use-my-details')}</div><div class="fields">${field('site', 'Site Contact', {
       required: true,
       help: db.draft.name ? 'Who can meet the team at this location?' : ''
     })}${field('sitePhone', 'Site Contact phone', {
@@ -4661,7 +4785,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       type: 'email'
     })}</div><div class="alternate-contact"><goa-details heading="Alternate contact (recommended)" maxwidth="100%"${db.draft.alternate || db.draft.alternatePhone ? ' open="true"' : ''}><div class="fields">${field('alternate', 'Alternate Contact')}${field('alternatePhone', 'Alternate Contact phone', {
       type: 'tel'
-    })}</div></goa-details></div>`)}${formSection('classification', '04', 'Classification', '', `<div class="selection-summary"><div><small data-goa-size="body-xs" data-goa-color="secondary">Request type</small><strong>${esc(db.draft.category)} <span> / </span> ${esc(db.draft.subtype)}</strong></div>${compact('Edit request type', 'edit:1')}</div><div class="fields">${[['priority', 'Priority'], ['reason', 'Request Reason'], ['existing', 'Existing Furniture'], ['space', 'Space Change']].map(([k, l]) => field(k, l, {
+    })}</div><div class="alternate-remove" ${db.draft.alternate || db.draft.alternatePhone ? '' : 'hidden'}>${compact('Remove alternate contact','remove-alternate')}</div></goa-details></div>`)}${formSection('classification', '04', 'Classification', '', `<div class="selection-summary"><div><small data-goa-size="body-xs" data-goa-color="secondary">Request type</small><strong>${esc(db.draft.category)} <span> / </span> ${esc(db.draft.subtype)}</strong></div>${compact('Edit request type', 'edit:1')}</div><div class="fields">${[['priority', 'Priority'], ['reason', 'Request Reason'], ['existing', 'Existing Furniture'], ['space', 'Space Change']].map(([k, l]) => field(k, l, {
       options: C.intakeOptions[k]
     })).join('')}</div>${fundingFields()}`)}${furnitureRequirement()}${timingSection()}${actions(2)}`);
   }
@@ -4704,17 +4828,27 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
     const reserveActions=loading||adding;
     const pendingActions=reserveActions?`<span class="file-action-reserve" aria-hidden="true" inert>${(readonly?['Preview','Download']:['Preview','Download','Replace']).map(label=>`<goa-button type="text" size="compact" disabled="true">${label}</goa-button>`).join('')}</span><span class="file-action-current">${controls||skeleton}</span>`:controls;
-    return `<div class="file product-upload-card" role="group" aria-label="Attachment: ${esc(f.name)}" data-file-id="${esc(f.id)}" data-file-readonly="${readonly}" data-file-state="${state}" data-file-operation="${operation}"><div class="product-upload-card-frame"><goa-icon class="file-card-icon" type="${fileIcon(f)}" size="xlarge" ariahidden="true"></goa-icon><div class="file-info"><div class="file-card-name">${textHtml(f.name,'div','body-m')}</div><div class="file-card-meta">${textHtml(fileSize(f.size||0),'span','body-s','secondary')}${textHtml(savedLabel,'span','body-xs','secondary')}</div>${f.error?`<div class="file-card-error">${icon('warning')}<span>${esc(f.error)}</span></div>`:''}<div class="file-availability" tabindex="-1" role="status">${textHtml(availability,'span','body-xs','secondary')}</div>${filePurpose(f,readonly)}${f.replacesId?textHtml('Replacement candidate · the previous successful file is retained until this succeeds.','div','body-xs','secondary'):''}</div>${removal?`<div class="file-card-removal">${removal}</div>`:''}${controls||reserveActions?`<div class="actions file-actions ${reserveActions?'is-loading':''}" role="group" aria-label="File actions for ${esc(f.name)}">${pendingActions}</div>`:''}</div></div>`;
+    return `<div class="file product-upload-card" role="group" aria-label="Attachment: ${esc(f.name)}" data-file-id="${esc(f.id)}" data-file-readonly="${readonly}" data-file-state="${state}" data-file-operation="${operation}"><div class="product-upload-card-frame"><goa-icon class="file-card-icon" type="${fileIcon(f)}" size="xlarge" ariahidden="true"></goa-icon><div class="file-info"><div class="file-card-name">${textHtml(f.name,'div','body-m')}</div><div class="file-card-meta">${textHtml(fileSize(f.size||0),'span','body-s','secondary')}${textHtml(savedLabel,'span','body-xs','secondary')}</div>${f.error?`<div class="file-card-error">${icon('warning')}<span>${esc(f.error)}</span></div>`:''}<div class="file-availability" tabindex="-1" role="status">${textHtml(availability,'span','body-xs','secondary')}</div>${readonly?filePurpose(f,true):''}${f.replacesId?textHtml('Replacement candidate · the previous successful file is retained until this succeeds.','div','body-xs','secondary'):''}</div>${!readonly?filePurpose(f,false):''}${removal?`<div class="file-card-removal">${removal}</div>`:''}${controls||reserveActions?`<div class="actions file-actions ${reserveActions?'is-loading':''}" role="group" aria-label="File actions for ${esc(f.name)}">${pendingActions}</div>`:''}</div></div>`;
   }
   function filesList(files,readonly=false) {
     return files.length?files.map(file=>fileRow(file,readonly)).join(''):`<div class="empty-files">${icon('document-outline')}<span>No files added.</span></div>`;
   }
   function attachmentsPage() {
-    return creation(3, `<section class="upload-section"><div class="section-head"><h2 data-goa-size="heading-s">Request attachments</h2></div><goa-form-item id="field-files" data-field="files"><goa-file-upload-input maxfilesize="10MB" testid="request-upload"></goa-file-upload-input></goa-form-item><p class="section-note" data-goa-size="body-xs" data-goa-color="secondary">Files stay in this browser.</p><div class="file-list-head"><h3 data-goa-size="heading-xs">Files added</h3><span id="file-count">${db.draft.files.length}</span></div><div id="files">${filesList(db.draft.files)}</div></section><div class="secondary-reference"><goa-details heading="Applicable furniture attachment guidance"><p data-goa-size="body-s">${esc(C.guide[4][1])}</p></goa-details></div>${actions(3)}`);
+    // GOA binds the file handler on mount. Keep the same input when a
+    // second file is added, even if the device rotates or gets resized.
+    const touch = matchMedia('(max-width: 623px) and (pointer: coarse) and (not (any-pointer: fine))').matches;
+    return creation(3, `<section class="upload-section" aria-label="Supporting files">
+      <goa-form-item id="field-files" data-field="files" label="Supporting files" requirement="optional">
+        <goa-file-upload-input variant="${touch?'button':'dragdrop'}" maxfilesize="10MB" testid="request-upload"></goa-file-upload-input>
+      </goa-form-item>
+      <p class="section-note" data-goa-size="body-xs" data-goa-color="secondary">Files stay in this browser.</p>
+      <div class="file-list-head"><h3 data-goa-size="heading-xs">Files added</h3><span id="file-count">${db.draft.files.length}</span></div>
+      <div id="files">${filesList(db.draft.files)}</div>
+    </section><div class="secondary-reference"><goa-details heading="Which files help?"><p data-goa-size="body-s">${esc(C.guide[4][1])}</p></goa-details></div>${actions(3)}`);
   }
   const rows = ui.rows;
   function review(d, readonly = false) {
-    const section = (key, title, step, body) => `<section class="verification-section">
+    const section = (key, title, step, body) => `<section class="verification-section" data-review-group="${key}">
       <div class="section-head">
         <h2 id="review-${key}" tabindex="-1" data-goa-size="heading-s">${title}</h2>
         ${readonly ? '' : compact('Edit', 'edit:' + step + ':' + key, 'text', `arialabel="Edit ${title}"`)}
@@ -4726,11 +4860,11 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const held = WORTS_INVENTORY.held(d);
     const supplied = (held || []).map(line => ({ ...line.snapshot, quantity: Number(line.quantity) }));
     const facts = FurnitureDemo.submittedFacts({facts:{items:supplied}}, d);
-    const items = facts.items?.length ? FurnitureView.requestedItems(facts.items, d) :
+    const items = facts.items?.length ? FurnitureView.requestedItems(facts.items, d, !readonly) :
       provided([['Item','item'],['Quantity','quantity'],['Manufacturer','manufacturer'],['Recycled preference','preference'],
         ...(d.subtype === 'Combination' && WORTS_INTAKE.canAddPurchase(d) ? [['New furniture','newItem'],['Quantity to buy','newQuantity']] : [])]);
     const dates = facts.items?.length && timing.separate(d) ? '' :
-      `<dl>${timing.requiredRows(d).map(([label,value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')}</dl>`;
+      `<dl>${timing.active(d).map(key => `<dt>${esc(timing.labels[key])}</dt><dd>${esc(timing.value(d,key)||'Not provided')}${readonly ? '' : compact('Edit date', 'edit-date:' + key, 'text', `arialabel="Edit ${esc(timing.labels[key])}"`)}</dd>`).join('')}</dl>`;
     const notes = provided([['Preference note','preferenceNote'],['Timing explanation','timingNote'],['Additional information','description']]);
     const files = d.files.filter(file => file.state === 'Simulated upload successful');
     const classification = provided([['Priority','priority'],['Request reason','reason'],['Existing furniture','existing'],['Space change','space']]);
@@ -4739,15 +4873,15 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const contact = [d.site,d.sitePhone,d.siteEmail].filter(Boolean).map(esc).join(' · ');
     const alternate = [d.alternate,d.alternatePhone].filter(Boolean).map(esc).join(' · ');
     return [
-      section('furniture', 'Furniture requirement and timing', 2, `<p class="verification-title">${esc(d.title)}</p>
+      section('furniture', 'Furniture and dates', 2, `<p class="verification-title">${esc(d.title)}</p>
         ${items}${dates}${notes}`),
-      section('location', 'Receiving location and contacts', 2,
+      section('location', 'Delivery location and contacts', 2,
         `<address class="verification-location"><strong>${esc([d.building,d.floor].filter(Boolean).join(' · '))}</strong>
         <span>${esc([d.address,d.city,d.postal].filter(Boolean).join(', '))}</span></address>
         <dl><dt>Facility ID</dt><dd>${esc(d.facility)}</dd>
         ${d.twoBuildings ? `<dt>Origin</dt><dd>${esc(d.origin)}</dd>` : ''}
         <dt>Site Contact</dt><dd>${contact}</dd>${alternate ? `<dt>Alternate contact</dt><dd>${alternate}</dd>` : ''}</dl>`),
-      section('attachments', 'Included attachments', 3, filesList(files, true)),
+      section('attachments', 'Attachments', 3, filesList(files, true)),
       section('classification', 'Request type and classification', 1,
         `<p>${esc([d.category,d.subtype].filter(Boolean).join(' / '))}</p>${classification}
         <div class="subsection product-budget-review"><div class="section-head"><h3 data-goa-size="heading-xs">Funding and budget</h3>
@@ -4758,7 +4892,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     ].join('<goa-divider></goa-divider>');
   }
   function reviewPage() {
-    return creation(4, `<div class="review-sections">${review(db.draft)}</div>
+    return creation(4, `<div class="review-sections review-editable">${review(db.draft)}</div>
       <p class="section-note" data-goa-size="body-xs" data-goa-color="secondary">Demo only. Submitting creates a work order in this browser. Nothing goes to Infrastructure.</p>${actions(4)}`);
   }
   function noOrderPage() {
@@ -4770,63 +4904,74 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       accepted = !!(Product?.enabled && o.serviceReceipt),
       demo = o.submission?.mode === 'demo',
       submitted = accepted || demo;
-    const receipt = {
-      time: fmt(o.submitted),
-      status: demo ? 'Submitted' : accepted ? 'Awaiting initial review' : 'Submission pending',
-      owner: submitted ? 'FRC queue' : 'Not assigned'
-    };
+    const receiptTime = fmt(o.submitted);
     return `${breadcrumb('Submission')}
-      <goa-callout class="receipt-banner" type="${submitted?'success':'information'}" arialive="off" maxwidth="100%">
+      <header class="receipt-banner">
         <div class="verification-receipt">
           <h1 data-goa-size="heading-l">${submitted ? 'Request submitted' : 'Request saved'}</h1>
-          <p><strong>${esc(REF)}</strong> · ${demo ? 'Queued for initial review in this demo.' : submitted ? 'Sent to the FRC queue for initial review.' : 'Submission pending. The request service is offline.'}</p>
-          ${demo ? '<p class="verification-demo">This work order stays in this browser. No live request was sent.</p>' : ''}
+          <p><strong>${esc(REF)}</strong> · ${esc(receiptTime)}</p>
+          <goa-link id="open-submitted-order" trailingicon="arrow-forward"><a href="${requestHref(REF)}">Open work order</a></goa-link>
         </div>
-      </goa-callout>
+        <goa-callout type="${submitted?'success':'information'}" heading="${submitted ? 'Awaiting initial review' : 'Submission pending'}" emphasis="low" arialive="off" maxwidth="100%">
+          ${demo ? 'FRC queue · Demo only. No live request was sent.' : submitted ? 'Sent to the FRC queue.' : 'The request service is offline. No owner has been assigned.'}
+        </goa-callout>
+      </header>
       <div id="feedback" class="notice" role="status"></div>
       <div class="receipt-layout"><div>
         <div class="section-head"><h2 data-goa-size="heading-s">Request details</h2>
           <small data-goa-size="body-xs" data-goa-color="secondary">Read-only snapshot</small></div>
         <div class="review-sections">${review(o.snapshot, true)}</div></div>
-        <aside class="receipt-aside"><h2 data-goa-size="heading-xs">Your receipt</h2>
-          ${rows(receipt, [[submitted ? 'Submitted' : 'Saved', 'time'], ['Initial owner', 'owner']])}
-          ${!demo ? rows(receipt, [[submitted ? 'Stage at submission' : 'Stage when saved', 'status']]) : ''}
-          <div class="actions">${btn('Back to Dashboard', 'dashboard', 'primary')}${btn('View in My Requests', 'requests', 'secondary')}${compact('Export request data (JSON)', 'download-snapshot')}</div>
+        <aside class="receipt-aside"><h2 data-goa-size="heading-xs">Receipt actions</h2>
+          <div class="actions">${btn('Back to Dashboard', 'dashboard', 'secondary')}${btn('View in My Requests', 'requests', 'secondary')}${compact('Export request data (JSON)', 'download-snapshot')}</div>
         </aside></div>`;
   }
-  function requestRows() {
-    return Product.searchRecords(requestScope==='attention').filter(row => !row.draft);
-  }
-  function requestTableRows(items = requestRows()) {
-    return items.map(r => {
-      const s = WORTS_REQUEST_STATUS.forReference(r.reference);
-      return `<tr role="row" data-request-row data-grid="row" data-reference="${esc(r.reference)}" data-stage="${esc(s.stage)}" data-updated="${esc(s.updatedAt)}">
-        <td role="cell" data-grid="cell">
-          ${requestLink(r.reference, r.reference === REF && db.order?.unread, r.action)}
-          ${textHtml(r.shortTitle, 'div', 'body-s')}
-          <div class="f02-list-context">${WORTS_REQUEST_STATUS.people(s)}</div>
-        </td>
-        <td role="cell" data-grid="cell">${textHtml(r.location, 'div', 'body-xs', 'secondary')}</td>
-        <td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.badges(s, {task:!!r.action,table:true})}</td>
-        <td role="cell" data-grid="cell">${WORTS_REQUEST_STATUS.updated(s,false,false)}</td>
-      </tr>`;
-    }).join('');
-  }
   function requestsPage() {
-    return `<div class="header-row">${pageHead('My Requests')}${btn('Create Work Order', 'create', 'primary')}</div><div id="feedback" class="notice" role="status"></div>${""}<section class="request-filters" aria-label="Find requests"><goa-form-item label="Search work orders"><goa-input name="requestSearch" type="search" value="${esc(requestQuery)}" placeholder="Reference, title or location" width="100%" arialabel="Search work orders" debounce="0"></goa-input></goa-form-item><goa-form-item label="Stage"><goa-dropdown name="requestStage" value="${requestStage}" width="100%" arialabel="Filter by stage"><goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${(Product?.enabled ? ['Submitted', 'Reviewing', 'Fulfilling', 'Closed'] : ['Submission pending', 'Reviewing', 'Closed']).map(v => `<goa-dropdown-item value="${v}" label="${v}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item><goa-form-item label="Sort"><goa-dropdown name="requestSort" value="${requestSort}" width="100%" arialabel="Sort requests"><goa-dropdown-item value="updated" label="Recently updated"></goa-dropdown-item><goa-dropdown-item value="reference" label="Reference number"></goa-dropdown-item></goa-dropdown></goa-form-item></section>
-      <goa-checkbox name="requestAttention" text="Only show my pending actions" checked="${requestScope==='attention'}" mb="m"></goa-checkbox>
-      <div class="results-summary"><h2 data-goa-size="heading-s">Your requests</h2><p id="search-feedback" role="status" data-goa-size="body-s"></p>${compact('Clear filters', 'clear-filters')}</div><div class="table-wrap requests-table-region" tabindex="0" aria-label="Requests"><table><thead><tr><th>Work order</th><th>Location</th><th>Stage and next step</th><th>Updated</th></tr></thead><tbody></tbody></table></div><goa-pagination id="request-pagination" pagenumber="1" itemcount="0" perpagecount="${requestPerPage}" variant="links-only" mt="l"></goa-pagination><div id="no-results" class="empty-results" hidden><h3 data-goa-size="heading-xs">No matching work orders</h3>${btn('Clear search and filters', 'clear-filters', 'secondary')}</div>`;
+    return `<div class="header-row">${pageHead('My Requests')}${WORTS_DASHBOARD.createButton()}</div>
+      <div id="feedback" class="notice" role="status"></div>
+      <div id="list-scopes" class="queue-scopes" role="group" aria-label="Request views"></div>
+      <section class="request-filters" aria-label="Find requests"><goa-form-item label="Search work orders"><goa-input name="requestSearch" type="search" value="${esc(requestQuery)}" placeholder="Number, title or location" width="100%" arialabel="Search work orders" debounce="0"></goa-input></goa-form-item><goa-form-item label="Stage"><goa-dropdown name="requestStage" value="${requestStage}" width="100%" arialabel="Filter by stage"><goa-dropdown-item value="all" label="All stages"></goa-dropdown-item>${(Product?.enabled ? ['Submitted', 'Reviewing', 'Fulfilling', 'Closed'] : ['Submission pending', 'Reviewing', 'Closed']).map(v => `<goa-dropdown-item value="${v}" label="${v}"></goa-dropdown-item>`).join('')}</goa-dropdown></goa-form-item><goa-form-item label="Sort"><goa-dropdown name="requestSort" value="${requestSort}" width="100%" arialabel="Sort requests"><goa-dropdown-item value="updated" label="Recently updated"></goa-dropdown-item><goa-dropdown-item value="reference" label="Reference number"></goa-dropdown-item></goa-dropdown></goa-form-item></section>
+      <div class="results-summary">
+        <p id="search-feedback" role="status" data-goa-size="body-s"></p>
+        <div class="queue-tools">${compact('Clear filters', 'clear-filters')}<button type="button" id="unread-filter" class="queue-unread" aria-pressed="false" data-action="list-scope:unread"></button></div>
+      </div>
+      <div class="table-wrap requests-table-region" tabindex="0" aria-label="Requests"><table><thead><tr>
+        <th>Work order</th><th>Summary</th><th>Assigned to</th><th>Stage</th><th id="queue-time-heading">Updated</th>
+        <th><span class="sr-only">Details</span></th></tr></thead><tbody></tbody></table></div><goa-pagination id="request-pagination" pagenumber="1" itemcount="0" perpagecount="${requestPerPage}" variant="links-only" mt="l"></goa-pagination><div id="no-results" class="empty-results" hidden><h3 data-goa-size="heading-xs">No matching work orders</h3><goa-button id="wider-search" data-action="list-scope:wider" type="primary" hidden></goa-button>${btn('Clear search and filters', 'clear-filters', 'secondary')}</div>`;
   }
   function filterRequests() {
     if (!Product?.enabled) for (const control of document.querySelectorAll('goa-dropdown[name="requestStage"],goa-dropdown[name="requestSort"]')) if (control.getAttribute('size') !== 'compact') control.setAttribute('size', 'compact');
-    const matches = requestRows().filter(row => (requestScope==='all'||requestScope==='active'&&row.stage!=='Closed'||requestScope==='attention'&&row.attention||requestScope==='closed'&&row.stage==='Closed')&& Product.matchesRequest(row,requestQuery) && (requestStage === 'all' || row.stage === requestStage)).sort((a, b) => requestSort === 'reference' ? a.reference.localeCompare(b.reference) : Date.parse(b.updated) - Date.parse(a.updated) || a.reference.localeCompare(b.reference));
-    if (!requestSortExplicit) Product.prioritizeExactReference(matches,requestQuery);
-    const scopeTitle = {all:'Your requests',active:'Active requests',attention:'Needs your attention',closed:'Closed requests'}[requestScope];
-    const resultsHeading = document.querySelector('.results-summary goa-text[as="h2"],.results-summary h2');
-    if (resultsHeading) {
-      resultsHeading.textContent = scopeTitle;
-      resultsHeading.hidden = requestScope === 'all';
-    }
+    const rows=Product.searchRecords(requestScope==='attention');
+    const submitted=rows.filter(row=>!row.draft);
+    const allQueries=rows.filter(row=>Product.matchesRequest(row,requestQuery));
+    const inView=row=>{
+      if(requestScope==='drafts')return row.draft;
+      if(requestScope==='all')return !row.draft||!!requestQuery.trim();
+      if(row.draft)return false;
+      if(requestScope==='unread')return row.unread;
+      if(requestScope==='attention')return row.attention;
+      if(requestScope==='closed')return row.stage==='Closed';
+      return row.stage!=='Closed'&&(requestScope!=='others'||!row.attention);
+    };
+    const matches=allQueries.filter(row=>inView(row)&&(requestStage==='all'||row.stage===requestStage))
+      .sort((a,b)=>requestSort==='reference'?a.reference.localeCompare(b.reference):
+        Date.parse(b.updated)-Date.parse(a.updated)||a.reference.localeCompare(b.reference));
+    if(!requestSortExplicit)Product.prioritizeExactReference(matches,requestQuery);
+    const scopes=[['all','All requests',submitted.length],
+      ['attention','Needs you',submitted.filter(r=>r.attention).length],
+      ['drafts','Drafts',rows.length-submitted.length]];
+    const extra={active:'Active',others:'With others',closed:'Closed'}[requestScope];
+    if(extra)scopes.push([requestScope,extra,submitted.filter(inView).length]);
+    const group=$('#list-scopes'),focused=group.contains(document.activeElement);
+    group.innerHTML=scopes.map(([key,label,count])=>WORTS_DASHBOARD.countButton(key,label,count,requestScope,`data-action="list-scope:${key}"`)).join('');
+    if(focused)group.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    const unread=$('#unread-filter'),count=submitted.filter(row=>row.unread).length;
+    unread.hidden=!count&&requestScope!=='unread';
+    unread.textContent=`Unread updates · ${count}`;
+    unread.dataset.action=requestScope==='unread'?'list-scope:all':'list-scope:unread';
+    unread.setAttribute('aria-pressed',String(requestScope==='unread'));
+    $('#queue-time-heading').textContent=requestScope==='attention'?'Action':'Updated';
+    $('goa-dropdown[name="requestStage"]').closest('goa-form-item').hidden=requestScope==='drafts';
+    $('.request-filters').classList.toggle('draft-filter',requestScope==='drafts');
     const clear = document.querySelector('.results-summary [data-action="clear-filters"]');
     const filtered = requestScope !== 'all' || requestQuery.trim() || requestStage !== 'all' || requestSortExplicit;
     if (clear) clear.hidden = !filtered || !matches.length;
@@ -4836,11 +4981,11 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const start = (requestListPage - 1) * requestPerPage,
       body = $('.requests-table-region tbody');
     if (body) {
-      body.innerHTML = requestTableRows(matches.slice(start, start + requestPerPage));
+      body.innerHTML = matches.slice(start,start+requestPerPage).map(r=>WORTS_DASHBOARD.listRow(r,requestScope==='attention',!!requestQuery.trim())).join('');
       ui.enhance(body);
     }
     const cards = $('.requests-card-region');
-    if (cards) { cards.innerHTML = Product.recordCards(matches.slice(start, start + requestPerPage)); ui.enhance(cards); }
+    if (cards) { cards.innerHTML = matches.slice(start,start+requestPerPage).map(r=>r.draft?WORTS_DASHBOARD.draftRow({...r.draftCard,match:requestQuery.trim()&&r}):WORTS_DASHBOARD.listCard(r)).join(''); ui.enhance(cards); }
     const pagination = $('#request-pagination');
     if (pagination) {
       pagination.hidden = total <= requestPerPage;
@@ -4861,9 +5006,10 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
     const summary = $('#search-feedback');
     if (summary) {
+      summary.setAttribute('aria-label',`Page ${requestListPage} of ${pages}`);
       summary.classList.toggle('sr-only', !total);
       summary.textContent = pages > 1
-        ? `Showing ${start + 1}–${Math.min(start + requestPerPage, total)} of ${total} requests · Page ${requestListPage} of ${pages}`
+        ? `${start+1===total?total:`${start+1}–${Math.min(start+requestPerPage,total)}`} of ${total} requests`
         : total === 0 ? '0 matching work orders' : total === 1 ? '1 request' : total + ' requests';
     }
     const empty = $('#no-results');
@@ -4874,8 +5020,11 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         ? 'No requests need your attention' : filtered ? 'No matching work orders' : 'No work orders yet';
       empty.querySelector('[data-action="clear-filters"]').hidden = !filtered;
     }
-    const drafts = $('#main .product-drafts');
-    if (drafts) drafts.hidden = requestScope === 'attention';
+    const wider=$('#wider-search');
+    if(wider){
+      wider.hidden=!requestQuery.trim()||!allQueries.length||!!total;
+      wider.textContent=`See ${allQueries.length} ${allQueries.length===1?'match':'matches'} across all requests`;
+    }
     try {
       localStorage.setItem(KEY + ':request-list', JSON.stringify({
         query: requestQuery,
@@ -4891,10 +5040,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     return Product.dashboard(db);
   }
   function helpPage() {
-    const guide=window.WORTS_FRC ? '' : `<section class="workspace-guide-action">
-      <h2 data-goa-size="heading-s">Workspace guide</h2>
-      <goa-button id="f17-replay" type="secondary" size="compact">Replay five-step guide</goa-button>
-    </section>`;
+    const staff=!!window.WORTS_FRC;
+    const guide=staff?'':'<goa-button id="f17-replay" type="text" size="compact" leadingicon="play-circle">Replay five-step guide</goa-button>';
+    const draft=staff?null:Product.searchRecords().find(row=>row.contactMissing);
     const topics=[
       ['Who is the requester?', 'The requester submits the work order and coordinates with the furniture team. You can do this on someone else’s behalf.'],
       ['Who should I list as the site contact?', 'Choose someone who can arrange access to the floor or room. Add a backup if you have one. The person who reviews the proposal may be different.'],
@@ -4903,31 +5051,53 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       ['Which date should I enter?', 'Enter the date the furniture is needed on site. If recycled and new items are needed on different days, enter a date for each. Only a confirmed delivery date is a booking.'],
       ['What should I attach?', 'A floor plan shows where items go. A photo shows the room or an existing item. Label each file with its purpose. For ergonomic requests, check the required documents in your request checklist.']
     ];
-    return pageHead('Help') + `<div class="workspace-help">
-      ${guide}
-      <section><h2 data-goa-size="heading-s">Furniture request checklist</h2>
-        <div class="workspace-questions">${topics.map(([question,answer]) =>
-          `<goa-details heading="${esc(question)}" maxwidth="100%">${textHtml(answer)}</goa-details>`).join('')}
-        </div>
-        ${btn('Download checklist', 'checklist-pdf', 'secondary')}
-      </section>
-      <section><h2 data-goa-size="heading-s">Storage and connections</h2>
-      ${textHtml('This demo uses sample records and saves your work in this browser. It does not send email or connect to government services.')}</section>
-    </div>`;
+    return `<div class="workspace-guide-action">${pageHead('Get help')}${guide}</div>
+      <div class="workspace-help">
+        <section><h2 data-goa-size="heading-s">Who goes on the request?</h2>
+          <div class="help-roles">${topics.slice(0,2).map(([,answer],i)=>
+            `<div><strong>${i?'On-site contact':'Requester'}</strong>${textHtml(answer,'p','body-s')}</div>`).join('')}</div>
+          ${draft?`<goa-link leadingicon="pencil"><a href="${esc(draft.href)}">Add a contact to ${esc(draft.shortTitle)} (${esc(draft.reference)})</a></goa-link>`:''}
+          <div class="workspace-questions">${topics.slice(2).map(([question,answer]) =>
+            `<goa-details heading="${esc(question)}" maxwidth="100%">${textHtml(answer)}</goa-details>`).join('')}
+          </div>
+        </section>
+        <aside>
+          <h2 data-goa-size="heading-xs">Go to a task</h2>
+          <div class="help-links">
+            ${staff?'':compact('Create a work order','create','text')}
+            <goa-link><a href="#/requests">${staff?'Open request queue':'Find a request'}</a></goa-link>
+            ${compact('Download checklist','checklist-pdf','text')}
+          </div>
+          <h2 data-goa-size="heading-xs">Storage and connections</h2>
+          ${textHtml('This demo uses sample records and saves your work in this browser. It does not send email or connect to government services.','p','body-s')}
+        </aside>
+      </div>`;
   }
   const reportedFields = new Set();
   function detailErrors(d = db.draft) {
     const errors = [], held = window.WORTS_INVENTORY.held(d);
-    for (const key of ['name', 'ministry', 'email', 'phone', 'facility', 'building', 'city', 'address', 'postal', 'floor', 'site', 'sitePhone', 'item', 'quantity', 'title', 'date', ...(d.twoBuildings ? ['origin'] : [])]) if (!((key === 'quantity' && held) || (key === 'date' && timing.separate(d))) && !String(d[key] || '').trim()) errors.push([key, 'Enter ' + (fieldLabels[key] || key) + '.']);
-    if (held) {
-      for (const line of held) if (!/^[1-9]\d*$/.test(String(line.quantity))) errors.push(['inventoryQuantity-'+line.id, 'Enter a positive whole quantity for '+line.snapshot.name+'.']);
-      if (!held.length) {
-        const at=errors.findIndex(e=>e[0]==='item'); if(at>=0)errors[at][1]='Choose furniture from the inventory.';
+    const inventory = d.category==='Furniture' && WORTS_INTAKE.inventoryRoute(d);
+    const required = ['name','ministry','email','phone','facility',
+      ...(d.facility ? ['building','city','address','postal'] : []),'floor',
+      ...(d.twoBuildings ? ['origin'] : []),'site','sitePhone',
+      ...(inventory ? [] : ['item','quantity'])];
+    for (const key of required) {
+      if (!String(d[key] || '').trim()) errors.push([key,'Enter ' + fieldLabels[key] + '.']);
+    }
+    // The picker owns both item and quantity. A legacy saved requirement can
+    // still be used without rebuilding the person's order from the catalogue.
+    if (inventory) {
+      const saved = !held && d.item?.trim() && /^[1-9]\d*$/.test(String(d.quantity));
+      if (!saved && !held?.length) {
+        errors.push(['item','Choose furniture from the inventory.']);
       }
+      for (const line of held || []) if (!/^[1-9]\d*$/.test(String(line.quantity))) errors.push(['inventoryQuantity-'+line.id, 'Enter a positive whole quantity for '+line.snapshot.name+'.']);
     }
     if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) errors.push(['email', 'Enter a valid requester email.']);
     if (d.siteEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.siteEmail)) errors.push(['siteEmail', 'Enter a valid Site Contact email.']);
-    if (!held && d.quantity && (!Number.isInteger(+d.quantity) || +d.quantity < 1)) errors.push(['quantity', 'Quantity must be a positive whole number.']);
+    if (!String(d.title || '').trim()) errors.push(['title', 'Enter a request title.']);
+    if (!timing.separate(d) && !d.date) errors.push(['date', 'Choose a required on-site date.']);
+    if (!inventory && d.quantity && (!Number.isInteger(+d.quantity) || +d.quantity < 1)) errors.push(['quantity', 'Quantity must be a positive whole number.']);
     if (!timing.separate(d) && d.date && !timing.validDate(d.date)) errors.push(['date', 'Enter a valid required on-site date.']);
     if(WORTS_INTAKE.inScope(d) && WORTS_INTAKE.hasBoth(d)){
       if(!d.newItem?.trim())errors.push(['newItem','Enter the name of the furniture to buy.']);
@@ -4969,7 +5139,26 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       return;
     }
     window.WORTS_CONFIRMATIONS?.clear();
-    const html = '<div class="product-error-summary" data-validation-summary role="alert" tabindex="-1" aria-labelledby="validation-summary-heading"><div class="product-error-summary-heading"><goa-icon type="warning" theme="filled" fillcolor="var(--goa-color-emergency-default)" ariahidden="true"></goa-icon><goa-text id="validation-summary-heading" as="h2" size="heading-s" mt="none" mb="none">There is a problem</goa-text></div><ul>' + errors.map(([key, message]) => '<li><a href="#/' + Product.route('create/' + errorStep(key)) + '" data-action="error:' + key + '">' + esc(message) + '</a></li>').join('') + '</ul></div>';
+    let entries=errors, heading='There is a problem';
+    if (db.draft.step===2 && errors.length>2) {
+      // Jump to the first remaining field in each section. Its inline error
+      // explains the correction, including when a finished section reopens.
+      const groups=new Map();
+      for (const [key,message] of errors) {
+        const section=$('[data-field="'+key+'"]')?.closest('[data-topic]');
+        const topic=C.guideTopics.find(t=>t.id===section?.dataset.topic);
+        const name=topic?.title || message;
+        if (!groups.has(name)) groups.set(name,{key,count:0});
+        groups.get(name).count++;
+      }
+      heading='Check '+groups.size+(groups.size===1?' section':' sections');
+      entries=[...groups].map(([name,{key,count}])=>[key,name+' · '+count+(count===1?' answer':' answers')]);
+    }
+    const html = `<div class="product-error-summary" data-validation-summary role="alert" tabindex="-1" aria-labelledby="validation-summary-heading">
+      <div class="product-error-summary-heading">
+        <goa-icon type="warning" theme="filled" fillcolor="var(--goa-color-emergency-default)" ariahidden="true"></goa-icon>
+        <goa-text id="validation-summary-heading" as="h2" size="heading-s" mt="none" mb="none">${heading}</goa-text>
+      </div><ul>${entries.map(([key,message])=>`<li><a href="#/${esc(Product.route('create/'+errorStep(key)))}" data-action="error:${esc(key)}">${esc(message)}</a></li>`).join('')}</ul></div>`;
     if (previous) previous.outerHTML = html;else $('#feedback').insertAdjacentHTML('beforeend', html);
     ui.enhance($('#feedback'));
   }
@@ -5072,18 +5261,24 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
     const wasSplit = timing.separate(db.draft);
     db.draft[name] = value;
+    if (name === 'alternate' || name === 'alternatePhone') {
+      const remove = $('.alternate-remove');
+      if (remove) remove.hidden = !(db.draft.alternate || db.draft.alternatePhone);
+    }
     if (name === 'budgetStatus') $('[name="budgetStatus"]')?.setAttribute('value', value || budget.statuses[0]);
     db.draft.completedSteps = (db.draft.completedSteps || []).filter(n => n !== (name === 'category' || name === 'subtype' ? 1 : 2));
     if (name === 'subtype') {
       db.draft.guidedIntake=true;
+      if (!browsingRadios) WORTS_INTAKE.confirm(name);
       WORTS_INTAKE.sync(db.draft);
       refreshTypeSummary();
+      if (!browsingRadios) focusChoice();
       $('goa-radio-group[name="subtype"]')?.setAttribute('value', value);
       document.querySelectorAll('goa-radio-group[name="subtype"] goa-radio-item').forEach(el => el.classList.toggle('is-selected', el.getAttribute('value') === value));
     }
     if (name === 'title') db.draft.titleEdited = true;
     if (timing.keys.includes(name)) {timing.setDate(db.draft,name,value);syncDateActions();}
-    if (name === 'timingMode') {timing.setMode(db.draft,value);const fields=$('#f01-required-fields');if(fields){fields.innerHTML=requiredDateFields();ui.enhance(fields);}}
+    if (name === 'timingMode') {reviewDateKey=null;timing.setMode(db.draft,value);const fields=$('#f01-required-fields');if(fields){fields.innerHTML=requiredDateFields();ui.enhance(fields);}}
     if (name === 'subtype') {
       const plan = Product.planning(db);
       if (plan && db.draft.dateSource === 'suggested') db.draft.date = plan.date;
@@ -5095,6 +5290,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           db.draft[k] = selected?.[k] || '';
           $(`[name="${k}"]`)?.setAttribute('value', db.draft[k]);
         }
+        WORTS_DETAILS.address(db.draft);
       }
     }
     if (['item', 'newItem', 'floor', 'building', 'facility'].includes(name) && !db.draft.titleEdited) {
@@ -5105,10 +5301,12 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
     syncProgress();
     if (db.draft.step === 2) {
-      refreshGuide();
       if ((name === 'newItem' || name === 'newQuantity') && wasSplit !== timing.separate(db.draft)) {
         const region = $('#date-entry');
         if (region) { region.innerHTML = dateEntry(); ui.enhance(region); }
+      }
+      if (['newItem','newQuantity','item'].includes(name)) {
+        for(const row of document.querySelectorAll('[data-date-items]')) row.innerHTML=dateItems(row.dataset.dateItems);
       }
       if (timing.keys.includes(name) || name === 'timingMode') refreshSuggestions();
     }
@@ -5133,7 +5331,6 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     const host = e.composedPath().find(el => el.tagName?.startsWith('GOA-') && el.getAttribute('name'));
     const name = e.detail?.name || host?.getAttribute('name');
     let value = timing.keys.includes(name) ? dateChangeValue(e.detail) : e.detail?.value;
-    if(timing.keys.includes(name)&&host?.localName==='goa-input')dateMode='input';
     if(name==='furnitureNeed'){
       if(WORTS_INTAKE.needOptions.some(n=>n.chip===value))changeNeeds(value,true);
       return;
@@ -5159,8 +5356,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       if (value && value !== activeTopic) action('jump:' + value);
       return;
     }
-    if (['requestSearch', 'requestStage', 'requestSort', 'requestAttention'].includes(name)) {
-      if (name === 'requestAttention') requestScope = e.detail.checked ? 'attention' : 'all';
+    if (['requestSearch', 'requestStage', 'requestSort'].includes(name)) {
       if (name === 'requestSearch') requestQuery = String(value || '');
       if (name === 'requestStage') requestStage = value || 'all';
       if (name === 'requestSort') {
@@ -5183,6 +5379,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     }
     if (name === 'proposal-recipient' && host?.closest('#share-modal')) {
       db.share.recipientIds = value;
+      queueMicrotask(()=>FurnitureView.recipientCount($('#share-modal'),'outbox'));
       workingDirty = true;
       $('#share-feedback').textContent = '';
       return;
@@ -5199,7 +5396,10 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       return;
     }
     if (name === 'category') {
-      if (value === db.draft.category) return;
+      if (value === db.draft.category) {
+        if (value === 'Furniture' && !browsingRadios) {WORTS_INTAKE.confirm(name);focusChoice();}
+        return;
+      }
       workingDirty = true;
       db.draft.completedSteps = (db.draft.completedSteps || []).filter(n => n !== 1);
       const first = value === 'Furniture' && !guideShown;
@@ -5209,9 +5409,9 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         guideOpen = true;
         mobileGuideOpen = true;
       }
-      const y = getScroller().scrollTop;
+      if (!browsingRadios && value === 'Furniture') WORTS_INTAKE.confirm(name);
       syncTypeChoices();
-      getScroller().scrollTop = y;
+      if (!browsingRadios && value === 'Furniture') focusChoice();
       return;
     }
     updateField(name, value);
@@ -5262,7 +5462,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     if (resolved.changed) {
       db = Product.initial();
       REF = Product.ref;
-      dateMode = 'calendar';
+      manualDates.clear();
       savedDraft = Product.checkpoint();
       bytes.clear();
       editReturn = false;
@@ -5273,6 +5473,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       restoreAttachments();
     }
     page = resolved.page;
+    if (page !== 'create/2' || resolved.changed) reviewDateKey = null;
     const main = $('#main');
     main.dataset.routePage = page;
     main.dataset.requestRef = page.startsWith('request/') || page === 'receipt' ? REF : '';
@@ -5322,6 +5523,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     bindCreationStepper();
     if (page === 'requests') filterRequests();
     document.querySelectorAll('#main goa-file-upload-input').forEach(el => el.addEventListener('_selectFile', e => addFile(e.detail.file, el.id === 'reply-upload')));
+    WORTS_DETAILS.bind({root:getScroller(),form:page==='create/2' ? $('#main .work-column') : null,
+      draft:()=>db.draft,errors:()=>detailErrors()});
     observeSections();
     observeDashboardTable();
     pendingControls();
@@ -5342,6 +5545,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       pendingTopic = null;
       setTimeout(() => {
         const node = $(selector);
+        WORTS_DETAILS.reveal(node);
         node?.scrollIntoView({
           block: 'start'
         });
@@ -5353,6 +5557,8 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         preventScroll: true
       });
       getScroller().scrollTop = 0;
+      WORTS_DASHBOARD.returnToList(page,getScroller());
+      if (page.startsWith('request/')) main.dispatchEvent(new Event('worts:request-rendered'));
       if (page.startsWith('request/') && !window.FurnitureFulfilment?.record(REF)) {
         Product.openRequestDestination(main,REF,page.split('/')[1],resolved.actionKey);
       }
@@ -5447,6 +5653,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
         <goa-form-item id="field-reply" data-field="reply" type="textarea" label="Message to ${esc(owner)}" helptext="Your reply stays in this browser. It won’t reach the furniture team or change your submission.">
           <goa-textarea name="reply" value="${esc(db.reply)}" width="100%" maxwidth="100%" rows="4" arialabel="Message to ${esc(owner)}"></goa-textarea>
         </goa-form-item>
+        ${db.order.information ? WORTS_WIDTHS.render(db.order,true) : ''}
         <div class="reply-attachments">
           <goa-form-item id="field-replyFiles" data-field="replyFiles" label="Attach a supporting file" requirement="optional">
             <goa-file-upload-input id="reply-upload" variant="button" maxfilesize="5MB"></goa-file-upload-input>
@@ -5517,11 +5724,14 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     reportedFields.delete('recipient');
     modal = true;
     shareResult = null;
-    $('#modal-root').innerHTML = `<goa-modal id="share-modal" data-height-dialog data-surface-closable="false" heading="Share proposal with client" open="true" closable="false" maxwidth="640px">${modalContents()}</goa-modal>`;
+    $('#modal-root').innerHTML = `<goa-drawer id="share-modal" position="right" class="product-height-drawer" heading="Share proposal with client" open="true" maxsize="36rem">${modalContents()}</goa-drawer>`;
     ui.enhance($('#modal-root'));
     Product.layoutModal($('#share-modal'));
     const recipients = $('#share-modal goa-checkbox-list');
-    if (recipients) recipients.value = shareRecipientsFromDraft();
+    if (recipients) {
+      recipients.value = shareRecipientsFromDraft();
+      FurnitureView.recipientCount($('#share-modal'),'outbox');
+    }
     focusModal();
   }
   async function sendReply() {
@@ -5744,6 +5954,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           {
             activeTopic = arg;
             const target = $('#sec-' + arg);
+            WORTS_DETAILS.reveal(target);
             target?.scrollIntoView({
               block: 'start',
               behavior: 'instant'
@@ -5768,7 +5979,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           $('#announcer').textContent = 'Opening the print dialog. Choose Save as PDF.';
           break;
         case 'dashboard-filter':
-          requestScope=['all','active','attention','closed'].includes(arg)?arg:'all';
+          requestScope=['all','active','attention','others','closed','drafts','unread'].includes(arg)?arg:'all';
           requestQuery='';requestStage='all';requestSort='updated';requestSortExplicit=false;requestListPage=1;
           go('requests');break;
         case 'dashboard-focus': {
@@ -5829,11 +6040,36 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
             } else go('create/' + (s + 1));
             break;
           }
+        case 'edit-date':
+          if (page === 'create/4' && timing.active(db.draft).includes(arg)) {
+            editReturn = 4;
+            reviewAnchor = '#review-furniture';
+            pendingField = arg;
+            reviewDateKey = arg;
+            go('create/2');
+          }
+          break;
+        case 'edit-both-dates':
+          reviewDateKey = null;
+          $('#date-entry').innerHTML = dateEntry();
+          ui.enhance($('#date-entry'));
+          focusField(arg);
+          break;
         case 'edit':
           editReturn = db.draft.step === 4 ? 4 : 2;
           reviewAnchor = editReturn === 4 ? '#review-' + (detail || 'classification') : '#sec-classification';
           pendingTopic = Number(arg) === 2 ? '#sec-' + (detail || 'requester') : null;
           go('create/' + arg);
+          break;
+        case 'use-my-details':
+          if ([db.draft.site,db.draft.sitePhone,db.draft.siteEmail].some(Boolean)) {
+            openDialog('Replace the on-site contact?', `<p>Use ${esc(C.profile.name)} · ${esc(C.profile.phone)} for this location. Your alternate contact stays the same.</p>`,
+              [{key:'close',label:'Cancel'},{key:'apply-my-details',label:'Use my details',type:'primary'}]);
+          } else setContact(true);
+          break;
+        case 'remove-alternate':
+          openDialog('Remove the alternate contact?', '<p>The primary on-site contact will stay the same.</p>',
+            [{key:'close',label:'Cancel'},{key:'clear-alternate',label:'Remove',type:'primary'}]);
           break;
         case 'leave':
           leaveDialog();
@@ -5869,6 +6105,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
             activeTopic = arg;
             refreshGuide(true);
             const target = $('#sec-' + arg);
+            WORTS_DETAILS.reveal(target);
             target?.scrollIntoView({
               block: 'start',
               behavior: 'instant'
@@ -5921,6 +6158,18 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
           break;
         case 'reference':
           referenceDialog(arg);
+          break;
+        case 'list-scope':
+          requestScope=arg;
+          if(arg==='drafts'||arg==='wider'){
+            requestStage='all';
+            if(arg==='wider')requestScope='all';
+            $('goa-dropdown[name="requestStage"]')?.setAttribute('value','all');
+          }
+          requestListPage=1;
+          filterRequests();
+          WORTS_SURFACES.requestView($('#main'));
+          if(arg==='wider')ui.focusControl($('goa-input[name="requestSearch"]'));
           break;
         case 'clear-filters':
           requestScope = 'all';
@@ -6001,19 +6250,21 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
             type: 'primary'
           }]);
           break;
+        case 'open-calendar':
+          openDateCalendar(arg||'date');
+          break;
         case 'date-mode':
           switchDateMode(arg||'date');
           break;
         case 'clear-date':
-          updateField(arg||'date','');
-          $('[name="'+(arg||'date')+'"]')?.setAttribute('value','');
-          focusControl($('[name="'+(arg||'date')+'"]'));
+          writeDate(arg||'date','');
+          focusControl(dateField(arg||'date').firstElementChild);
           break;
         case 'use-planning-date': {
           const key=timing.separate(db.draft) ? arg : 'date';
           const plan=timing.plan(db.draft,arg||'date');if(!plan)break;
-          updateField(key,plan.date);timing.setDate(db.draft,key,plan.date,'suggested');
-          $('[name="'+key+'"]')?.setAttribute('value',plan.date);persist();focusControl($('[name="'+key+'"]'));break;
+          writeDate(key,plan.date,'suggested');
+          persist();focusControl(dateField(key).firstElementChild);break;
         }
       }
     } catch (e) {
@@ -6023,7 +6274,7 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
     ui.enhance($('#main'));
   }
   document.addEventListener('_close', e => {
-    if(e.target.matches?.('goa-drawer#action-modal')&&dialog?.kind==='date-calendar'&&!busy)closeDialog();
+    if(e.target.matches?.('goa-drawer#action-modal')&&dialog&&!busy)closeDialog();
     if(e.target.matches?.('goa-drawer#share-modal')&&!busy)closeShare();
   },true);
   document.addEventListener('keydown', e => {
@@ -6055,22 +6306,25 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
       go(url.slice(2));
     }
   });
-  document.addEventListener('keydown', event => {
-    const path=event.composedPath(),picker=path.find(node=>node.localName==='goa-date-picker');
-    if(!picker||busy||db.draft.date||path.some(node=>node.localName==='goa-calendar')||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','PageUp','PageDown'].includes(event.key))return;
-    // The pinned picker adjusts a blank value from its zero-date sentinel.
-    event.preventDefault();event.stopPropagation();
-    const today=new Date(),value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
-    picker.setAttribute('value',value);
-    picker.dispatchEvent(new CustomEvent('_change',{detail:{name:'date',valueStr:value,value},bubbles:true,composed:true}));
-  }, true);
   document.addEventListener('_change', event => {
     const picker=event.composedPath().find(node=>node.localName==='goa-date-picker');
-    if(picker&&!event.bubbles&&event.detail?.name==='date'&&Object.hasOwn(event.detail,'valueStr')){
+    if(picker&&!event.bubbles&&timing.keys.includes(picker.getAttribute('name'))&&Object.hasOwn(event.detail || {},'valueStr')){
       event.stopPropagation();
-      picker.dispatchEvent(new CustomEvent('_change',{detail:event.detail,bubbles:true,composed:true}));
+      picker.dispatchEvent(new CustomEvent('_change',{detail:{...event.detail,name:picker.getAttribute('name')},bubbles:true,composed:true}));
     }
   }, true);
+  // Arrow navigation through a radio group must not dismiss the other options.
+  let browsingRadios = false;
+  document.addEventListener('keydown',e => {
+    browsingRadios = e.key.startsWith('Arrow') && !!e.target.closest?.('.intake-options');
+  },true);
+  document.addEventListener('pointerdown',() => {browsingRadios=false;},true);
+  function focusChoice() {
+    const heading = $('#intake-prep:not([hidden]) h3') || $('.intake-type-choices:not([hidden]) [tabindex="-1"]');
+    if (!heading) return;
+    heading.focus({preventScroll:true});
+    if (getScroller().scrollTop > 0) heading.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
   function changeNeeds(key,add){
     const selected=new Set(db.draft.intakeNeeds||[]);
     if(add)selected.add(key);else selected.delete(key);
@@ -6081,13 +6335,23 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   }
   document.addEventListener('click',event=>{
     const card=event.target.closest?.('[data-intake-card]');
-    if(!card || event.composedPath().includes(card.querySelector('goa-radio-item')))return;
+    if(!card) return;
+    if (card.hasAttribute('data-selected') && db.draft.category==='Furniture') {
+      WORTS_INTAKE.confirm(card.closest('goa-radio-group').getAttribute('name'));
+      WORTS_INTAKE.sync(db.draft);
+      focusChoice();
+      return;
+    }
+    if (event.composedPath().includes(card.querySelector('goa-radio-item')))return;
     card.querySelector('goa-radio-item').shadowRoot?.querySelector('input')?.click();
   });
   document.addEventListener('_click',event=>{
-    if(event.target.id==='intake-apply'){
+    if (event.target.hasAttribute('data-intake-need')) {
+      changeNeeds(event.target.dataset.intakeNeed, true);
+      focusControl($('#intake-apply'));
+    } else if(event.target.id==='intake-apply'){
       const value=WORTS_INTAKE.recommendation(db.draft);
-      if(value){updateField('subtype',value);focusControl($('goa-radio-item[name="subtype"][value="'+CSS.escape(value)+'"]'));}
+      if(value){browsingRadios=false;updateField('subtype',value);}
     }else if(event.target.hasAttribute('data-intake-remove'))changeNeeds(event.target.dataset.intakeRemove,false);
   });
   document.addEventListener('_change', handleChange);
@@ -6171,12 +6435,14 @@ window.WORTS_WORKSPACE=Object.freeze({adminPage,afterRender,applyTheme,openSearc
   window.WORTS_DRAFT_INVENTORY = Object.freeze({
     current: () => JSON.parse(JSON.stringify(db.draft)),
     enabled: () => inventoryIntake() && page === 'create/2' && !db.order && !busy,
-    select(ref, id) {
+    select(ref, id, count) {
       const item = window.WORTS_INVENTORY.get(id);
       if (!item || item.type !== 'Recycled') throw new Error('Choose a recycled inventory item.');
       changeInventory(ref, lines => {
         if (lines.some(l => l.id === id)) return;
-        const quantity = !lines.length && !Array.isArray(db.draft.inventorySelections) && /^[1-9]\d*$/.test(String(db.draft.quantity || '')) ? String(db.draft.quantity) : '1';
+        const carryOver = !lines.length && !Array.isArray(db.draft.inventorySelections) && /^[1-9]\d*$/.test(String(db.draft.quantity || ''));
+        const quantity = count ?? (carryOver ? String(db.draft.quantity) : '1');
+        if (!/^[1-9]\d*$/.test(quantity) || !Number.isSafeInteger(Number(quantity))) throw new Error('Enter a whole number greater than zero.');
         lines.push({id, quantity, snapshot:window.WORTS_INVENTORY.snapshot(id)});
       });
       $('#announcer').textContent = item.name + ' added to selected furniture.';

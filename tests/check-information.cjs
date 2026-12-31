@@ -22,7 +22,7 @@ async function open(browser, options = {}, policy = true) {
   await page.clock.setFixedTime(new Date('2026-12-28T20:00:00Z'));
   if (!policy) await page.route('**/timing-policy.json', route => route.abort());
   await page.goto(origin);
-  for (const name of ['Continue as Kevin', 'Open PRISM Requests', 'Skip tour']) await button(page, name).click();
+  for (const name of ['Continue as Kevin', 'Skip tour']) await button(page, name).click();
   await button(page, 'Create Work Order').first().waitFor();
   return page;
 }
@@ -111,22 +111,89 @@ async function mixed(page) {
   await pick(page, 'furnitureNeed', 'Reuse some and buy the rest');
   await page.locator('#intake-apply').click();
   await next.click();
+  // One route to each affected section. Detailed messages stay with real fields.
+  await next.click();
+  const summary = page.locator('[data-validation-summary]');
+  await summary.waitFor();
+  check('An empty mixed form groups corrections by location, contact, items and dates',
+    await summary.locator('a').count() === 4 && await summary.locator('[data-action="error:quantity"]').count() === 0);
+  assert.match(await page.locator('#field-item').getAttribute('error'),/inventory/);
+  await summary.locator('[data-action="error:site"]').click();
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('name') === 'site');
+  await summary.locator('[data-action="error:facility"]').click();
   const facility = page.locator('goa-dropdown[name="facility"] goa-dropdown-item[value*="McDougall"]').first();
   await pick(page, 'facility', await facility.getAttribute('value'));
   await type(page, 'floor', 'Floor 2, west office');
+  await button(page, 'Use my details').click();
+  const me = await page.evaluate(() => WORTS_PRODUCT.content.profile);
+  assert.equal(await field(page, 'site').inputValue(),me.name);
+  assert.equal(await field(page, 'sitePhone').inputValue(),me.phone);
+  assert.equal(await field(page, 'siteEmail').inputValue(),me.email);
+  await type(page, 'siteEmail','');
   await type(page, 'site', 'Taylor Singh');
   await type(page, 'sitePhone', '403-555-0130');
+  await button(page, 'Use my details').click();
+  await button(page.locator('#action-modal'),'Cancel').click();
+  await page.locator('.alternate-contact goa-details').getByText('Alternate contact (recommended)', {exact:true}).click();
+  await type(page,'alternate','Morgan Lee');
+  await field(page,'alternatePhone').fill('403-555-0148');
+  await button(page,'Remove alternate contact').click();
+  await button(page.locator('#action-modal'),'Remove').click();
+  check('Cancelling contact replacement and removing a backup leave the on-site name and number intact',
+    await field(page,'site').inputValue()==='Taylor Singh' && await field(page,'sitePhone').inputValue()==='403-555-0130'
+    && !await field(page,'alternate').inputValue() && !await field(page,'alternatePhone').inputValue());
   await page.locator('#furniture-demo-inventory [data-catalogue-group="seating"]').click();
-  await button(page.locator('[data-inventory-id="ST-CHR-122"]'), /^Add .+ to your list$/).click();
+  const preview = page.locator('[data-inventory-id="ST-CHR-122"] .catalogue-product-media');
+  const drawer = page.locator('#inventory-detail');
   const qty = page.locator('[data-inventory-quantity="ST-CHR-122"] input');
-  await qty.fill('4');
-  await qty.press('Tab');
+  const quantity = drawer.locator('goa-input input');
+  await preview.click();
+  await quantity.fill('44');
+  await drawer.getByText(/Above sample/).waitFor();
+  await quantity.fill('0');
+  await drawer.locator('[data-apply]').click();
+  await drawer.locator('goa-form-item[error]').waitFor();
+  await quantity.fill('4');
+  await drawer.locator('[data-apply]').click();
+  await drawer.waitFor({state:'detached'});
+  assert.equal(await qty.inputValue(),'4');
+  await preview.click();
+  assert.equal(await quantity.inputValue(),'4');
+  await quantity.fill('8');
+  await page.keyboard.press('Escape');
+  await drawer.waitFor({state:'detached'});
+  check('The preview checks quantity and Escape preserves the four selected chairs',await qty.inputValue()==='4');
   await type(page, 'newItem','Meeting table');
   await type(page, 'newQuantity','2');
+  const firstDate = page.locator('[data-date-trigger="dateRecycled"]');
+  const secondDate = page.locator('[data-date-trigger="dateNew"]');
+  const calendar = page.locator('#required-on-site-calendar');
+  const choose = page.locator('[data-action="dialog:use-date"]');
+  await firstDate.click();
+  assert.equal(await choose.getAttribute('disabled'),'true');
+  const day = calendar.getByText('18',{exact:true}).first();
+  await day.click();
+  await choose.locator('text=/Use .*18/').waitFor();
+  assert.equal(await firstDate.getAttribute('data-value'),'');
+  await page.keyboard.press('Escape');
+  await calendar.waitFor({state:'hidden'});
+  assert.equal(await firstDate.getAttribute('data-value'),'');
+  await firstDate.click();
+  await day.click();
+  await choose.click();
+  await calendar.waitFor({state:'hidden'});
+  assert.match(await firstDate.getAttribute('data-value'),/-18$/);
+  assert.equal(await secondDate.getAttribute('data-value'),'');
+  await page.locator('[data-action="clear-date:dateRecycled"]').click();
+  check('Selecting and cancelling never writes a date, and confirmation affects just one furniture source',
+    await firstDate.getAttribute('data-value')==='' && await secondDate.getAttribute('data-value')==='');
   const suggested = page.getByText('Use suggested date', {exact:true});
   await suggested.first().click();
   await suggested.last().click();
-  const dateValues = () => page.locator('#sec-timing goa-date-picker, #sec-timing goa-input[type=date]').evaluateAll(xs=>xs.map(x=>x.getAttribute('value')));
+  const dateValues = () => page.locator('#sec-timing [data-timing-date]').evaluateAll(fields=>fields.map(field=>{
+    const control = field.firstElementChild;
+    return control.dataset.value ?? control.getAttribute('value');
+  }));
   const expected = await dateValues();
   await page.getByText('One date for all furniture', {exact:true}).first().click();
   await page.getByText('Separate dates for recycled and new furniture', {exact:true}).first().click();
@@ -181,16 +248,36 @@ async function mixed(page) {
   const snapshot = () => page.locator('[data-file-readonly="true"] .file-purpose-summary dd').allInnerTexts();
   const labels = await page.evaluate(keys => keys.map(key => WORTS_INTAKE.filePurposes[key]), purposes);
   assert.deepEqual(await snapshot(), labels);
-  await button(page, 'Edit Included attachments').click();
+  await page.locator('[data-action="edit-date:dateNew"]').click();
+  const dates = page.locator('#sec-timing');
+  await dates.locator('.date-kept time').waitFor();
+  assert.deepEqual(await dateValues(),[expected[1]]);
+  await dates.locator('[data-date-trigger="dateNew"]').click();
+  await day.click();
+  await choose.locator('text=/Use .*18/').waitFor();
+  await button(page.locator('#action-modal'),'Cancel').click();
+  await calendar.waitFor({state:'hidden'});
+  assert.deepEqual(await dateValues(),[expected[1]]);
+  await dates.locator('[data-action="clear-date:dateNew"]').click();
+  assert.equal(await dates.locator('.date-kept time').getAttribute('datetime'), expected[0]);
+  assert.deepEqual(await dateValues(),['']);
+  await button(page,'Return to Review').click();
+  await dates.locator('goa-form-item[data-field="dateNew"][error]:not([error=""])').waitFor();
+  await dates.locator('[data-action="use-planning-date:dateNew"]').click();
+  await button(page,'Return to Review').click();
+  await page.locator('[data-action="edit-date:dateNew"]').waitFor();
+  assert.deepEqual(await page.locator('.requested-by time').allTextContents(), expected);
+  check('Editing one required date keeps the other visible and read-only, blocks a missing date, and returns directly to Review',true);
+  await button(page, 'Edit Attachments').click();
   await button(page, 'Return to Review').click();
   await page.getByRole('heading', {name:'Review & Submit',level:1}).waitFor();
   assert.deepEqual(await snapshot(), labels);
   await next.click();
   await page.getByRole('heading', {name:'Request submitted',level:1}).waitFor();
   assert.deepEqual(await snapshot(), labels);
-  check('Review and read-only receipt retain both purposes', true);
+  check('Review and read-only receipt retain both purposes without receipt edit links', !(await page.locator('[data-action^="edit-date:"]').count()));
 
-  await page.getByRole('link',{name:'Open furniture coordination'}).click();
+  await page.getByRole('link',{name:'Open work order'}).click();
   await page.locator('.work-order-process').waitFor();
   const ref = new URL(page.url()).hash.split('/')[2], workOrder = page.url();
   const staff = await page.context().newPage();
@@ -216,26 +303,36 @@ async function mixed(page) {
   await button(staff,'Start review').click();
   const question = staff.getByText('Ask for more information', {exact:true});
   await question.click();
+  const questionPanel=staff.locator('#frc-question-panel');
+  await button(questionPanel, 'Request information').click();
+  await questionPanel.locator('.furniture-error:not(:empty)').waitFor();
+  assert.equal(await staff.evaluate(id=>FurnitureFulfilment.record(id).stage,ref),'reviewing');
+  await button(questionPanel, 'Ask for desk widths').click();
+  assert.match(await field(staff, 'frc-question').inputValue(),/millimetres/);
   await type(staff, 'frc-question', 'Confirm the opening?');
   const previousSize=staff.viewportSize();
   await staff.setViewportSize({width:320,height:844});
   await field(staff, 'frc-question').waitFor();
   await staff.evaluate(()=>document.fonts.ready);
-  check('At 320 px the assignment and open question stay inside the decision panel',
-    await staff.locator('.intake-decision').evaluate(section => {
-      const box=section.getBoundingClientRect();
-      const nodes=Array.from(section.querySelectorAll('goa-button,goa-details,goa-textarea'));
-      return nodes.length>=4 && nodes.every(node=>{
-        const r=node.getBoundingClientRect();
-        return r.width>0 && r.left>=box.left && r.right<=box.right && node.scrollWidth<=node.clientWidth+1;
-      });
-    }));
+  check('At 320 px the question, answer field and actions fit in front of the mobile menu',
+    await questionPanel.evaluate(el=> document.elementFromPoint(32,40)===el &&
+      [...el.querySelectorAll('goa-button,goa-textarea')].filter(n=>!n.hidden).every(n=>{
+        const r=n.getBoundingClientRect();
+        return r.width>0 && r.left>=0 && r.right<=innerWidth+1 && n.scrollWidth<=n.clientWidth+1;
+      })));
+  await staff.keyboard.press('Escape');
+  await questionPanel.waitFor({state:'hidden'});
+  await staff.locator('[data-question-open]:focus-within').waitFor();
+  check('Both review actions fit inside the staff decision panel',await staff.locator('.frc-intake-actions').evaluate(el=>{
+    const box=el.closest('.intake-decision').getBoundingClientRect();
+    return [...el.querySelectorAll('goa-button')].every(b=>b.getBoundingClientRect().left>=box.left && b.getBoundingClientRect().right<=box.right+1);
+  }));
   await staff.setViewportSize(previousSize);
-  await question.click();
   await question.click();
   check('Opening and closing the question preserves unsent text', await field(staff,'frc-question').inputValue() === 'Confirm the opening?');
   await type(staff, 'frc-question', '');
-  await question.click();
+  await button(questionPanel,'Cancel').click();
+  await questionPanel.waitFor({state:'hidden'});
   await button(staff, 'Assign to Furniture Coordinator').click();
   const prepare = button(staff,'Prepare proposal');
   await prepare.click();
@@ -244,6 +341,7 @@ async function mixed(page) {
     await staff.evaluate(ref => FurnitureFulfilment.record(ref).proposals.length === 0,ref));
   await type(staff,'purchase-unit','420');
   await type(staff,'purchase-delivery','0');
+  await staff.locator('.purchase-estimate').getByText('Match to request (internal)',{exact:true}).click();
   await type(staff,'purchase-matchNote','Private purchase note');
   const chair = staff.getByLabel('Black mesh task chair quantity');
   await chair.fill('5');
@@ -251,6 +349,7 @@ async function mixed(page) {
   await staff.locator('#quote-estimate goa-badge[content="Above warehouse stock"]').waitFor();
   await prepare.click();
   check('Above-stock quantity cannot advance the request', await staff.evaluate(ref => FurnitureFulfilment.record(ref).stage === 'assigned',ref));
+  await staff.locator('.frc-proposal-match:has([data-match-note="ST-CHR-122"])').getByText('Match to request (internal)',{exact:true}).click();
   await staff.locator('[data-match-note="ST-CHR-122"] textarea').fill('Private chair note');
   // Reproduce a fast correction and submit without giving the deferred _change
   // callback a chance to mask a stale quantity or a duplicate proposal.
@@ -339,14 +438,24 @@ async function workspace(browser) {
   const weekly = await getCounts();
   check('Closed period does not change the other three metrics',
     weekly.length === 4 && weekly[3] !== monthly[3] && weekly.slice(0,3).join() === monthly.slice(0,3).join());
-  for (const area of ['active','attention','drafts','closed']) {
+  // Wait for GOA to return focus from the option popup to its own trigger
+  // before starting the next keyboard interaction.
+  await page.locator('goa-dropdown[name="dashboardClosedPeriod"]:focus-within').waitFor();
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  for (const area of ['active','attention','others','closed']) {
     const card = page.locator(`[data-dashboard-jump="${area}"]:visible`);
     await card.press('Enter');
-    const heading = page.locator(area === 'drafts' ? '#dashboard-drafts-heading' : '#dashboard-orders-heading');
+    const heading = page.locator('#dashboard-orders-heading');
     await heading.waitFor();
-    assert(await heading.evaluate(h=>h.matches(':focus') || h.contains(document.activeElement)));
+    await page.locator('#dashboard-orders-heading:focus').waitFor();
+    assert.equal(await card.getAttribute('aria-pressed'),'true',area);
   }
-  check('All four metric buttons move keyboard focus to their destination', true);
+  check('All four queue views move keyboard focus to their destination', true);
+  await page.getByRole('button',{name:'View all 3 drafts',exact:true}).press('Enter');
+  await page.locator('#list-scopes [data-action="list-scope:drafts"][aria-pressed=true]').waitFor();
+  check('Draft view opens directly',await page.locator('#search-feedback').innerText()==='3 requests');
+  await page.evaluate(()=>location.hash='/dashboard');
+  await page.locator('#dashboard-drafts').waitFor();
   await page.keyboard.press('Control+k');
   await field(page,'workspaceSearch').fill('chairs');
   const dialog = page.locator('#workspace-search-modal');
@@ -378,7 +487,7 @@ async function workspace(browser) {
   await page.getByRole('link',{name:/PR-2026-1027/}).first().waitFor();
   check('One reset restores the list and clears the empty search', await field(page,'requestSearch').inputValue() === '');
   await visit('Admin');
-  await pick(page,'workspaceTheme','dark');
+  await page.locator('goa-radio-item[name="workspaceTheme"][value="dark"]').click();
   await page.locator('html[data-theme="dark"]').waitFor();
   await button(page,'View account details').click();
   await page.getByRole('dialog').waitFor();
@@ -399,7 +508,7 @@ async function workspace(browser) {
   await button(page,'Kevin · CMAC').click();
   await button(page,'Sign out').click();
   await button(page,'Continue as Kevin').click();
-  await button(page,'Open PRISM Requests').click();
+  await page.locator('#main .dashboard-greeting').waitFor();
   await button(page,'Create Work Order').first().waitFor();
   check('Returning after sign-out retains the chosen theme without forcing the tour',
     !await button(page,'Skip tour').isVisible() && await page.locator('html').getAttribute('data-theme') === 'dark');
@@ -438,6 +547,12 @@ async function noPolicy(browser) {
   const date = page.locator('#sec-timing goa-input[name="date"] input');
   await date.fill('2027-02-12');
   await date.press('Tab');
+  await page.locator('[data-action="date-mode"]').tap();
+  const picker=page.locator('#required-on-site-calendar');
+  await picker.getByText('14',{exact:true}).first().tap();
+  await page.locator('[data-action="dialog:use-date"]').filter({hasText:/Use .*14/}).waitFor();
+  await button(page.locator('#action-modal'),'Cancel').tap();
+  await picker.waitFor({state:'hidden'});
   check('With planning policy unavailable, a manually entered date remains usable without invented guidance',
     await date.inputValue() === '2027-02-12' && !await button(page,'Use suggested date').isVisible());
   await page.context().close();

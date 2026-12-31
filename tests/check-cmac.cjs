@@ -12,7 +12,6 @@ async function signIn(p, staff = false) {
   await p.goto(origin + (staff ? 'frc.html' : ''));
   await p.getByRole('button', {name: staff ? 'Continue as Jordan Bennett' : 'Continue as Kevin', exact: true}).click();
   if (!staff) {
-    await p.getByRole('button', {name: 'Open PRISM Requests', exact: true}).click();
     await p.getByRole('button', {name: 'Skip tour', exact: true}).click();
   }
   await p.locator('#main h1,#main goa-text[as="h1"]').first().waitFor();
@@ -49,6 +48,11 @@ async function receipt(p, accepted, damaged, file = false) {
   await input(form, 'receipt-date', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
   await input(form, 'accepted-ST-CHR-122', accepted);
   await input(form, 'damaged-ST-CHR-122', damaged);
+  const reported=Number(await form.locator('[data-receipt-line="ST-CHR-122"]').getAttribute('data-reported'));
+  await form.locator('.receiving-balance').filter({hasText:accepted+' accepted · '+damaged+' damaged · '+(reported-accepted-damaged)+' missing'}).waitFor();
+  const note = form.locator('goa-form-item:has(goa-textarea[name="receipt-note"])');
+  check('Receiving preview uses this delivery and flags evidence only for a discrepancy',
+    (await note.getAttribute('requirement')==='required') === (Number(accepted)!==reported));
   await input(form, 'receipt-note', damaged ? 'One chair has a broken caster; replacement required.' : 'All reported chairs checked at the receiving site.');
   await input(form, 'proof-person', 'Taylor Singh');
   await input(form, 'proof-source', 'Site confirmation email, 23 November');
@@ -142,10 +146,18 @@ async function flow(b) {
   check('Receipt detail agrees with Dashboard and distinguishes the CMAC next actor',
     (await p.locator('.process-status').innerText()).includes('Handler not recorded') &&
     await p.locator('.process-status .f02-next-actor').innerText() === 'You · CMAC');
-  check('Current stage leads the page: status panel with next action, eight milestones and eight records', await p.locator('.process-status .process-now-next .cmac-next').count() === 1 && (await p.locator('.process-tile-name').allTextContents()).join() === 'Reported,Costed,Tender,Cleared to start,Work done,Verified,Claimed,Closed' && await p.locator('[data-process-record]').count() === 8);
+  check('Current stage leads the page: status panel with next action, eight milestones and eight records', await p.locator('.process-status .process-now-next .cmac-next').count() === 1 && (await p.locator('.process-tile-name').allTextContents()).join() === 'Request,Cost,Tender,Clearance,Delivery,Verification,Claim,Closure' &&
+    (await p.locator('.process-tile').evaluateAll(nodes=>nodes.map(n=>n.dataset.recordName))).join() === 'Reported,Costed,Tender,Cleared to start,Work done,Verified,Claimed,Closed' && await p.locator('[data-process-record]').count() === 8);
   for (const [key, headings] of [['details',['Request Summary']],['messages',['Messages','Activity']],['files',['Documents and evidence']]]) {
     await p.locator(key === 'details' ? '[data-process-open="reported"]' : `[data-resource-toggle="${key}"]`).click();
-    for (const h of headings) check('Detail preserves ' + h, await p.getByRole('heading', {name:h,exact:true}).count() === 1);
+    for (const h of headings) {
+      if (h === 'Activity') {
+        await p.getByRole('button',{name:'Activity',exact:true}).click();
+        check('The selected Activity view shows a dated update', await p.locator('.work-order-messages [id$="-activity"] .furniture-thread li time:visible').first().isVisible());
+        check('Message views switch without leaving the order', !(await p.locator('[data-stream="conversation"]').getAttribute('aria-pressed') === 'true'));
+      }
+      check('Detail preserves ' + h, await p.getByRole('heading', {name:h,exact:true}).isVisible());
+    }
     if (key === 'messages') await p.getByRole('dialog', {name:'Messages',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
   }
   check('Timeline opens with the underlying delivery details collapsed',
@@ -171,6 +183,9 @@ async function flow(b) {
   check('Actual proof bytes restore and remain downloadable after reload', await p.locator('[data-evidence-controls] a[download="receipt-proof.txt"]').count() >= 1);
   const fileURL = await p.locator('[data-evidence-controls] a[download="receipt-proof.txt"]').first().getAttribute('href');
   check('Restored file has its original bytes', await p.evaluate(async url => (await (await fetch(url)).text()).includes('Work-order-specific proof'), fileURL));
+  check('The status reports the exception once. Verification keeps all three counts',
+    (await p.locator('.process-status').innerText()).includes('1 chair damaged') &&
+    (await p.locator('[data-process-record="verified"]').innerText()).includes('3 accepted · 1 damaged · 0 missing'));
   await shot(p, 'after-receipt-with-issue');
   await p.locator('[data-process-open="verified"]').click();
   const history = p.locator('[data-process-record="verified"] .request-history');
@@ -231,7 +246,7 @@ async function flow(b) {
   await p.locator('[data-process-open="reported"]').click();
   const inspection = await p.locator('[data-process-announcement]').textContent();
   check('Milestone status announces both the viewed step and the actual current step',
-    inspection.startsWith('Viewing Reported. Current milestone: ') &&
+    inspection.startsWith('Viewing Request. Current milestone: ') &&
     inspection.includes(await p.locator('.process-tile.is-current .process-tile-name').innerText()));
   await open(p, 'CMAC-2026-2104');
   check('Opening a different work order removes the previous milestone announcement',
@@ -265,7 +280,7 @@ async function flow(b) {
   await shareDialog.waitFor({ state: 'hidden' });
   await p.getByRole('button', { name: 'Share with client', exact: true }).click();
   await shareDialog.waitFor();
-  await p.locator('#cmac-proposal-sharing').getByRole('button', { name: 'Close the modal' }).click();
+  await proposalForm.getByRole('button', { name:/close/i }).click();
   await shareDialog.waitFor({ state: 'hidden' });
   await p.getByRole('button', { name: 'Share with client', exact: true }).click();
   await shareDialog.waitFor();
@@ -289,6 +304,8 @@ async function flow(b) {
           email.bottom <= label.closest('form').querySelector('.f04-share-document').getBoundingClientRect().top &&
           email.bottom <= label.closest('form').querySelector('goa-textarea').getBoundingClientRect().top;
       })));
+    if (width < 500) check('The mobile menu is below the share drawer at ' + width,
+      await p.evaluate(()=>document.elementFromPoint(32,40)?.id==='cmac-proposal-sharing'));
     await shareDialog.screenshot({ path: path.join(out, 'proposal-recipients-' + width + '.png') });
   }
   await p.setViewportSize({ width: 1440, height: 1000 });
@@ -358,6 +375,29 @@ async function flow(b) {
     (await p.locator('.process-status').innerText()).includes('2 active proposal links'));
   const morganCard = recipients.filter({hasText:'Morgan Lee'});
   const cameronCard = recipients.filter({hasText:'Cameron Brooks'});
+  await openHistoryPanel(p,'proposal');
+  await p.getByRole('button',{name:'Share with client',exact:true}).click();
+  await proposalForm.locator('goa-checkbox[name="morgan"] .f04-contact-name').click();
+  const existing = proposalForm.getByRole('button',{name:'View active link for Morgan Lee',exact:true});
+  await existing.waitFor();
+  await proposalForm.getByRole('button',{name:'Create proposal links'}).click();
+  await existing.click();
+  await shareDialog.waitFor({state:'hidden'});
+  check('A repeat recipient leads to the active link without creating or revoking another one',
+    await morganCard.evaluate(el=>el.contains(document.activeElement)) && await recipients.count()===2 &&
+    await recipients.locator('goa-badge[content="Active link"]').count()===2);
+  await expand(p,'Record a decision received outside WORTS 2');
+  const record = p.locator('form[aria-label="Record the decision and its source"]');
+  const save = record.getByRole('button',{name:'Save record'});
+  await save.click();
+  await record.getByText('Choose a decision type.',{exact:true}).waitFor();
+  await select(record,'decision-type','client');
+  await save.click();
+  await record.getByText('Choose the client’s decision.',{exact:true}).waitFor();
+  await select(record,'decision-type','sourcing');
+  check('There is no default approval. Sourcing hides the client result and both links remain active',
+    !await record.locator('[data-client-result]').isVisible() && await recipients.locator('goa-badge[content="Active link"]').count()===2);
+  await record.locator('xpath=ancestor::goa-details').locator('summary').click();
   await morganCard.getByRole('button',{name:'Preview email'}).click();
   await morganCard.locator('.cmac-email-preview').getByText(/Morgan Lee/).first().waitFor();
   await cameronCard.getByRole('button',{name:'Preview email'}).click();
@@ -371,7 +411,14 @@ async function flow(b) {
     await recipients.locator('goa-badge[content="Active link"]').count() === 2);
   const revokeLinks = p.locator('.cmac-external [data-cmac-action="revoke"]');
   await revokeLinks.last().click();
-  await revokeLinks.last().click();
+  await p.getByRole('button',{name:'Keep link',exact:true}).click();
+  check('Cancelling revocation leaves both response links active',
+    await recipients.locator('goa-badge[content="Active link"]').count() === 2 && !await p.locator('[data-confirm-revoke]').count());
+  for (const remaining of [1,0]) {
+    await revokeLinks.last().click();
+    await p.getByRole('button',{name:'Confirm revocation',exact:true}).click();
+    await p.waitForFunction(n=>document.querySelectorAll('.cmac-external [data-cmac-action="revoke"]').length===n,remaining);
+  }
   await p.locator('.cmac-next').getByRole('button', { name: 'Share proposal' }).waitFor();
   check('A revoked proposal needs a new link from CMAC', await p.locator('.f02-next-actor').innerText() === 'You · CMAC');
   const clientURL = await share(p, 'proposal', 'Alex Rivera', 'alex@example.test');
@@ -395,8 +442,10 @@ async function flow(b) {
   await p.evaluate(() => location.hash='/requests');
   await p.locator('goa-input[name="requestSearch"] input').fill('PR-2026-1027');
   const row = p.locator('tr[data-reference="PR-2026-1027"]');
-  check('My Requests shows Alex as next actor and Joy as handler',
-    (await row.innerText()).includes('Alex Rivera · Client') && (await row.innerText()).includes('Joy · Furniture Coordinator'));
+  await row.locator('.queue-expand').click();
+  const people = await p.locator('.queue-expanded').innerText();
+  check('Expanded order shows Alex as next actor and Joy as handler',
+    people.includes('Alex Rivera · Client') && people.includes('Joy · Furniture Coordinator'));
   await open(p, 'PR-2026-1027');
   const staff = await c.newPage(); listen(staff); await signIn(staff, true);
   await open(staff, 'PR-2026-1027');
@@ -415,6 +464,11 @@ async function flow(b) {
   const clientText = await client.locator('#external-content').innerText();
   check('External client gets photos and dimensions without internal notes or site contacts', clientText.includes('650 × 650 mm') && !clientText.includes('Taylor Singh') && !clientText.includes('Messages') && await client.locator('.furniture-photo img').count() === 2);
   check('Proposal is addressed to Alex', clientText.includes('For Alex Rivera'));
+  await client.getByRole('button',{name:'Go to response'}).click();
+  check('Response keeps its own version and selection', (await client.locator('#client-decision').innerText()).includes('Proposal v1') &&
+    await client.locator('.decision-selection li').count() === 2);
+  await client.getByRole('button',{name:'Back to proposal'}).click();
+  check('Back to proposal restores the recipient review heading', await client.locator('.f04-client-proposal h1:focus').count()===1);
   form = client.locator('form'); await input(form, 'external-person', 'Alex R.'); await select(form, 'external-choice', 'changes');
   await client.getByRole('button', { name: 'Submit response' }).click(); await form.locator('.cmac-form-feedback').filter({ hasText: 'Describe' }).waitFor();
   check('External changes request requires meaningful feedback', true);
@@ -429,12 +483,21 @@ async function flow(b) {
   await staff.reload();
   check('Changes return the next action to the coordinator', await p.locator('.f02-next-actor').innerText() === 'Joy · Furniture Coordinator');
   check('FRC decision history uses the submitted name', (await staff.locator('goa-callout[heading="Changes requested"]').innerText()).includes('Alex R. · Proposal v1'));
-  check('Activity credits the respondent', (await staff.locator('.activity-history').innerText()).includes('Alex R. · External response'));
+  await staff.locator('[data-resource-toggle="messages"]').click();
+  await staff.locator('[data-stream="activity"]').click();
+  check('Activity credits the respondent', await staff.locator('.activity-history').isVisible() &&
+    (await staff.locator('.activity-history').innerText()).includes('Alex R. · External response'));
+  await staff.keyboard.press('Escape');
   await staff.getByRole('heading', { name: 'Prepare proposal', exact: true }).waitFor();
   await staff.getByLabel('Black mesh task chair quantity').fill('0');
-  await staff.getByLabel('Upholstered task chair quantity').fill('4');
+  const alternative = staff.getByLabel('Upholstered task chair quantity');
+  if (!await alternative.isVisible()) await staff.getByText(/^Other furniture options/).click();
+  await alternative.fill('4');
   const matchNote = 'Fabric option differs from the original mesh preference.';
-  await staff.locator('[data-match-note="ST-CHR-123"] textarea').fill(matchNote);
+  const alternateNote=staff.locator('[data-match-note="ST-CHR-123"] textarea');
+  if (!await alternateNote.isVisible())
+    await staff.locator('.frc-proposal-match:has([data-match-note="ST-CHR-123"])').getByText('Match to request (internal)',{exact:true}).click();
+  await alternateNote.fill(matchNote);
   await staff.getByRole('button', { name: 'Prepare proposal', exact: true }).click();
   check('An existing FRC action invalidates a stale CMAC form revision',await p.evaluate(revision=>{try{FurnitureFulfilment.act('PR-2026-1027','message',{revision,note:'stale form'});return false;}catch(e){return /changed/.test(e.message);}},beforeStaffRevision));
   await p.reload(); check('FRC and CMAC use independent links and sessions with shared work-order updates', await p.locator('html[data-demo-auth="in"]').count() === 1 && await staff.locator('html[data-demo-auth="in"]').count() === 1);
@@ -517,7 +580,9 @@ async function flow(b) {
     }
   });
   check('Closed records with stale proposal states show no sharing action', closedMarkup.every(actions => actions.length === 0));
-  const revokeURL = await share(p, 'information', 'Supplier', 'supplier@example.test'); await p.locator('[data-cmac-action="revoke"]').last().click(); await client.goto(revokeURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Revoked links cannot submit', true);
+  const revokeURL = await share(p, 'information', 'Supplier', 'supplier@example.test'); await p.locator('[data-cmac-action="revoke"]').last().click();
+  await p.getByRole('button',{name:'Confirm revocation',exact:true}).click();
+  await client.goto(revokeURL); await client.getByRole('heading', { name: 'This response link is closed' }).waitFor(); check('Revoked links cannot submit', true);
   const informationURL = await share(p, 'information', 'Information contact', 'info@example.test');
   const deliveryURL = await share(p, 'delivery', 'Warehouse contact', 'warehouse@example.test');
   const information = p.locator('[data-f04-handoff]').filter({hasText:'Information contact'});
@@ -533,6 +598,8 @@ async function flow(b) {
     localStorage.setItem(FurnitureDemo.key, JSON.stringify(saved));
   }, new URL(informationURL).hash.slice(1));
   await p.reload();
+  await information.waitFor({state:'attached'});
+  await delivery.waitFor({state:'attached'});
   check('An expired information card loses its action while a concurrent delivery link stays open',
     await information.locator('goa-badge[content="Expired"]').count() === 1 &&
     await information.getByRole('link', {name:'Open response form', includeHidden:true}).count() === 0 &&
@@ -596,13 +663,15 @@ async function flow(b) {
   await p.goto(origin+'requester.html#/dashboard');
   await attention.click();
   const proposalCard = p.locator('#dashboard-orders [data-card-reference="PR-2026-1016"]');
-  await proposalCard.locator('goa-badge[content="Sharing saved on this device"]').waitFor();
+  const savedLabel = 'goa-badge[content="Sharing saved on this device"]:visible, worts-queue-label[data-wrap] > span:text-is("Sharing saved on this device"):visible';
+  await proposalCard.locator(savedLabel).waitFor();
   check('Saving a proposal locally keeps it in the pending queue without changing the Dashboard count',await attention.getAttribute('aria-label')===priorCount);
-  await p.locator('#dashboard-orders').getByRole('button',{name:'View all',exact:true}).click();
+  await p.locator('#dashboard-orders').getByRole('button',{name:'My Requests',exact:true}).click();
   const localRow = p.locator('tr[data-reference="PR-2026-1016"]:visible');
-  await localRow.locator('goa-badge[content="Sharing saved on this device"]').waitFor();
+  await localRow.locator(savedLabel).waitFor();
+  await localRow.locator('.queue-expand').click();
   check('My Requests agrees with the outbox detail and Dashboard pending queue',
-    (await localRow.innerText()).includes('Share the proposal with Alex Rivera and Cameron Brooks'));
+    (await p.locator('.queue-expanded').innerText()).includes('Share the proposal with Alex Rivera and Cameron Brooks'));
   await c.close();
 }
 async function creation(b) {
@@ -641,7 +710,7 @@ async function creation(b) {
   await p.reload();
   await verifyPurposes('Submitted receipt');
   check('Creation still submits a demo request and produces a read-only receipt',await p.getByText('Read-only snapshot',{exact:true}).count()===1);
-  await p.getByRole('link',{name:'Open furniture coordination',exact:true}).click();await p.locator('#furniture-coordination').waitFor();
+  await p.getByRole('link',{name:'Open work order',exact:true}).click();await p.locator('#furniture-coordination').waitFor();
   await p.evaluate(()=>{FurnitureDemo.act('LOCAL-CHAIR14','claim');FurnitureDemo.act('LOCAL-CHAIR14','ask',{message:'Please confirm desk clearance.'});});await p.reload();
   if (!(await p.locator('[data-resource-panel="messages"]').isVisible())) await p.locator('[data-resource-toggle="messages"]').click();
   const f=p.getByRole('dialog', {name:'Messages', exact:true}).getByRole('form', {name:'Reply to FRC'});

@@ -15,7 +15,10 @@ Paths in the table below are relative to `app/`.
 | `model.js` | Coordination records, demo actors, review/proposal/decision actions |
 | `fulfilment.js` | Attributed receiving, issues, supporting records, external handoffs and read-only projections |
 | `proposal-pricing.js` | Shared pricing projection, including no-charge recycled lines |
-| `work-order-process.js` | Eight inspectable milestone records; no automatic financial/closure authority |
+| `request-intake.js`, `request-details.js` | Service and type choice, editing completed sections, scroll alignment and disclosure within the existing form |
+| `request-queues.js`, `request-queues.css` | Queue rows, activity drawer, search matching and return to the previous result |
+| `work-order-process.js`, `milestone-focus.js`, `work-order.css` | Eight inspectable milestones, step-specific evidence and the Messages drawer. Viewing a record does not advance it. |
+| `width-comparison.js` | Optional width arithmetic in millimetres. Clear widths are entered manually and remain temporary unless explicitly copied into a reply. |
 | `timing.js`, `timing-policy.json` | Required/estimated/confirmed date distinctions and configurable planning policy |
 | `request-status.js`, `status-policy.json` | Unified stage/status, handler/next actor, last update and overdue/inactivity projection |
 | `views.js`, `cmac.js`, `requester-bridge.js` | Shared content, CMAC detail/actions and integration with native drafts/records |
@@ -36,7 +39,7 @@ Existing original submission snapshots are read-only. New actions use existing r
 
 - `app/`: browser runtime, illustrative inventory, policies and assets.
 - `docs/`: PRD, design rules, this architecture and upstream notices/licenses.
-- `tests/`: existing workflow/interface and date/status checks, with only path/output adjustments for this layout.
+- `tests/` contains workflow, interface, date and status checks. `check-continuity.cjs` exercises immediate navigation, separate read states, legacy drafts and manual measurement replies.
 - `scripts/`: app server, source checks, test runner and legacy Python server.
 - `.github/`: feedback forms, PR template, review routing and CI.
 

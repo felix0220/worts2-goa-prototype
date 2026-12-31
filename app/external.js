@@ -4,9 +4,27 @@
   const { esc } = V;
   const root = document.querySelector('#external-content');
   let token, saving = false;
+  function selection(link) {
+    // Only the frozen, recipient-visible proposal is allowed on this page.
+    const proposal = WORTS_PRICING.normalize(link.snapshot.proposal);
+    return `<aside class="decision-selection"><h3>Your selection</h3>
+      <ul>${proposal.lines.map(line=>{
+        const src = V.photoSource(line);
+        const figure = src ? `<img src="${esc(src)}" alt="" width="96" height="80">` : '<span>No image shown</span>';
+        return `<li>${figure}<div><strong>${esc(line.quantity)} × ${esc(line.name)}</strong>
+          <p class="furniture-meta">${esc(line.type)}${line.timing?' · '+esc(line.timing):''}</p>
+          <p>${line.width ? 'Width ' + esc(line.width) + ' mm' : 'Width not provided'}${line.depth ? ' · Depth ' + esc(line.depth) + ' mm' : ''}</p></div></li>`;
+      }).join('')}</ul>
+      <p>${proposal.lines.length && !proposal.totals.newQuantity ? 'No charge' : 'Estimated total · CAD ' + esc(V.money(proposal.total))}</p>
+      <goa-button type="text" id="back-to-proposal">Back to proposal</goa-button>
+    </aside>`;
+  }
   function decisionForm(link) {
     return `<section id="client-decision" class="furniture-card">
-      <h2 tabindex="-1">Your response</h2>
+      <div class="decision-main"><h2 tabindex="-1">Your response</h2>
+      <p class="furniture-meta">${esc(link.snapshot.ref)} · Proposal v${esc(link.version)}</p>
+      ${link.note ? `<p class="furniture-copy">${esc(link.note)}</p>` : ''}</div>
+      ${selection(link)}
       <form class="cmac-form furniture-stack" onsubmit="return false">
         <div class="decision-fields">
           ${U.select('external-choice', 'Your decision', [['', 'Choose a decision'], ['accepted', 'Confirm selection'], ['changes', 'Request changes']])}
@@ -54,6 +72,7 @@
         <goa-callout type="success" heading="${label}">
           <p>${esc(h.snapshot.ref)}${h.kind === 'proposal' ? ' · Version ' + esc(h.version) : ''} · ${esc(h.response.person)} · ${V.timestamp(h.response.at)}</p>
           ${h.response.note ? `<p class="furniture-copy">${esc(h.response.note)}</p>` : ''}
+          ${h.response.files?.length ? `<ul class="response-files">${h.response.files.map(file=>`<li>${esc(file.name)}</li>`).join('')}</ul>` : ''}
         </goa-callout><p>${next}</p>`;
       return;
     }
@@ -83,6 +102,13 @@
       target.scrollIntoView({block:'start'});
       return;
     }
+    if (e.target.id === 'back-to-proposal') {
+      const heading=root.querySelector('.f04-client-proposal h1');
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'start'});
+      return;
+    }
     if (e.target.id === 'external-print') {
       const handoff = F.external(token);
       if (!handoff || handoff.closed || handoff.unavailable || handoff.response) return;
@@ -91,7 +117,7 @@
       return;
     }
     if (e.target.id !== 'external-submit' || saving) return;
-    const form = e.target.closest('form'), h = F.external(token), target = e.target;
+    const submittedToken = token, form = e.target.closest('form'), h = F.external(submittedToken), target = e.target;
     saving = true; target.setAttribute('disabled', 'true');
     try {
       if (!h || h.unavailable || h.closed || h.response) { render(); return; }
@@ -99,8 +125,11 @@
       if (h.kind === 'proposal' && input.choice === 'changes' && !input.note.trim()) {
         throw new Error('Describe the changes you need.');
       }
+      F.checkText(input);
       input.files = await F.storeFiles(h.snapshot.ref, U.filesFor.get(form) || []);
-      F.respond(token, input); render(); root.focus();
+      // File storage can finish after navigation to a different invitation.
+      if (!form.isConnected || location.hash.slice(1) !== submittedToken) return;
+      F.respond(submittedToken, input); render(); root.focus();
     } catch (err) { U.error(form, err); }
     finally { saving = false; if (target.isConnected) target.removeAttribute('disabled'); }
   });
