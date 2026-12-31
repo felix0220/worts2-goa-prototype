@@ -1,6 +1,6 @@
 # PRISM self-guided study
 
-The [GOA prototype](https://worts2-furniture-prototype.vercel.app/) includes a [public self-guided preview](https://worts2-furniture-prototype.vercel.app/study/). The research workspace and the separately configured response-collecting pilot run locally. The two sample tasks are provisional.
+The [GOA prototype](https://worts2-furniture-prototype.vercel.app/) includes a [public self-guided preview](https://worts2-furniture-prototype.vercel.app/study/). The research workspace and the separately configured response-collecting pilot run locally. The four public task titles are separate from the two local pilot examples.
 
 ## Start here for development
 
@@ -10,25 +10,25 @@ Use a full Git clone of this repository with Node.js 24 or newer. The study read
 npm --prefix self-guided start
 ```
 
-Open the [two-task preview](http://127.0.0.1:8931/s/pilot?preview=1) with fictional details, then the [simulated researcher results](http://127.0.0.1:8932/demo). These are separate from the local pilot that saves responses. Keep all participant data, exports and reports out of Git.
+For the four public task titles edit `preview/preview.js`. For the working examples open the [two-task preview](http://127.0.0.1:8931/s/pilot?preview=1) with fictional details, then the [simulated researcher results](http://127.0.0.1:8932/demo). These are separate from the local pilot that saves responses. Keep all participant data, exports and reports out of Git.
 
 Start a task branch from current main. Edit the study in `self-guided/`. The two sample tasks illustrate the framework. Add future tasks in `catalog.mjs`, then connect observed actions and feedback in `public/`. To test from the repository root, run `npm ci`, `npm run browser:install`, then `npm --prefix self-guided test`. Other commands below assume the `self-guided/` folder.
 
 ## Public preview
 
-Choose **Preview study** on the PRISM sign-in screen or PRISM home. Direct visitors can go straight to `/study/`. The two tasks use fresh demo workspaces. Practice answer controls are discarded when advancing. The preview checks the rendered screen in memory to show the completion dialog. It keeps no click history and excludes the click recorder, response submission client, APIs, private workspace and SQLite files. It uses ordinary web requests for static hosting.
+Choose **Self-guided study** on the PRISM sign-in screen or PRISM home. The public `/study/` page contains only four task titles and navigation. It has no participant form, task content, embedded prototype or response collection. Edit the ordered titles in `preview/preview.js` and keep the link IDs stable.
 
 The 30 December 2026 release combines the original WORTS 2 app at `7e8e183` with a preview built here. The main project is manually deployed. Publishing the product's plain `app/` directory again would remove this entry. The previous independent self-guided site is a separate deployment.
 
 For a subsequent combined release, check the current product and GitHub revision first. The builder uses the pinned revision in `catalog.mjs`. Recheck the entry selectors, sample data and task flow before advancing that pin. Run `npm run build:preview` in this source folder to create a fresh static directory under `test-results/`. Use only the printed directory as the upload root. Never upload this whole folder, the local runtime archive or the research database.
 
-The public build adds a single script reference to the served copy of `requester.html`. The remaining original product files are unchanged. The study's embedded copy has an isolated in-memory workspace, disabled file uploads and no response storage. The builder fails if the script insertion point changes. Verify the combined site with `node preview/check.mjs <new-evidence-directory> <site-origin>` from this folder. For a local regression run, put the combined build in the matching isolated product checkout's `app/` and run its `npm run check` and `npm test` as well.
+The public build adds a single script reference to the served copy of `requester.html`. The remaining original product files are unchanged. The builder fails if the script insertion point changes. Verify the combined site with `node preview/check.mjs <new-evidence-directory> <site-origin>` from this folder. For a local regression run, put the combined build in the matching isolated product checkout's `app/` and run its `npm run check` and `npm test` as well.
 
 ## Researcher walkthrough
 
 Open [Simulated results](http://127.0.0.1:8932/demo) on the team server. The eight fictional sessions and their comments are generated from `team/examples.mjs` without reading or changing saved responses. Choose a task and session to see selected actions, screen changes, elapsed times and answers. P01 opens a different order before finding the target, P03 gets stuck and P08 reaches the second target without submitting its feedback. The session filter applies to the list. CSV and JSON cover all sessions in the selected study and mark simulated output.
 
-Choose **Run a rehearsal**, enter a fictional name and responsibility, complete the two tasks and select **Send sample report**. Rehearsals are loopback-only and separate from the eight examples. The last eight rehearsal reports stay in process memory for up to 30 minutes or until restart. Reopen the demo to refresh. The public preview requires example profile fields and practice feedback, discards the answers and never sends a report.
+Choose **Run a rehearsal**, enter a fictional name and responsibility, complete the two tasks and select **Send sample report**. Rehearsals are loopback-only and separate from the eight examples. The last eight rehearsal reports stay in process memory for up to 30 minutes or until restart. Reopen the demo to refresh.
 
 In the local pilot, participants enter their name and GOA responsibilities before starting. This is self-identification without password verification. The team workspace shows a report for every submitted session under **Results → View report**. Print or save a PDF there. Reports use the saved response and never email it. Existing anonymous sessions remain anonymous.
 
